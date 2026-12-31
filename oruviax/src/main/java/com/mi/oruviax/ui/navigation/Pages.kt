@@ -69,7 +69,8 @@ internal enum class Page(val preview: ONextBoxFeature? = null) : NavKey {
     PreviewAthena(ONextBoxFeature.Athena),
     Developer, DexCache, Injection, AppPermissions, DiagnosticsZip, HookDetails,
     ConfigSync, Snapshots, Measurements, TraceLog, EsimDiagnostics, SideKey,
-    ReferenceDetail, ReferenceLicense;
+    ReferenceDetail, ReferenceLicense,
+    SeraphimNotiPanel;
 
     val available: Boolean get() = when (this) {
         LauncherMotion -> FeatureAvailability.launcherMotion

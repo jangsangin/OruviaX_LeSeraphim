@@ -10,8 +10,13 @@ import io.github.libxposed.api.XposedInterface
 
 /** Entry for the features of this fork. Upstream code only calls this one function per host. */
 internal fun installSeraphim(api: XposedInterface, host: String, loader: ClassLoader) {
-    if (host != Hosts.Ui) return
+    if (host != Hosts.Ui && host != Hosts.SafeCenter) return
     ModernHookRuntime.attach(api)
+    if (host == Hosts.SafeCenter) {
+        runCatching { SafeCenterAccessibilityGuard.hook(loader) }
+            .onFailure { HookLog.w("A11yGuard", "SafeCenter accessibility warning hook unavailable", it) }
+        return
+    }
     val settings = ModernHookRuntime.remotePreferences(SERAPHIM_GROUP) ?: return
     DiagnosticData.track(SERAPHIM_GROUP, settings)
     feature(SeraphimKeys.ControlCentre) { installControlCentre(loader, settings) }

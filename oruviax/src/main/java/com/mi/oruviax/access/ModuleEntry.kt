@@ -50,7 +50,7 @@ private fun XposedInterface.prepareHost(process: String, group: String?, system:
         Hosts.Permission, Hosts.Controller, Hosts.ControllerAlt, Hosts.Game,
         Hosts.Wallpapers, Hosts.ColorEngine, Hosts.Engineer, Hosts.Pictorial,
         Hosts.QuickApp, Hosts.AssistantScreen, Hosts.Translation, Hosts.FileManager,
-        Hosts.Esim, Hosts.EsimAlt], staticScope = true)
+        Hosts.Esim, Hosts.EsimAlt, Hosts.SafeCenter], staticScope = true)
 object ModuleEntry : YukiHookXposedModule {
     // YukiHook 1.5 registers raw framework listeners in the INIT phase only.
     override fun onInit() {

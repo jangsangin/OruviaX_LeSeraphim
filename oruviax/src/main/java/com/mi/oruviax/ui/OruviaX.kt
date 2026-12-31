@@ -26,6 +26,7 @@ import com.mi.couiopen17.rememberCouiOpen17PageScroll
 import com.mi.oruviax.AppIcons
 import com.mi.oruviax.R
 import com.mi.oruviax.icons
+import com.mi.oruviax.seraphim.SeraphimNotiPanelPage
 import com.mi.oruviax.seraphim.SeraphimSystemUiPage
 import com.mi.oruviax.diagnostics.DeveloperPage
 import com.mi.oruviax.diagnostics.DeveloperTool
@@ -117,7 +118,8 @@ internal fun OruviaX(
                     Page.ConfigSync, Page.Snapshots, Page.Measurements, Page.TraceLog -> DeveloperTool(kit, page, pop)
                     Page.EsimDiagnostics -> EsimDiagnosticsPage(kit, pop)
                     Page.SideKey -> SideKeyPage(kit, pop)
-                    Page.PreviewSystemUi -> SeraphimSystemUiPage(kit, pop)
+                    Page.PreviewSystemUi -> SeraphimSystemUiPage(kit, open, pop)
+                    Page.SeraphimNotiPanel -> SeraphimNotiPanelPage(kit, pop)
                     Page.DeskStyle -> DeskStylePage(kit, dark, pop)
                     Page.PreviewDesktop, Page.LauncherPages, Page.LauncherLayout, Page.LauncherIcons, Page.LauncherRecents,
                     Page.LauncherHiddenApps, Page.LauncherMotion ->

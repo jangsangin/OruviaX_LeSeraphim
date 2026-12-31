@@ -22,6 +22,7 @@ import com.mi.oruviax.ui.FeatureDropdown
 import com.mi.oruviax.ui.FeatureSwitch
 import com.mi.oruviax.ui.ONextBoxFeature
 import com.mi.oruviax.ui.PageColumn
+import com.mi.oruviax.ui.SearchAnchor
 import com.mi.oruviax.ui.Slot
 import com.mi.oruviax.ui.SmartTarget
 import com.mi.oruviax.ui.UiKit
@@ -75,7 +76,7 @@ internal fun rememberSeraphimRows(kit: UiKit, host: String): SeraphimRows {
 }
 
 @Composable
-internal fun SeraphimSystemUiPage(kit: UiKit, back: () -> Unit) {
+internal fun SeraphimSystemUiPage(kit: UiKit, open: (Page) -> Unit, back: () -> Unit) {
     val rows = rememberSeraphimRows(kit, Hosts.Ui)
     kit.Frame(stringResource(ONextBoxFeature.SystemUi.title), back,
         action = { SystemUiRestart(kit, rows.state) }, bottom = {}) { padding ->
@@ -86,6 +87,12 @@ internal fun SeraphimSystemUiPage(kit: UiKit, back: () -> Unit) {
                         rows.Switch(SeraphimKeys.ControlCentre, R.string.control_centre_grid_title,
                             R.string.control_centre_grid_summary)
                     }, body = { ControlCentreRows(kit, rows) })
+                }))
+                kit.Group(null, listOf<Slot>({
+                    SearchAnchor(R.string.np_app_name) {
+                        kit.Item(stringResource(R.string.np_app_name), summary = stringResource(R.string.np_entry_summary),
+                            onClick = { open(Page.SeraphimNotiPanel) }, trailing = { kit.Chevron() })
+                    }
                 }))
             }
         }
@@ -179,5 +186,6 @@ internal val seraphimSearchTargets: List<SmartTarget> = run {
         row(R.string.control_centre_grid_folder_tile_size_title, R.string.control_centre_grid_folder_tile_size_summary, "제어 센터 폴더|控制中心文件夹|control centre folder"),
         row(R.string.control_centre_grid_lock_screen_actions_title, R.string.control_centre_grid_lock_screen_actions_summary, "잠금화면 타일|锁屏磁贴|lock screen tiles"),
         row(R.string.control_centre_grid_page_rail_title, R.string.control_centre_grid_page_rail_summary, "미디어 패널|侧边栏分页|media panel|page rail"),
+        row(R.string.np_app_name, R.string.np_entry_summary, "알림 패널|떠 있는 알림|悬浮通知|floating notifications|notification panel", null),
     )
 }
