@@ -95,6 +95,9 @@ def verify(apk):
             b"com.coloros.filemanager",
             b"com.oplus.euicc",
             b"com.google.android.euicc",
+            # Added by the features in com.mi.oruviax.seraphim.
+            b"com.oplus.safecenter",
+            b"com.oplus.notificationmanager",
         }
         if scopes != sorted(expected):
             raise ValueError(f"unexpected or duplicate scopes {set(scopes) ^ expected}")
