@@ -7,6 +7,7 @@ import com.mi.oruviax.seraphim.controlcentre.PanelSettings
 import com.mi.oruviax.seraphim.launcher.LauncherHyperMotionSettings as HyperSettings
 import com.mi.oruviax.seraphim.launcher.LspConfig.LauncherFeature
 import com.mi.oruviax.seraphim.oled.OledBlackSettings
+import com.mi.oruviax.seraphim.refresh.RefreshRateSettings
 import dev.glass.soundbar.PanelSettings as GlassSettings
 
 /** Preferences of this fork's features, apart from upstream's groups so that neither touches the other. */
@@ -95,6 +96,12 @@ internal object SeraphimKeys {
     val OledBlack = SeraphimFlag(OledBlackSettings.ENABLED)
     val OledPackages = SeraphimPackages(OledBlackSettings.PACKAGES)
 
+    val RefreshUnlock = SeraphimFlag(RefreshRateSettings.UNLOCK, host = Hosts.Settings)
+    val Refresh165 = SeraphimFlag(RefreshRateSettings.UNLOCK_165, host = Hosts.Settings)
+
+    /** Opens the entry on the Settings home as pages inside Settings instead of this app. */
+    val SettingsAddon = SeraphimFlag("settings_home_entry_addon", host = Hosts.Settings)
+
     private fun launcher(feature: LauncherFeature) = SeraphimFlag(feature.key, host = LAUNCHER_PACKAGE)
     private fun hyper(key: String) = SeraphimFlag(key, HyperSettings.defaults.getValue(key), LAUNCHER_PACKAGE)
     private fun hyper(number: HyperSettings.Number) =
@@ -104,6 +111,6 @@ internal object SeraphimKeys {
     val all: Map<String, SeraphimKey<*>> = listOf(
         ControlCentre, TileNames, StockTileSize, ShadeTheme, FolderTileSize, LockScreenActions, PageRail, RailIcons, Glass,
         HomeRotation, Library, FreeFolder, AllNumberBadge, HyperMotion, HyperStack, HyperStackBlur, HyperDepth, HyperWindow,
-        HyperStackAmount, HyperDepthScale, HyperSpeed, OledBlack, OledPackages,
+        HyperStackAmount, HyperDepthScale, HyperSpeed, OledBlack, OledPackages, RefreshUnlock, Refresh165, SettingsAddon,
     ).plus(GlassSettings().toValues().map { (name, sample) -> SeraphimGlassValue(name, sample) }).associateBy { it.key }
 }

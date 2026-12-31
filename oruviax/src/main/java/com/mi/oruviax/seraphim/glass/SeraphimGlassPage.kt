@@ -199,7 +199,7 @@ private const val TEST_CHANNEL = "soundbar_heads_up_test"
 private const val TEST_ID = 0x4347
 
 /** False when notifications of this app are blocked. */
-private fun sendHeadsUpTest(context: Context): Boolean {
+internal fun sendHeadsUpTest(context: Context): Boolean {
     val manager = context.getSystemService(NotificationManager::class.java)
     if (!manager.areNotificationsEnabled()) return false
     manager.createNotificationChannel(NotificationChannel(TEST_CHANNEL,

@@ -102,6 +102,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/update_paths" />
         </provider>
+        <!-- Rows and writes of the pages drawn inside the system Settings app. The provider checks its caller. -->
+        <provider
+            android:name=".seraphim.addon.SettingsAddonProvider"
+            android:authorities="${applicationId}.settingsaddon"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
         <!-- ColorOS 17 reports screenLayout along with locale and layout direction. -->
         <activity
             android:name=".ui.intro.IntroActivity"

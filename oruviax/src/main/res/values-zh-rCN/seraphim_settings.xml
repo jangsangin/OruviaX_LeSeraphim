@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_group_screen_refresh_rate">屏幕刷新率</string>
+    <string name="feature_settings_unlock_refresh_rate_title">解锁官方极限刷新率</string>
+    <string name="feature_settings_unlock_refresh_rate_summary">显示官方 90 Hz 与极限刷新率档位，仅在屏幕支持时提供 90 Hz</string>
+    <string name="feature_refresh_165_unlock_title">解锁 165Hz</string>
+    <string name="feature_refresh_165_unlock_summary">在系统设置的刷新率菜单中加入 165Hz，屏幕支持时也会加入 90Hz。使用 165Hz 时，2 秒无触摸即切换到 120Hz 模式，使 LTPO 可降至 1Hz；触摸屏幕立即恢复 165Hz。开启时会同时开启“解锁官方极限刷新率”。</string>
+</resources>

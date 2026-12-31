@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_group_screen_refresh_rate">屏幕更新率</string>
+    <string name="feature_settings_unlock_refresh_rate_title">解锁官方极限更新率</string>
+    <string name="feature_settings_unlock_refresh_rate_summary">显示官方 90 Hz 同极限更新率档位，萤幕支援先会提供 90 Hz</string>
+    <string name="feature_refresh_165_unlock_title">解锁 165Hz</string>
+    <string name="feature_refresh_165_unlock_summary">喺系统设定嘅刷新率选单加入 165Hz，萤幕支援嘅话亦会加入 90Hz。用紧 165Hz 嘅时候，2 秒冇掂萤幕就转去 120Hz 模式，等 LTPO 可以降到 1Hz；一掂萤幕即刻返 165Hz。开呢个会一齐开「解锁官方极限更新率」。</string>
+</resources>

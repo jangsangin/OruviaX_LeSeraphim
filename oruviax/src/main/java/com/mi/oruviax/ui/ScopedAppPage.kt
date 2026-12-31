@@ -197,6 +197,13 @@ private val sections = mapOf(
             Setting(Option.IgnoreTap, R.string.feature_aod_single_click_block_title)))
 )
 
+/** The same rows for the Settings add-on, which draws them with other parts. */
+internal class OptionRow(val key: Option, val title: Int, val summary: Int?, val parent: Option?)
+internal class OptionSection(val heading: Int?, val rows: List<OptionRow>)
+internal fun ONextBoxFeature.optionSections(): List<OptionSection> = sections[this].orEmpty().map { section ->
+    OptionSection(section.heading, section.items.map { OptionRow(it.key, it.title, it.summary, it.parent) })
+}
+
 internal fun ONextBoxFeature.hasSettings() = this in sections
 
 internal fun featureOptionTitles(): Map<Int, List<Pair<Option, Int>>> = sections.entries.associate { (feature, groups) ->
@@ -330,14 +337,14 @@ internal fun ScopedAppPage(kit: UiKit, feature: ONextBoxFeature, back: () -> Uni
     }
 }
 
-private val gameSkinLabels = listOf(
+internal val gameSkinLabels = listOf(
     R.string.game_assistant_skin_default, R.string.game_assistant_skin_cyber,
     R.string.game_assistant_skin_snipe, R.string.game_assistant_skin_hutao,
     R.string.game_assistant_skin_xiangling, R.string.game_assistant_skin_keqing,
     R.string.game_assistant_skin_ayaka, R.string.game_assistant_skin_naruto,
 )
 
-private val keyLabels = listOf(
+internal val keyLabels = listOf(
     Option.StatusRpmbKey to "Rpmb key",
     Option.StatusSOTERKey to "SOTER key",
     Option.StatusIFAAKey to "IFAA key",

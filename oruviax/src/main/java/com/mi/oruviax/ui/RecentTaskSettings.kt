@@ -71,7 +71,7 @@ internal fun RecentTaskSettings(
     ))
 }
 
-private fun launcherRadius(context: Context): Int? = runCatching {
+internal fun launcherRadius(context: Context): Int? = runCatching {
     val res = context.packageManager.getResourcesForApplication(LAUNCHER_PACKAGE)
     val id = res.getIdentifier(TASK_RADIUS, "dimen", LAUNCHER_PACKAGE)
     (res.getDimension(id) / res.displayMetrics.density).roundToInt().takeIf { it in 0..260 }

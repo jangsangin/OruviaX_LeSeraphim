@@ -7,6 +7,7 @@ import com.mi.oruviax.launcher.LAUNCHER_GROUP
 import com.mi.oruviax.launcher.LAUNCHER_PACKAGE
 import com.mi.oruviax.launcher.LIBRARY_KEY
 import com.mi.oruviax.scopes.Hosts
+import com.mi.oruviax.seraphim.addon.SettingsAddonHost
 import com.mi.oruviax.seraphim.compat.HookConfigSnapshot
 import com.mi.oruviax.seraphim.compat.ModernHookRuntime
 import com.mi.oruviax.seraphim.controlcentre.ControlCentreModule
@@ -22,6 +23,8 @@ import com.mi.oruviax.seraphim.launcher.LauncherNumberBadgeHooker
 import com.mi.oruviax.seraphim.launcher.LauncherSearchReturnAnimation
 import com.mi.oruviax.seraphim.launcher.LauncherStatusBarHandoffHooker
 import com.mi.oruviax.seraphim.oled.OledBlackHooker
+import com.mi.oruviax.seraphim.refresh.RefreshRateIdleHooker
+import com.mi.oruviax.seraphim.refresh.SettingsRefreshRateHooker
 import dev.glass.soundbar.SoundbarModule
 import io.github.libxposed.api.XposedInterface
 
@@ -45,7 +48,17 @@ internal fun installSeraphim(api: XposedInterface, host: String, process: String
             attempt("Landscape wallpaper") { LandscapeWallpaperHooker.hook(loader) }
             attempt("Launcher status bar") { LauncherStatusBarHandoffHooker.hook(loader) }
         }
-        Hosts.System -> attempt("Glass") { SoundbarModule.installSystemServer(loader) }
+        Hosts.System -> {
+            attempt("Glass") { SoundbarModule.installSystemServer(loader) }
+            attempt("165 Hz idle") { RefreshRateIdleHooker.observe(loader) }
+        }
+        Hosts.Settings -> {
+            attempt("Refresh rate menu") { SettingsRefreshRateHooker.hook(loader) }
+            attempt("Settings add-on") {
+                SystemUiHookActivation.installReversible("settings:addon", setOf(SeraphimKeys.SettingsAddon.key),
+                    enabled = { HookConfigSnapshot.boolean(SeraphimKeys.SettingsAddon.key, false) == true }) { SettingsAddonHost.hook(loader) }
+            }
+        }
         LAUNCHER_PACKAGE -> {
             DiagnosticData.track(SERAPHIM_GROUP, settings)
             installLauncher(api, loader, checkNotNull(apk))

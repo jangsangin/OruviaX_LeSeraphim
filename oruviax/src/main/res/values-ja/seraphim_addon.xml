@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setting_settings_home_entry_addon">設定アプリ内で開く（アドオン）</string>
+    <string name="setting_settings_home_entry_addon_summary">システム設定トップの項目から、OruviaX のすべての機能ページを対象アプリごとに設定アプリ内に表示し、ページを開くとすべてのオプションが表示されます</string>
+    <string name="settings_addon_color_custom">カスタム</string>
+    <string name="settings_addon_module">モジュール</string>
+    <string name="settings_addon_open_app">OruviaX アプリを開く</string>
+    <string name="settings_addon_open_app_summary">その他の機能とモジュール設定</string>
+</resources>

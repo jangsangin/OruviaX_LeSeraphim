@@ -28,6 +28,7 @@ import com.mi.oruviax.R
 import com.mi.oruviax.icons
 import com.mi.oruviax.seraphim.SeraphimLauncherPage
 import com.mi.oruviax.seraphim.SeraphimNotiPanelPage
+import com.mi.oruviax.seraphim.SeraphimSettingsPage
 import com.mi.oruviax.seraphim.SeraphimSystemUiPage
 import com.mi.oruviax.seraphim.glass.GlassPage
 import com.mi.oruviax.seraphim.glass.SeraphimGlassPage
@@ -123,6 +124,7 @@ internal fun OruviaX(
                     Page.EsimDiagnostics -> EsimDiagnosticsPage(kit, pop)
                     Page.SideKey -> SideKeyPage(kit, pop)
                     Page.PreviewSystemUi -> SeraphimSystemUiPage(kit, open, pop)
+                    Page.PreviewSettings -> SeraphimSettingsPage(kit, pop)
                     Page.SeraphimNotiPanel -> SeraphimNotiPanelPage(kit, pop)
                     Page.SeraphimLauncher -> SeraphimLauncherPage(kit, pop)
                     Page.SeraphimOledBlack -> OledBlackPage(kit, pop)

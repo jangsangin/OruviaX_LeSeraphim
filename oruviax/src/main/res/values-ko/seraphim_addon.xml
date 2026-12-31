@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setting_settings_home_entry_addon">설정 앱 안에서 열기 (애드온)</string>
+    <string name="setting_settings_home_entry_addon_summary">설정 첫 화면 항목을 누르면 OruviaX의 모든 기능 페이지가 대상 앱별로 시스템 설정 앱 안에 나오고, 페이지를 누르면 세부 옵션이 모두 보입니다</string>
+    <string name="settings_addon_color_custom">직접 입력</string>
+    <string name="settings_addon_module">모듈</string>
+    <string name="settings_addon_open_app">OruviaX 앱 열기</string>
+    <string name="settings_addon_open_app_summary">나머지 기능과 모듈 설정</string>
+</resources>

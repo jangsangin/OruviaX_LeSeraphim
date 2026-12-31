@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_group_screen_refresh_rate">Частота обновления экрана</string>
+    <string name="feature_settings_unlock_refresh_rate_title">Разблокируйте встроенную экстремальную частоту обновления</string>
+    <string name="feature_settings_unlock_refresh_rate_summary">Показать штатные режимы 90 Гц и максимальной частоты, 90 Гц доступен только на поддерживаемых экранах</string>
+    <string name="feature_refresh_165_unlock_title">Разблокировать 165 Гц</string>
+    <string name="feature_refresh_165_unlock_summary">Добавляет 165 Гц в меню частоты обновления системных настроек, а при поддержке экрана — и 90 Гц. При 165 Гц после 2 с без касаний экран переходит в режим 120 Гц, чтобы LTPO мог опуститься до 1 Гц; касание сразу возвращает 165 Гц. При включении также включается «Разблокируйте встроенную экстремальную частоту обновления».</string>
+</resources>

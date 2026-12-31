@@ -66,7 +66,7 @@ internal fun OledBlackPage(kit: UiKit, back: () -> Unit) {
 }
 
 /** An app outside the scope never loads the module, so LSPosed asks the user to add it. */
-private fun requestScope(packages: Set<String>) {
+internal fun requestScope(packages: Set<String>) {
     val scope = YukiHook.Module.scope
     runCatching {
         val missing = packages - scope.packages.toSet()

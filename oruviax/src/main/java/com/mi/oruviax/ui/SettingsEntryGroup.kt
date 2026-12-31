@@ -18,8 +18,11 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mi.oruviax.R
 import com.mi.oruviax.moduleIconHidden
+import com.mi.oruviax.scopes.Hosts
 import com.mi.oruviax.scopes.Option
 import com.mi.oruviax.scopes.appSettingsStore
+import com.mi.oruviax.seraphim.SeraphimKeys
+import com.mi.oruviax.seraphim.rememberSeraphimRows
 import com.mi.oruviax.setModuleIconHidden
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,7 +66,9 @@ internal fun SettingsEntryGroup(kit: UiKit) {
                 summary = unavailable ?: stringResource(R.string.setting_settings_home_entry_summary),
             ) { store.change(Option.SettingsPosition, it) }
         }, body = {
-            kit.Dropdown(
+            val rows = rememberSeraphimRows(kit, Hosts.Settings)
+            kit.JoinedRows(listOf<Slot>({ rows.Switch(SeraphimKeys.SettingsAddon, R.string.setting_settings_home_entry_addon,
+                R.string.setting_settings_home_entry_addon_summary) }, { kit.Dropdown(
                 title = stringResource(R.string.setting_settings_home_entry_style),
                 items = listOf(
                     stringResource(R.string.setting_settings_home_entry_style_system),
@@ -76,7 +81,7 @@ internal fun SettingsEntryGroup(kit: UiKit) {
                 if (store.state.value.options[Option.SettingsPosition] != 0) {
                     store.change(Option.SettingsIcon, index)
                 }
-            }
+            } }))
         })
     }, {
         kit.SwitchItem(stringResource(R.string.setting_hide_module_icon), icon.hidden) { requested ->

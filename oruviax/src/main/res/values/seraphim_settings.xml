@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_group_screen_refresh_rate">Screen refresh rate</string>
+    <string name="feature_settings_unlock_refresh_rate_title">Unlock native extreme refresh rate</string>
+    <string name="feature_settings_unlock_refresh_rate_summary">Show the native 90 Hz and extreme refresh rate choices, with 90 Hz available only on supported displays</string>
+    <string name="feature_refresh_165_unlock_title">Unlock 165 Hz</string>
+    <string name="feature_refresh_165_unlock_summary">Adds 165 Hz to the refresh-rate menu in system Settings, plus 90 Hz if the display supports it. While 165 Hz is in use, after 2 seconds without touching the screen it switches to the 120 Hz mode so LTPO can go down to 1 Hz, and touching the screen brings 165 Hz back right away. Turning it on also turns on \"Unlock native extreme refresh rate\".</string>
+</resources>

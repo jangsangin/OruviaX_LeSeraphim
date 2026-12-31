@@ -40,8 +40,9 @@ internal class SeraphimRows(
         if (state.loaded && !editable) stringResource(R.string.launcher_framework_unavailable)
         else summary?.let { stringResource(it) }
 
-    @Composable fun Switch(key: SeraphimFlag, title: Int, summary: Int? = null) =
-        kit.FeatureSwitch(title, state[key], message(summary), editable) { store.change(key, it) }
+    @Composable fun Switch(
+        key: SeraphimFlag, title: Int, summary: Int? = null, change: (Boolean) -> Unit = { store.change(key, it) },
+    ) = kit.FeatureSwitch(title, state[key], message(summary), editable, change)
 
     @Composable fun Choice(key: SeraphimChoice, title: Int, summary: Int? = null, label: (String) -> Int) =
         kit.FeatureDropdown(title, key.values.map { stringResource(label(it)) }, key.values.indexOf(state[key]),
@@ -174,20 +175,20 @@ internal fun SystemUiRestart(kit: UiKit, state: SeraphimState) {
     }
 }
 
-private fun shadeThemeLabel(theme: String) = when (theme) {
+internal fun shadeThemeLabel(theme: String) = when (theme) {
     "dark" -> R.string.control_centre_grid_shade_theme_dark
     "light" -> R.string.control_centre_grid_shade_theme_light
     else -> R.string.control_centre_grid_shade_theme_system
 }
 
-private fun folderTileSizeLabel(size: String) = when (size) {
+internal fun folderTileSizeLabel(size: String) = when (size) {
     "2x1" -> R.string.control_centre_grid_folder_tile_size_2x1
     "2x2" -> R.string.control_centre_grid_folder_tile_size_2x2
     "4x1" -> R.string.control_centre_grid_folder_tile_size_4x1
     else -> R.string.control_centre_grid_folder_tile_size_1x1
 }
 
-private fun railIconLabel(icon: String) = when (icon) {
+internal fun railIconLabel(icon: String) = when (icon) {
     "heart" -> R.string.control_centre_grid_page_rail_icon_heart
     "music" -> R.string.control_centre_grid_page_rail_icon_music
     "signal" -> R.string.control_centre_grid_page_rail_icon_signal
