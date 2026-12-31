@@ -16,11 +16,13 @@ import com.mi.oruviax.scopes.Option
 import com.mi.oruviax.scopes.OperatorConfig
 import com.mi.oruviax.scopes.SideKeyConfig
 import com.mi.oruviax.scopes.gameSkins
+import com.mi.oruviax.seraphim.SERAPHIM_GROUP
+import com.mi.oruviax.seraphim.SeraphimKeys
 import java.security.MessageDigest
 
 internal typealias ConfigValues = Map<String, Any>
 internal typealias ConfigGroups = Map<String, ConfigValues>
-internal val configGroups = listOf(LAUNCHER_GROUP, APP_GROUP)
+internal val configGroups = listOf(LAUNCHER_GROUP, APP_GROUP, SERAPHIM_GROUP)
 
 // This allowlist is shared by the injected reader and the module. Never copy grid
 // migration requests, framework metadata or unrelated preferences into a snapshot.
@@ -66,6 +68,7 @@ internal object ConfigValuesPolicy {
         else if (key == LEGACY_SETTINGS_ENTRY) value is Boolean else options[key]?.let {
             if (it.isInteger) value is Int && (value in it.range || value == it.default) else value is Boolean
         }
+        SERAPHIM_GROUP -> SeraphimKeys.all[key]?.let { it.accept(value) != null }
         else -> null
     }
 

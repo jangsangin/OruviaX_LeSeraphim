@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_centre_grid_title">제어 센터 자유 배치</string>
+    <string name="control_centre_grid_summary">위쪽 영역과 타일 영역을 하나의 격자로 합칩니다. 연필을 누른 뒤 타일을 끌어 옮기고, 오른쪽 아래 손잡이를 끌어 크기를 바꿉니다. 시스템UI를 다시 시작하거나 재부팅하면 적용됩니다</string>
+    <string name="control_centre_grid_tile_names_title">제어 센터 타일 제목 표시</string>
+    <string name="control_centre_grid_tile_names_summary">작은 타일 아래에 이름을 표시합니다. 펼친 폴더 안 타일도 같습니다. 바로 적용됩니다</string>
+    <string name="control_centre_grid_stock_size_title">순정 타일 크기</string>
+    <string name="control_centre_grid_stock_size_summary">세로 화면의 타일 크기와 간격을 순정 제어 센터와 같게 합니다. 한 페이지가 8줄에서 7줄로 줄고 나머지는 다음 페이지로 넘어갑니다. 바로 적용됩니다</string>
+    <string name="control_centre_grid_folder_tile_size_title">폴더 타일 크기</string>
+    <string name="control_centre_grid_folder_tile_size_summary">폴더를 펼칠 때 타일의 기본 크기입니다. 편집 모드에서 폴더 안 타일의 모서리 핸들을 끌거나 탭하면 그 타일만 1×1, 2×1, 2×2, 4×1로 바꿀 수 있어요. 다음에 폴더를 열 때부터 적용됩니다</string>
+    <string name="control_centre_grid_folder_tile_size_1x1">컴팩트 (1×1)</string>
+    <string name="control_centre_grid_folder_tile_size_2x1">와이드 (2×1)</string>
+    <string name="control_centre_grid_folder_tile_size_2x2">큰 타일 (2×2)</string>
+    <string name="control_centre_grid_folder_tile_size_4x1">전체 너비 (4×1)</string>
+    <string name="control_centre_grid_lock_screen_actions_title">잠금화면에서 토글 작동</string>
+    <string name="control_centre_grid_lock_screen_actions_summary">잠금화면에서 잠금 해제 없이 타일을 누르거나 길게 누르고, 폴더도 열 수 있습니다. 시스템이 직접 보호하는 일부 타일은 여전히 잠금 해제를 요청할 수 있습니다. 바로 적용됩니다</string>
+    <string name="control_centre_grid_page_rail_title">페이지 레일</string>
+    <string name="control_centre_grid_page_rail_summary">제어 센터 오른쪽 끝에 세로 레일을 표시합니다. 메인 패널, 미디어 플레이어, 그리고 편집 모드에서 레일의 \"+\"로 추가하는 패널(최대 4개) 순서입니다. 비어 있는 마지막 패널은 길게 눌러 삭제합니다. 레일을 따라 밀면 패널이 바뀝니다. 바로 적용됩니다</string>
+    <string name="control_centre_grid_shade_theme_title">제어 센터 테마</string>
+    <string name="control_centre_grid_shade_theme_summary">기본값은 시스템 다크 모드(설정 또는 다크 모드 타일)를 따릅니다. 어둡게·밝게는 패널을 그 테마로 고정합니다. 패널을 열 때 적용됩니다</string>
+    <string name="control_centre_grid_shade_theme_system">기본값(시스템 따름)</string>
+    <string name="control_centre_grid_shade_theme_dark">어둡게</string>
+    <string name="control_centre_grid_shade_theme_light">밝게</string>
+    <string name="control_centre_grid_page_rail_icon_main">메인 패널 표시</string>
+    <string name="control_centre_grid_page_rail_icon_title">추가 패널 %1$d 표시</string>
+    <string name="control_centre_grid_page_rail_icon_heart">하트</string>
+    <string name="control_centre_grid_page_rail_icon_music">음악</string>
+    <string name="control_centre_grid_page_rail_icon_signal">연결</string>
+    <string name="control_centre_grid_page_rail_icon_star">별</string>
+    <string name="control_centre_grid_page_rail_icon_home">홈</string>
+    <string name="control_centre_grid_page_rail_icon_dot">점</string>
+</resources>

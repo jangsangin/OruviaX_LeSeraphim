@@ -121,7 +121,7 @@ class ONextBoxLayoutTest {
             panel.assertIsDisplayed()
             when {
                 tile.feature == ONextBoxFeature.Desktop -> node("launcherIcons").assertIsDisplayed()
-                tile.feature?.hasSettings() == true -> assertTrue(panel.onChildren().fetchSemanticsNodes().isNotEmpty())
+                tile.feature?.hasSettings() == true || tile.feature == ONextBoxFeature.SystemUi -> assertTrue(panel.onChildren().fetchSemanticsNodes().isNotEmpty())
                 else -> panel.onChildren().assertCountEquals(0)
             }
             back()

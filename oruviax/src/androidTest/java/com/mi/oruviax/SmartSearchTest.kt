@@ -134,7 +134,7 @@ class SmartSearchTest {
     }
 
     @Test fun localizedCatalogueAndFallbackChains() {
-        val rows = scopedSearchTargets() + launcherSmartTargets
+        val rows = scopedSearchTargets() + launcherSmartTargets + com.mi.oruviax.seraphim.seraphimSearchTargets
         assertEquals(rows.size, smartTargetsByTitle.size)
         assertFalse(Page.LauncherMotion.available)
         assertFalse(Page.SideKey.available)

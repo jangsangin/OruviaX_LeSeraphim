@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_centre_grid_title">控制中心自由布局</string>
+    <string name="control_centre_grid_summary">将上方区域和磁贴区域合并为一个网格。点按铅笔后拖动磁贴可移动，拖动右下角手柄可调整大小。重启 SystemUI 后生效</string>
+    <string name="control_centre_grid_tile_names_title">控制中心磁贴名称</string>
+    <string name="control_centre_grid_tile_names_summary">在紧凑磁贴下方显示名称，展开文件夹内的磁贴同样适用。立即生效</string>
+    <string name="control_centre_grid_stock_size_title">原生磁贴大小</string>
+    <string name="control_centre_grid_stock_size_summary">竖屏下磁贴大小和间距与原生控制中心一致。每页由八行变为七行，其余移至下一页。立即生效</string>
+    <string name="control_centre_grid_folder_tile_size_title">文件夹内磁贴大小</string>
+    <string name="control_centre_grid_folder_tile_size_summary">打开文件夹时磁贴的默认大小。在编辑模式下，拖动文件夹内磁贴的角部手柄（或点按磁贴），可单独设置其大小：1×1、2×1、2×2 或 4×1。下次打开文件夹时生效</string>
+    <string name="control_centre_grid_folder_tile_size_1x1">紧凑（1×1）</string>
+    <string name="control_centre_grid_folder_tile_size_2x1">宽（2×1）</string>
+    <string name="control_centre_grid_folder_tile_size_2x2">大（2×2）</string>
+    <string name="control_centre_grid_folder_tile_size_4x1">全宽（4×1）</string>
+    <string name="control_centre_grid_lock_screen_actions_title">锁屏时磁贴可用</string>
+    <string name="control_centre_grid_lock_screen_actions_summary">在锁屏上无需解锁即可点按、长按磁贴并展开文件夹。系统自身保护的部分磁贴仍可能要求解锁。立即生效</string>
+    <string name="control_centre_grid_page_rail_title">页面导航条</string>
+    <string name="control_centre_grid_page_rail_summary">在控制中心右侧显示竖向导航条：主面板、媒体播放器，以及在编辑模式下用\"+\"添加的面板（最多 4 个，长按空的最后一个面板可删除）。沿导航条滑动即可切换面板。立即生效</string>
+    <string name="control_centre_grid_shade_theme_title">控制中心主题</string>
+    <string name="control_centre_grid_shade_theme_summary">默认跟随系统深色模式（设置或深色模式磁贴）。深色、浅色会固定面板主题。打开面板时生效</string>
+    <string name="control_centre_grid_shade_theme_system">默认（跟随系统）</string>
+    <string name="control_centre_grid_shade_theme_dark">深色</string>
+    <string name="control_centre_grid_shade_theme_light">浅色</string>
+    <string name="control_centre_grid_page_rail_icon_main">主面板标记</string>
+    <string name="control_centre_grid_page_rail_icon_title">附加面板 %1$d 标记</string>
+    <string name="control_centre_grid_page_rail_icon_heart">爱心</string>
+    <string name="control_centre_grid_page_rail_icon_music">音乐</string>
+    <string name="control_centre_grid_page_rail_icon_signal">连接</string>
+    <string name="control_centre_grid_page_rail_icon_star">星标</string>
+    <string name="control_centre_grid_page_rail_icon_home">主页</string>
+    <string name="control_centre_grid_page_rail_icon_dot">圆点</string>
+</resources>

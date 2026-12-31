@@ -25,6 +25,7 @@ import com.mi.oruviax.launcher.pages.installLibrary
 import com.mi.oruviax.launcher.motion.installMotion
 import com.mi.oruviax.launcher.installDissolveHook
 import com.mi.oruviax.launcher.recents.installRecents
+import com.mi.oruviax.seraphim.installSeraphim
 
 internal const val MODULE_API = 102
 
@@ -87,6 +88,7 @@ object ModuleEntry : YukiHookXposedModule {
                     DiagnosticData.measure(name) {
                         installAppFeatures(this, name, pkg.classLoader, pkg.applicationInfo.sourceDir)
                     }
+                    DiagnosticData.measure("Seraphim $name") { installSeraphim(this, name, pkg.classLoader) }
                 }
             }
         }

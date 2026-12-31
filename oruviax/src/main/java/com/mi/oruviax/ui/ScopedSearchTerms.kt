@@ -5,6 +5,7 @@ import com.mi.oruviax.ui.navigation.Page
 
 // Supplement the localized labels. Scope names qualify a query, while option terms identify its target.
 internal val scopeSearchTerms: Map<ONextBoxFeature, String> = mapOf(
+    ONextBoxFeature.SystemUi to "状态栏|控制中心|通知栏|시스템 UI|시스템UI|system ui|control center",
     ONextBoxFeature.SecurityPermission to "权限管理|权限请求|应用权限|权限弹窗|permission manager|permissions",
     ONextBoxFeature.GameAssistant to "游戏空间|游戏工具箱|游戏侧边栏|game assistant|game space|games",
     ONextBoxFeature.Wallpapers to "个性化|桌面壁纸|动态壁纸|personalization|wallpapers",

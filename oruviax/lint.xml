@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- Runs inside SystemUI on its own classes. This app's target SDK does not apply there. -->
+    <issue id="SoonBlockedPrivateApi">
+        <ignore path="src/main/java/com/mi/oruviax/seraphim/controlcentre/**" />
+    </issue>
+</lint>

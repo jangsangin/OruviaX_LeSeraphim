@@ -16,6 +16,8 @@ import com.mi.oruviax.scopes.LEGACY_SETTINGS_ENTRY
 import com.mi.oruviax.scopes.Option
 import com.mi.oruviax.scopes.OperatorConfig
 import com.mi.oruviax.scopes.SideKeyConfig
+import com.mi.oruviax.seraphim.SERAPHIM_GROUP
+import com.mi.oruviax.seraphim.SeraphimKeys
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -102,6 +104,8 @@ internal object ConfigTools {
         for (change in configDifferences(current, target)) {
             if (change.group == LAUNCHER_GROUP) {
                 if (LAUNCHER_PACKAGE !in granted) throw ConfigScopeMissing()
+            } else if (change.group == SERAPHIM_GROUP) {
+                if (SeraphimKeys.all.getValue(change.key).host !in granted) throw ConfigScopeMissing()
             } else {
                 val key = when {
                     change.key == LEGACY_SETTINGS_ENTRY -> Option.SettingsPosition
