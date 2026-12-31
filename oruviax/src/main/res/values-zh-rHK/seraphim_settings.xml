@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_group_screen_refresh_rate">螢幕更新率</string>
+    <string name="feature_settings_unlock_refresh_rate_title">解鎖官方極限更新率</string>
+    <string name="feature_settings_unlock_refresh_rate_summary">顯示官方 90 Hz 與極限更新率檔位，僅在螢幕支援時提供 90 Hz</string>
+    <string name="feature_refresh_165_unlock_title">解鎖 165Hz</string>
+    <string name="feature_refresh_165_unlock_summary">在系統設定的更新率選單中加入 165Hz，螢幕支援時也會加入 90Hz。使用 165Hz 時，2 秒未觸控即切換到 120Hz 模式，讓 LTPO 可降至 1Hz；觸控螢幕立即恢復 165Hz。開啟時會一併開啟「解鎖官方極限更新率」。</string>
+</resources>

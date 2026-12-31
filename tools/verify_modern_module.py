@@ -95,6 +95,9 @@ def verify(apk):
             b"com.coloros.filemanager",
             b"com.oplus.euicc",
             b"com.google.android.euicc",
+            # Added by the features in com.mi.oruviax.seraphim.
+            b"com.oplus.safecenter",
+            b"com.oplus.notificationmanager",
         }
         if scopes != sorted(expected):
             raise ValueError(f"unexpected or duplicate scopes {set(scopes) ^ expected}")
@@ -107,7 +110,7 @@ def verify(apk):
             if not sep or not key or key in props:
                 raise ValueError(f"invalid or duplicate module.prop key {key!r}")
             props[key] = value.strip()
-        for key, value in (("minApiVersion", "102"), ("targetApiVersion", "102"), ("staticScope", "true")):
+        for key, value in (("minApiVersion", "102"), ("targetApiVersion", "102"), ("staticScope", "false")):
             if props.get(key) != value:
                 raise ValueError(f"module.prop must declare {key}={value}")
 

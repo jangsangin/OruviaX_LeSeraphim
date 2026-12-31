@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setting_settings_home_entry_addon">喺设定入面开启（外挂）</string>
+    <string name="setting_settings_home_entry_addon_summary">揿系统设定首页嘅入口时，喺设定应用程式入面按目标应用程式分组列出 OruviaX 所有功能页面，入去页面可以睇晒所有选项</string>
+    <string name="settings_addon_color_custom">自订</string>
+    <string name="settings_addon_module">模组</string>
+    <string name="settings_addon_open_app">开启 OruviaX 应用程式</string>
+    <string name="settings_addon_open_app_summary">其他功能同模组设定</string>
+</resources>

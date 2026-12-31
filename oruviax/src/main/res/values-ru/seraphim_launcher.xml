@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="launcher_all_number_badge">Числовые значки для всех приложений</string>
+    <string name="launcher_all_number_badge_summary">Показывать числовые значки у всех приложений</string>
+    <string name="launcher_free_folder">Свободная папка</string>
+    <string name="launcher_free_folder_summary">Перетащите правый нижний угол рамки изменения размера папки, чтобы выбрать форму: 1×1, 1×2, 2×1, 2×2, 3×1, 4×1 или 3×2</string>
+    <string name="launcher_home_rotation">Поворот главного экрана</string>
+    <string name="launcher_home_rotation_summary">Главный экран поворачивается по настройке автоповорота в Пункте управления</string>
+    <string name="launcher_hyper_motion_title">Анимации в стиле HyperOS</string>
+    <string name="launcher_hyper_motion_enable">Включить анимации в стиле HyperOS</string>
+    <string name="launcher_hyper_motion_summary">Вид стопки виджетов, глубина главного экрана и движение окон приложений в стиле HyperOS</string>
+    <string name="launcher_hyper_stack_group">Стопка виджетов</string>
+    <string name="launcher_hyper_stack">Карточки веером</string>
+    <string name="launcher_hyper_stack_summary">При пролистывании стопки задние карточки наклоняются и расходятся</string>
+    <string name="launcher_hyper_stack_blur">Размывать задние карточки</string>
+    <string name="launcher_hyper_stack_blur_summary">Отключите, если пролистывание тормозит</string>
+    <string name="launcher_hyper_stack_amount">Сила эффекта</string>
+    <string name="launcher_hyper_app_group">Открытие и закрытие приложений</string>
+    <string name="launcher_hyper_depth">Глубина главного экрана</string>
+    <string name="launcher_hyper_depth_summary">При открытии приложения главный экран уменьшается и размывается</string>
+    <string name="launcher_hyper_depth_scale">Размер главного экрана за приложением</string>
+    <string name="launcher_hyper_window">Пружины окон</string>
+    <string name="launcher_hyper_window_summary">Меняет движение окон из значков и обратно. Не действует, пока включены переходы в стиле iOS</string>
+    <string name="launcher_hyper_speed">Скорость</string>
+    <string name="seraphim_launcher_title">Поворот, библиотека и анимация</string>
+    <string name="seraphim_launcher_summary">Поворот главного экрана, библиотека в альбомной ориентации, свободные папки и анимация в стиле HyperOS</string>
+    <string name="seraphim_library_title">Библиотека приложений с альбомной ориентацией</string>
+    <string name="seraphim_library_summary">Заменяет библиотеку приложений на экране страниц. Работает и в альбомной ориентации, а закрытое приложение возвращается в библиотеку. После изменения перезапустите лаунчер</string>
+</resources>

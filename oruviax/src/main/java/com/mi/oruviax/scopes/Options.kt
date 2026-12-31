@@ -42,6 +42,7 @@ internal object Hosts {
     const val RecorderAlt = "com.coloros.screenrecorder"
     const val Sidebar = "com.coloros.smartsidebar"
     const val Aod = "com.oplus.aod"
+    const val Notifications = "com.oplus.notificationmanager"
     const val Ui = "com.android.systemui"
     const val System = "system"
 }

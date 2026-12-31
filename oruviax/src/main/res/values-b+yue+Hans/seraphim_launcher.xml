@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="launcher_all_number_badge">所有应用程式数字标记</string>
+    <string name="launcher_all_number_badge_summary">为所有应用程式启用数字标记</string>
+    <string name="launcher_free_folder">自由资料夹</string>
+    <string name="launcher_free_folder_summary">拖曳资料夹调整框嘅右下角嚟改变形状：1×1、1×2、2×1、2×2、3×1、4×1 或 3×2</string>
+    <string name="launcher_home_rotation">主画面旋转</string>
+    <string name="launcher_home_rotation_summary">开咗之后主画面会跟控制中心嘅自动旋转设定旋转</string>
+    <string name="launcher_hyper_motion_title">HyperOS 风格动效</string>
+    <string name="launcher_hyper_motion_enable">启用 HyperOS 风格动效</string>
+    <string name="launcher_hyper_motion_summary">将小工具堆叠外观、桌面景深同 App 视窗动效改成 HyperOS 风格</string>
+    <string name="launcher_hyper_stack_group">小工具堆叠</string>
+    <string name="launcher_hyper_stack">层叠卡片</string>
+    <string name="launcher_hyper_stack_summary">扫堆叠小工具𠮶阵，后面嘅卡片会倾斜展开</string>
+    <string name="launcher_hyper_stack_blur">模糊后面嘅卡片</string>
+    <string name="launcher_hyper_stack_blur_summary">扫𠮶阵唔顺就熄咗佢</string>
+    <string name="launcher_hyper_stack_amount">层叠强度</string>
+    <string name="launcher_hyper_app_group">开同闩 App</string>
+    <string name="launcher_hyper_depth">桌面景深</string>
+    <string name="launcher_hyper_depth_summary">开 App 𠮶阵桌面会缩细同变模糊</string>
+    <string name="launcher_hyper_depth_scale">App 后面嘅桌面大小</string>
+    <string name="launcher_hyper_window">视窗弹簧</string>
+    <string name="launcher_hyper_window_summary">改变 App 视窗由图示展开同返去图示嘅动效。开咗 iOS 风格 App 转场就唔会生效</string>
+    <string name="launcher_hyper_speed">速度</string>
+    <string name="seraphim_launcher_title">旋转、资源库与动效</string>
+    <string name="seraphim_launcher_summary">桌面旋转、横屏应用资源库、自由文件夹和 HyperOS 风格动效</string>
+    <string name="seraphim_library_title">支持横屏的应用资源库</string>
+    <string name="seraphim_library_summary">代替页面设置中的应用资源库。横屏也能打开，关闭应用后回到资源库。更改后请重启桌面</string>
+</resources>

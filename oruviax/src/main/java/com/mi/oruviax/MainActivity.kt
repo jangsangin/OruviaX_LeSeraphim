@@ -21,6 +21,7 @@ import com.mi.oruviax.access.FrameworkState
 import com.mi.oruviax.access.activation
 import com.mi.oruviax.launcher.launcherController
 import com.mi.oruviax.scopes.appSettingsStore
+import com.mi.oruviax.seraphim.seraphimStore
 import com.mi.oruviax.ui.intro.IntroActivity
 import com.mi.oruviax.ui.LocalAccess
 import com.mi.oruviax.ui.AppearanceStore
@@ -65,10 +66,12 @@ class MainActivity : ComponentActivity() {
                         is FrameworkState.Connected -> {
                             launcherController.refresh()
                             appSettingsStore.refresh()
+                            seraphimStore.refresh()
                         }
                         else -> {
                             launcherController.frameworkUnavailable()
                             appSettingsStore.disconnected()
+                            seraphimStore.disconnected()
                         }
                     }
                 }

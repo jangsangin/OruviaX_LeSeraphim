@@ -1,8 +1,17 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Seraphim notification panel. It names and opens the apps that post notifications, launchable or not. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <queries>
         <!-- Icon sources for ONextBoxFeature, including system apps with no launcher activity. -->
         <package android:name="com.android.launcher" />
@@ -93,6 +102,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/update_paths" />
         </provider>
+        <!-- Rows and writes of the pages drawn inside the system Settings app. The provider checks its caller. -->
+        <provider
+            android:name=".seraphim.addon.SettingsAddonProvider"
+            android:authorities="${applicationId}.settingsaddon"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
         <!-- ColorOS 17 reports screenLayout along with locale and layout direction. -->
         <activity
             android:name=".ui.intro.IntroActivity"
@@ -144,5 +159,51 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- NotiPanel: sidebar/button and panel over other apps -->
+        <service
+            android:name=".seraphim.notipanel.OverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Displays a floating notification panel button over other apps" />
+        </service>
+
+        <!-- NotiPanel: reads the phone's notifications -->
+        <service
+            android:name=".seraphim.notipanel.NotiListenerService"
+            android:exported="true"
+            android:label="@string/np_app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <meta-data
+                android:name="android.service.notification.default_autobind_listenerservice"
+                android:value="false" />
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- NotiPanel: home-screen detection, keyboard overlay, touch pass-through -->
+        <service
+            android:name=".seraphim.notipanel.A11yService"
+            android:exported="true"
+            android:label="@string/np_app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/np_a11y_config" />
+        </service>
+
+        <receiver
+            android:name=".seraphim.notipanel.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

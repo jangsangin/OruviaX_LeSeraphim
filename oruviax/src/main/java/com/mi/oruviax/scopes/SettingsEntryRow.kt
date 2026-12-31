@@ -16,6 +16,7 @@ import org.xmlpull.v1.XmlPullParser
 import kotlin.math.roundToInt
 
 private const val ANDROID = "http://schemas.android.com/apk/res/android"
+internal const val ENTRY_TITLE = "OruviaX"
 private const val MODULE = BuildConfig.APPLICATION_ID
 
 /** Create the ROM's own navigation row. Only read the Wi-Fi element's style attributes,
@@ -35,7 +36,8 @@ internal class SettingsEntryRow(host: AppHost) {
     private val themedContext = host.type("com.oplus.settings.utils.ThemeUtils")
         ?.method("getWrapperOrPrimaryContext", Context::class.java, INT)
 
-    fun create(context: Context, style: Int): Any {
+    /** [addon] opens the pages inside Settings; without it the entry opens the app. */
+    fun create(context: Context, style: Int, addon: Intent? = null): Any {
         val xml = context.resources.getIdentifier("top_level_settings_oplus", "xml", Hosts.Settings)
         if (xml != 0) context.resources.getXml(xml).use { parser ->
             while (parser.next() != XmlPullParser.END_DOCUMENT) {
@@ -43,28 +45,28 @@ internal class SettingsEntryRow(host: AppHost) {
                     parser.getAttributeValue(ANDROID, "key") == "wifi_settings" &&
                     parser.getAttributeValue(ANDROID, "fragment") == null &&
                     parser.getAttributeValue(ANDROID, "dependency") == null) {
-                    return row(context, parser, style)
+                    return row(context, parser, style, addon)
                 }
             }
         }
         // Some variants omit the Wi-Fi item. Keep the native jump preference's default styling.
-        return row(context, null, style)
+        return row(context, null, style, addon)
     }
 
-    private fun row(context: Context, attributes: AttributeSet?, style: Int): Any {
+    private fun row(context: Context, attributes: AttributeSet?, style: Int, addon: Intent?): Any {
         val row = constructor.newInstance(context, attributes)
         val layoutId = context.resources.getIdentifier("jump_preference_simple_layout_no_summary_homepage",
             "layout", Hosts.Settings)
         if (layoutId != 0) layout.invoke(row, layoutId)
         key.invoke(row, "oruviax_home_entry")
         persistent.invoke(row, false)
-        title.invoke(row, "OruviaX")
+        title.invoke(row, ENTRY_TITLE)
         jump?.invoke(row, true)
         val launch = Intent(Intent.ACTION_MAIN)
             .setComponent(ComponentName(MODULE, "$MODULE.ModuleSettings"))
             .addCategory("de.robv.android.xposed.category.MODULE_SETTINGS")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        intent.invoke(row, launch)
+        intent.invoke(row, addon ?: launch)
 
         val artwork = if (style == 1) {
             tint?.invoke(row, 0)

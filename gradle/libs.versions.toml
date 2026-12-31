@@ -25,6 +25,7 @@ libxposed-service = { module = "io.github.libxposed:service", version.ref = "lib
 dexkit = { module = "org.luckypray:dexkit", version.ref = "dexkit" }
 androidx-annotation = { module = "androidx.annotation:annotation", version = "1.11.0" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version = "1.18.0" }
+androidx-recyclerview = { module = "androidx.recyclerview:recyclerview", version = "1.4.0" }
 androidx-dynamicanimation = { module = "androidx.dynamicanimation:dynamicanimation", version = "1.1.0" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }

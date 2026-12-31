@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="oled_black_title">OLED ブラック</string>
+    <string name="oled_black_enable">完全な黒を使用</string>
+    <string name="oled_black_enable_summary">黒に近い単色の背景を、OLED の画素が消灯する完全な黒(#000000)で描画します</string>
+    <string name="oled_black_select_all">すべて選択</string>
+    <string name="oled_black_select_all_summary">すでに LSPosed のスコープにあるアプリだけを選択します</string>
+    <string name="oled_black_select_none">すべて解除</string>
+    <string name="oled_black_restart">選択したアプリを再起動</string>
+    <string name="oled_black_restart_summary">新しく選んだアプリは再起動後に変わります</string>
+    <string name="oled_black_none_selected">選択したアプリがありません</string>
+    <string name="oled_black_no_lsposed">LSPosed に接続されていません。モジュールを有効にしてからアプリを開き直してください</string>
+    <string name="oled_black_notice">アプリを選択すると、LSPosed がスコープへの追加を確認します。銀行や決済など、フックを検出するアプリは選択しないでください。ゲーム、Flutter アプリ、ウェブ画面は変わらない場合があります。</string>
+</resources>

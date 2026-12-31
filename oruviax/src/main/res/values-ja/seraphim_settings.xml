@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_group_screen_refresh_rate">画面のリフレッシュ レート</string>
+    <string name="feature_settings_unlock_refresh_rate_title">ネイティブの極端なリフレッシュ レートのロックを解除します</string>
+    <string name="feature_settings_unlock_refresh_rate_summary">公式の 90 Hz と最大リフレッシュレートの選択肢を表示、90 Hz は画面が対応している場合のみ利用可能</string>
+    <string name="feature_refresh_165_unlock_title">165Hz のロックを解除</string>
+    <string name="feature_refresh_165_unlock_summary">システム設定のリフレッシュレートメニューに 165Hz を追加します。画面が対応していれば 90Hz も追加されます。165Hz 使用中に 2 秒間画面に触れないと 120Hz モードに切り替えて LTPO が 1Hz まで下がり、画面に触れるとすぐ 165Hz に戻ります。オンにすると「ネイティブの極端なリフレッシュ レートのロックを解除します」も一緒にオンになります。</string>
+</resources>

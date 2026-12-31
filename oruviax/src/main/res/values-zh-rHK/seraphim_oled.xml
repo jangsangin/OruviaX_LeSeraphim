@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="oled_black_title">OLED 純黑</string>
+    <string name="oled_black_enable">使用純黑</string>
+    <string name="oled_black_enable_summary">將接近黑色的純色背景繪製為 #000000，使 OLED 像素熄滅</string>
+    <string name="oled_black_select_all">全選</string>
+    <string name="oled_black_select_all_summary">僅選擇已在 LSPosed 作用範圍中的應用程式</string>
+    <string name="oled_black_select_none">取消全選</string>
+    <string name="oled_black_restart">重新啟動所選應用程式</string>
+    <string name="oled_black_restart_summary">新選擇的應用程式重新啟動後才會生效</string>
+    <string name="oled_black_none_selected">未選擇應用程式</string>
+    <string name="oled_black_no_lsposed">未連線到 LSPosed。請啟用模組後重新開啟應用程式</string>
+    <string name="oled_black_notice">選擇應用程式時，LSPosed 會詢問是否將其加入作用範圍。請勿選擇會偵測 Hook 的應用程式，例如銀行和支付應用程式。遊戲、Flutter 應用程式和網頁內容可能不會改變。</string>
+</resources>

@@ -326,7 +326,11 @@ private fun ConfigSync(kit: UiKit, data: ConfigReport, busy: Boolean, confirm: (
 
 @Composable
 private fun groupName(group: String) = stringResource(
-    if (group == LAUNCHER_GROUP) R.string.onextbox_section_system_desktop else R.string.config_features,
+    when (group) {
+        LAUNCHER_GROUP -> R.string.onextbox_section_system_desktop
+        com.mi.oruviax.seraphim.SERAPHIM_GROUP -> R.string.seraphim_group
+        else -> R.string.config_features
+    },
 )
 
 @Composable

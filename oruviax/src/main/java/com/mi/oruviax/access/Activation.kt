@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.mi.oruviax.launcher.launcherSettings
 import com.mi.oruviax.scopes.AppSettingsStore
+import com.mi.oruviax.seraphim.SeraphimStore
 import com.mi.oruviax.diagnostics.CrashReports
 import com.mi.oruviax.diagnostics.DiagnosticData
 
@@ -20,6 +21,7 @@ open class OruviaApplication : Application() {
 
     internal val launcherSettings by lazy { launcherSettings(this) }
     internal val scopedSettings by lazy { AppSettingsStore(this) }
+    internal val seraphimSettings by lazy { SeraphimStore(this) }
     internal open val activation by lazy {
         Activation(getSharedPreferences("welcome", MODE_PRIVATE), deviceAccess)
     }

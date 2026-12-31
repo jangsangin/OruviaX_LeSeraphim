@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setting_settings_home_entry_addon">Mở trong Cài đặt (tiện ích)</string>
+    <string name="setting_settings_home_entry_addon_summary">Mục trong Cài đặt hệ thống hiện mọi trang tính năng của OruviaX, nhóm theo ứng dụng đích; mở một trang để xem mọi tùy chọn</string>
+    <string name="settings_addon_color_custom">Tùy chỉnh</string>
+    <string name="settings_addon_module">Mô-đun</string>
+    <string name="settings_addon_open_app">Mở ứng dụng OruviaX</string>
+    <string name="settings_addon_open_app_summary">Các tính năng và cài đặt mô-đun khác</string>
+</resources>

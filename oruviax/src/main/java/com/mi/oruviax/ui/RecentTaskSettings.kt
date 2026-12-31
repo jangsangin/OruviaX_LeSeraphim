@@ -71,7 +71,7 @@ internal fun RecentTaskSettings(
     ))
 }
 
-private fun launcherRadius(context: Context): Int? = runCatching {
+internal fun launcherRadius(context: Context): Int? = runCatching {
     val res = context.packageManager.getResourcesForApplication(LAUNCHER_PACKAGE)
     val id = res.getIdentifier(TASK_RADIUS, "dimen", LAUNCHER_PACKAGE)
     (res.getDimension(id) / res.displayMetrics.density).roundToInt().takeIf { it in 0..260 }
@@ -83,7 +83,7 @@ private fun launcherRadius(context: Context): Int? = runCatching {
 internal fun LauncherSlider(
     kit: UiKit, label: Int, saved: Int, range: IntRange, default: Int,
     systemValue: Int? = null, enabled: Boolean, suffix: String, format: ((Int) -> String)? = null,
-    defaultPreview: Int = 16,
+    defaultPreview: Int = 16, heading: String? = null,
     commit: (Int) -> Unit,
 ) {
     var draft by remember(saved, enabled) { mutableIntStateOf(saved) }
@@ -99,7 +99,7 @@ internal fun LauncherSlider(
     }
     val finish: () -> Unit = { if (enabled && draft != saved) commit(draft) }
     val reset = if (default !in range) R.string.feature_slider_reset else R.string.season_restore
-    val title = stringResource(label)
+    val title = heading ?: stringResource(label)
     SearchAnchor(label) {
         kit.SliderRow(title, display, enabled, "${stringResource(reset)} · $title", isDefault = draft == default, reset = {
             if (enabled) {

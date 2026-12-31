@@ -1,11 +1,13 @@
 package com.mi.oruviax.scopes
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
 import com.mi.oruviax.launcher.icons.method
+import com.mi.oruviax.seraphim.addon.SettingsAddonHost
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
@@ -41,7 +43,7 @@ private class Move(item: Any, val original: Int) {
 }
 
 // Neither a fragment nor a preference (which holds its Activity) may be retained by the hooks.
-private class Placed(group: Any, val position: Int, val style: Int, val moves: List<Move>) {
+private class Placed(group: Any, val position: Int, val style: Int, val addon: Boolean, val moves: List<Move>) {
     val group = WeakReference(group)
 }
 
@@ -92,13 +94,14 @@ internal class SettingsHome(private val host: AppHost) {
         val options = host.prefs
         val position = options[Option.SettingsPosition]
         val style = options[Option.SettingsIcon]
+        val addon = SettingsAddonHost.homeIntent(ENTRY_TITLE)
         val old = pages[fragment]
         if (old == null) pages[fragment] = null
         if (old == null && position == 0) return
         val screen = page.screen(fragment) ?: return
         if (old != null) {
             val group = old.group.get()
-            if (old.position == position && old.style == style && group != null && page.contains(screen, group)) {
+            if (old.position == position && old.style == style && old.addon == (addon != null) && group != null && page.contains(screen, group)) {
                 page.spacing(screen, group)
                 return
             }
@@ -108,9 +111,10 @@ internal class SettingsHome(private val host: AppHost) {
             else page.spacing(screen, null)
         }
         if (position == 0) return
-        val placed = page.insert(screen, position, style) ?: return
+        val placed = page.insert(screen, position, style, addon) ?: return
         pages[fragment] = placed
         page.spacing(screen, placed.group.get())
+        if (addon != null) page.context(screen)?.let(SettingsAddonHost::prefetch)
     }
 }
 
@@ -137,6 +141,7 @@ private class SettingsPage(host: AppHost, home: Class<*>) {
     private val persistent = preference.getMethod("setPersistent", BOOL)
     private val entry = SettingsEntryRow(host)
 
+    fun context(screen: Any) = context.invoke(screen) as? Context
     fun screen(fragment: Any): Any? = screenOf.invoke(fragment)
     fun contains(screen: Any, section: Any) = find.invoke(screen, ENTRY) === section
     private fun orderOf(item: Any) = order.invoke(item) as Int
@@ -146,7 +151,7 @@ private class SettingsPage(host: AppHost, home: Class<*>) {
         return parent.invoke(anchor)
     }
 
-    fun insert(screen: Any, position: Int, style: Int): Placed? {
+    fun insert(screen: Any, position: Int, style: Int, addon: Intent?): Placed? {
         if (find.invoke(screen, ENTRY) != null) return null
         val connection = network(screen) ?: return null
         val root = parent.invoke(connection) ?: return null
@@ -160,13 +165,13 @@ private class SettingsPage(host: AppHost, home: Class<*>) {
             if (n in slot.order until slot.shiftUntil) Move(item, n) else null
         }
         val themed = context.invoke(screen) as Context
-        val row = entry.create(themed, style)
+        val row = entry.create(themed, style, addon)
         val section = create.newInstance(themed, null)
         setKey.invoke(section, ENTRY)
         persistent.invoke(section, false)
         setOrder.invoke(section, slot.order)
         margin?.invoke(section, 2)
-        val placed = Placed(section, position, style, moves)
+        val placed = Placed(section, position, style, addon != null, moves)
         try {
             moves.forEach { move -> setOrder.invoke(move.item.get(), move.original + 1) }
             // PreferenceManager is available to the child only after its parent is attached.

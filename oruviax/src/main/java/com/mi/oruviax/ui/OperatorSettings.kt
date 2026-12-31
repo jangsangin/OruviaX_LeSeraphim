@@ -14,15 +14,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-private val regions = listOf("tw", "hk", "cn", "us")
-private val regionLabels = regions.map { it.uppercase(Locale.ROOT) }
-private val popular = listOf("46692", "46697", "46601", "45400", "45403", "45406", "45412",
+internal val operatorRegions = listOf("tw", "hk", "cn", "us")
+private val regionLabels = operatorRegions.map { it.uppercase(Locale.ROOT) }
+internal val popularCarriers = listOf("46692", "46697", "46601", "45400", "45403", "45406", "45412",
     "46000", "46001", "46011", "46015", "310260", "310410", "311480", "313340")
 private val carrierNames = mapOf("45400" to "csl", "45403" to "3 Hong Kong", "45406" to "SmarTone",
     "45412" to "China Mobile HK", "310260" to "T-Mobile", "310410" to "AT&T", "311480" to "Verizon",
     "313340" to "Boost Mobile")
 
-private data class Carrier(val region: String, val numeric: String, val title: String) {
+internal data class Carrier(val region: String, val numeric: String, val title: String) {
     val display = "$title · $numeric"
     val name = carrierNames[numeric] ?: buildString {
         var bytes = 0
@@ -33,9 +33,16 @@ private data class Carrier(val region: String, val numeric: String, val title: S
             append(chars)
         }
     }.trimEnd()
+
+    fun applyTo(slot: OperatorSlot) = slot.copy(region = region, numeric = numeric, name = name)
 }
 
-private fun loadCarriers(context: Context): List<Carrier> =
+internal fun operatorChoices(catalog: List<Carrier>, slot: OperatorSlot, showAll: Boolean) = catalog.filter {
+    it.region == slot.region && (showAll || it.numeric in popularCarriers || it.numeric == slot.numeric)
+}.sortedWith(compareBy<Carrier> { popularCarriers.indexOf(it.numeric).takeIf { rank -> rank >= 0 } ?: Int.MAX_VALUE }
+    .thenBy { it.numeric })
+
+internal fun operatorCatalog(context: Context): List<Carrier> =
     context.assets.open("network_identity_catalog.tsv").bufferedReader().useLines { lines ->
         lines.filter { it.isNotBlank() && !it.startsWith('#') }.map { line ->
             val (region, numeric, title) = line.split('\t', limit = 3)
@@ -52,7 +59,7 @@ internal fun OperatorSettings(
     val editable = settings.editable(Option.OperatorIdentity)
     val context = LocalContext.current.applicationContext
     val catalog by produceState(emptyList<Carrier>(), context) {
-        value = withContext(Dispatchers.IO) { loadCarriers(context) }
+        value = withContext(Dispatchers.IO) { operatorCatalog(context) }
     }
     var confirming by rememberSaveable { mutableStateOf(false) }
     val title = stringResource(R.string.network_identity_title)
@@ -93,13 +100,10 @@ private fun OperatorSlotControls(
 ) {
     var showAll by rememberSaveable(index) { mutableStateOf(false) }
     val choices = remember(catalog, slot.region, slot.numeric, showAll) {
-        catalog.filter {
-            it.region == slot.region && (showAll || it.numeric in popular || it.numeric == slot.numeric)
-        }.sortedWith(compareBy<Carrier> { popular.indexOf(it.numeric).takeIf { rank -> rank >= 0 } ?: Int.MAX_VALUE }
-            .thenBy { it.numeric })
+        operatorChoices(catalog, slot, showAll)
     }
     fun select(carrier: Carrier) {
-        change { it.copy(region = carrier.region, numeric = carrier.numeric, name = carrier.name) }
+        change(carrier::applyTo)
     }
     kit.ExpandableRow(slot.enabled, header = {
         kit.SwitchItem("SIM ${index + 1}", slot.enabled,
@@ -108,9 +112,9 @@ private fun OperatorSlotControls(
     }, body = {
         kit.JoinedRows(listOf<Slot>({
             kit.Dropdown(stringResource(R.string.network_identity_region), regionLabels,
-                regions.indexOf(slot.region), editable && catalog.isNotEmpty()) { selected ->
-                val region = regions[selected]
-                if (slot.region != region) catalog.firstOrNull { it.region == region && it.numeric in popular }?.let(::select)
+                operatorRegions.indexOf(slot.region), editable && catalog.isNotEmpty()) { selected ->
+                val region = operatorRegions[selected]
+                if (slot.region != region) catalog.firstOrNull { it.region == region && it.numeric in popularCarriers }?.let(::select)
             }
         }, {
             kit.Dropdown(stringResource(R.string.network_identity_list), listOf(

@@ -102,6 +102,11 @@ internal fun LauncherSettings(
                     kit.Item(stringResource(R.string.feature_group_recent_tasks),
                         modifier = Modifier.testTag("launcherRecents"),
                         onClick = { open(Page.LauncherRecents) }, trailing = { kit.Chevron() })
+                }, {
+                    kit.Item(stringResource(R.string.seraphim_launcher_title),
+                        summary = stringResource(R.string.seraphim_launcher_summary),
+                        modifier = Modifier.testTag("seraphimLauncher"),
+                        onClick = { open(Page.SeraphimLauncher) }, trailing = { kit.Chevron() })
                 }, if (Page.LauncherMotion.available) ({
                     kit.Item(stringResource(R.string.launcher_ios_motion_title),
                         modifier = Modifier.testTag("launcherMotion"),

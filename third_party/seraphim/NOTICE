@@ -1,0 +1,5 @@
+com.mi.oruviax.seraphim holds the features of jangsangin's ONextBox fork
+(https://github.com/jangsangin/Seraphim_on2xtbox, GPL-3.0), adapted to OruviaX.
+GPL-3.0 section 13 permits combining that code with this AGPL-3.0 work.
+
+controlcentre/ comes from the Yamada module's control centre and was extended in that fork.

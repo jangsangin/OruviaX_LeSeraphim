@@ -1,6 +1,7 @@
 package com.mi.oruviax.diagnostics
 
 import java.io.File
+import com.mi.oruviax.seraphim.SERAPHIM_GROUP
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -8,6 +9,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.float
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -20,6 +22,7 @@ internal object ConfigCodec {
         for ((key, value) in values) put(key, when (value) {
             is Boolean -> JsonPrimitive(value)
             is Int -> JsonPrimitive(value)
+            is Float -> JsonPrimitive(value)
             is String -> JsonPrimitive(if (redact) "[REDACTED]" else value)
             is Set<*> -> if (redact) JsonPrimitive("[REDACTED]") else JsonArray(value.map { JsonPrimitive(it as String) })
             else -> error("Unsupported configuration value")
@@ -32,7 +35,7 @@ internal object ConfigCodec {
                 is JsonArray -> value.map { it.jsonPrimitive.apply { require(isString) }.content }.toSet()
                 is JsonPrimitive -> when {
                     value.isString -> value.content
-                    else -> value.booleanOrNull ?: value.int
+                    else -> value.booleanOrNull ?: value.content.toIntOrNull() ?: value.float
                 }
                 else -> error("Invalid configuration value")
             }
@@ -52,8 +55,9 @@ internal object ConfigCodec {
         val payload = Json.parseToJsonElement(text).jsonObject
         require(payload.getValue("schema").jsonPrimitive.int == 1)
         val groups = payload.getValue("groups").jsonObject
-        require(groups.keys == configGroups.toSet())
-        return ConfigSnapshot(id, configGroups.associateWith { decode(it, groups.getValue(it).jsonObject) },
+        // A snapshot saved before this fork's group existed simply has none of its settings.
+        require(groups.keys == configGroups.toSet() || groups.keys == configGroups.toSet() - SERAPHIM_GROUP)
+        return ConfigSnapshot(id, configGroups.associateWith { groups[it]?.let { saved -> decode(it, saved.jsonObject) }.orEmpty() },
             payload.getValue("backup").jsonPrimitive.boolean)
     }
 }

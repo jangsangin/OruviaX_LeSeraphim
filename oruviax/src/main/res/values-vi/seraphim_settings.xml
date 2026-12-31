@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_group_screen_refresh_rate">Tốc độ làm mới màn hình</string>
+    <string name="feature_settings_unlock_refresh_rate_title">Mở khóa tốc độ làm mới cực cao gốc</string>
+    <string name="feature_settings_unlock_refresh_rate_summary">Hiển thị các mức 90 Hz và tần số quét tối đa chính thức, chỉ cung cấp 90 Hz khi màn hình hỗ trợ</string>
+    <string name="feature_refresh_165_unlock_title">Mở khóa 165Hz</string>
+    <string name="feature_refresh_165_unlock_summary">Thêm 165Hz vào menu tần số quét trong Cài đặt hệ thống, và cả 90Hz nếu màn hình hỗ trợ. Khi đang dùng 165Hz, sau 2 giây không chạm màn hình sẽ chuyển sang chế độ 120Hz để LTPO xuống tới 1Hz; chạm màn hình sẽ trở lại 165Hz ngay. Khi bật, «Mở khóa tốc độ làm mới cực cao gốc» cũng được bật.</string>
+</resources>

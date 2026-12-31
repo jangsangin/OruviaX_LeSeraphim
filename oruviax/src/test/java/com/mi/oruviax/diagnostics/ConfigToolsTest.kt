@@ -7,6 +7,8 @@ import com.mi.oruviax.launcher.layout.GRID_KEY
 import com.mi.oruviax.scopes.APP_GROUP
 import com.mi.oruviax.scopes.LEGACY_SETTINGS_ENTRY
 import com.mi.oruviax.scopes.Option
+import com.mi.oruviax.seraphim.SERAPHIM_GROUP
+import com.mi.oruviax.seraphim.SeraphimKeys
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -21,7 +23,8 @@ class ConfigToolsTest {
     private val packages = "launcher_hide_recent_apps_packages"
     private val home = mapOf(DISSOLVE_KEY to true, GRID_KEY to "1:4:7", packages to setOf("com.example.one", "android"))
     private val apps = mapOf(Option.SettingsPosition.key to 2, Option.SettingsIcon.key to 1)
-    private val settings: ConfigGroups = mapOf(LAUNCHER_GROUP to home, APP_GROUP to apps)
+    private val settings: ConfigGroups = mapOf(LAUNCHER_GROUP to home, APP_GROUP to apps,
+        SERAPHIM_GROUP to mapOf(SeraphimKeys.ShadeTheme.key to "dark", SeraphimKeys.ControlCentre.key to true))
     private val defaults: ConfigGroups = configGroups.associateWith { emptyMap() }
 
     @Test fun legacySelectionsAreNormalizedAndActionsAreNeverReplayed() {
@@ -118,7 +121,15 @@ class ConfigToolsTest {
             touched += key
         }
         assertEquals(configGroups, touched)
-        assertEquals(5, configDifferences(settings, defaults).size)
+        assertEquals(7, configDifferences(settings, defaults).size)
         assertTrue(configDifferences(settings, settings).isEmpty())
+    }
+
+    @Test fun snapshotFromBeforeTheForkGroupStillOpens() {
+        val old = ConfigCodec.document(settings, backup = false).let { text ->
+            val at = text.indexOf(",\"$SERAPHIM_GROUP\"")
+            text.substring(0, at) + "}}"
+        }
+        assertEquals(settings + (SERAPHIM_GROUP to emptyMap()), ConfigCodec.parse(1, old).values)
     }
 }

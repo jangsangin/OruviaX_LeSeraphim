@@ -44,6 +44,10 @@ internal val iconFolderSearch = listOf(R.string.desktop_category_icons) +
     groups.values.flatten().map { it.title } + groups.keys + listOf(touch.title,
         R.string.custom_folder_columns, R.string.custom_folder_rows, R.string.launcher_icon_label_spacing_offset)
 
+/** Option, title and summary (0 = none) of each group, for the Settings add-on. */
+internal fun iconOptionGroups(): Map<Int, List<Triple<IconOption, Int, Int>>> =
+    groups.mapValues { (_, controls) -> controls.map { Triple(it.flag, it.title, it.summary) } }
+
 internal fun iconOptionTitles() = (groups.values.flatten() + touch).associate { it.flag to it.title }
 
 @Composable
