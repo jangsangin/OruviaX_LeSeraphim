@@ -60,6 +60,9 @@ internal fun HiddenRecentApps(
     enabled: Boolean,
     update: UpdateRecent,
     padding: PaddingValues = PaddingValues(),
+    header: List<Slot>? = null,
+    note: Int? = null,
+    accepts: (String) -> Boolean = { true },
 ) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
@@ -99,7 +102,7 @@ internal fun HiddenRecentApps(
     }
     val catalog by produceState<Result<List<RecentApp>>?>(null, context, locale, revision) {
         value = try {
-            Result.success(readRecentApps(context.packageManager, locale))
+            Result.success(readRecentApps(context.packageManager, locale).filter { accepts(it.pkg) })
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (error: Exception) {
@@ -134,8 +137,9 @@ internal fun HiddenRecentApps(
                 if (showLoading) add(RecentNotice(R.string.diagnostics_loading))
                 return@buildList
             }
+            if (note != null && query.isEmpty()) add(RecentNotice(note))
             if (catalog?.isFailure == true) add(RecentNotice(R.string.hidden_recent_retry))
-            if (query !in known && query !in selected && validRecentPackage(query)) add(AddPackage(query))
+            if (query !in known && query !in selected && validRecentPackage(query) && accepts(query)) add(AddPackage(query))
             // Stable partition keeps the locale order on both sides without sorting on every tap.
             val (pinned, others) = matches.partition { it.pkg in selected }
             addAll(pinned)
@@ -162,14 +166,14 @@ internal fun HiddenRecentApps(
             padding = PaddingValues(top = padding.calculateTopPadding() + 12.dp, bottom = 12.dp),
             state = list,
             groups = listOf(
-                SettingsListGroup(1),
+                SettingsListGroup(header?.size ?: 1),
                 SettingsListGroup(1, standalone = true),
                 SettingsListGroup(rows.size, title = stringResource(R.string.hidden_recent_count, selected.size),
                     raisedKey = lastMove?.first, key = { rows[it].key }),
             ),
         ) { group, index ->
             when (group) {
-                0 -> kit.FeatureSwitch(R.string.hide_recent_apps_title, settings.hideApps,
+                0 -> if (header != null) header[index]() else kit.FeatureSwitch(R.string.hide_recent_apps_title, settings.hideApps,
                     summary = stringResource(R.string.hide_recent_apps_summary), enabled = enabled) {
                         if (enabled && it != settings.hideApps) update { prefs -> prefs.copy(hideApps = it) }
                 }
@@ -222,15 +226,15 @@ private fun RecentAppSearch(search: TextFieldState) {
     }
 }
 
-private sealed interface RecentRow { val key: String }
+internal sealed interface RecentRow { val key: String }
 private data class RecentNotice(val message: Int) : RecentRow { override val key = ":notice" }
 private data class AddPackage(val pkg: String) : RecentRow { override val key = ":add" }
-private data class RecentApp(val pkg: String, val label: String) : RecentRow { override val key get() = pkg }
+internal data class RecentApp(val pkg: String, val label: String) : RecentRow { override val key get() = pkg }
 
 private fun labelOrder(locale: Locale) =
     compareBy<RecentApp, String>(Collator.getInstance(locale)) { it.label }.thenBy { it.pkg }
 
-private suspend fun readRecentApps(pm: PackageManager, locale: Locale) = withContext(Dispatchers.IO) {
+internal suspend fun readRecentApps(pm: PackageManager, locale: Locale) = withContext(Dispatchers.IO) {
     val flags = (PackageManager.MATCH_DISABLED_COMPONENTS or
         PackageManager.MATCH_DISABLED_UNTIL_USED_COMPONENTS or PackageManager.MATCH_UNINSTALLED_PACKAGES).toLong()
     val launchable = pm.queryIntentActivities(

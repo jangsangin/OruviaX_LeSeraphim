@@ -73,7 +73,7 @@ internal enum class Page(val preview: ONextBoxFeature? = null) : NavKey {
     SeraphimNotiPanel,
     SeraphimGlass, SeraphimGlassMaterial, SeraphimGlassVolume, SeraphimGlassVolumeTone, SeraphimGlassNotification,
     SeraphimGlassHeadsUp, SeraphimGlassFluidCloud, SeraphimGlassControlCenter, SeraphimGlassLockscreen,
-    SeraphimGlassLauncher, SeraphimGlassRecents;
+    SeraphimGlassLauncher, SeraphimGlassRecents, SeraphimLauncher, SeraphimOledBlack;
 
     val available: Boolean get() = when (this) {
         LauncherMotion -> FeatureAvailability.launcherMotion

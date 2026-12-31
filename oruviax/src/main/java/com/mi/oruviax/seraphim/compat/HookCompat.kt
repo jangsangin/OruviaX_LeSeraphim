@@ -1,6 +1,8 @@
 package com.mi.oruviax.seraphim.compat
 
 import android.content.SharedPreferences
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.mi.oruviax.diagnostics.DiagnosticData
 import com.mi.oruviax.diagnostics.FeatureProbe
@@ -63,6 +65,12 @@ internal object HookConfigSnapshot {
 
     val identity: Any? get() = values
 
+    /** Null while the preferences are unavailable. */
+    fun boolean(key: String, default: Boolean): Boolean? = values?.let { it[key] as? Boolean ?: default }
+    fun int(key: String, default: Int): Int? = values?.let { it[key] as? Int ?: default }
+    fun stringSet(key: String, default: Set<String>): Set<String>? =
+        values?.let { (it[key] as? Set<*>)?.filterIsInstance<String>()?.toSet() ?: default }
+
     @Synchronized fun attach(preferences: SharedPreferences) {
         if (store === preferences) return
         store = preferences
@@ -79,8 +87,23 @@ internal object HookConfigSnapshot {
 
 /** OruviaX replaces its code only when the host restarts, so there is nothing to hand over. */
 internal object HotReloadLifecycle {
+    val isRetiring get() = false
+
+    /** Of a feature's resources only the clean-up matters here: it runs when the feature is switched off. */
     @Suppress("UNUSED_PARAMETER")
-    fun register(key: String, canPrepare: () -> Boolean) = Unit
+    fun register(
+        key: String, capture: () -> Any? = { null }, detach: () -> Unit = {}, restore: (Any?) -> Unit = {},
+        canReload: () -> Boolean = { true }, canPrepare: () -> Boolean = { true }, waitForGesture: Boolean = false,
+        resumeAfterRejection: () -> Unit = {},
+    ) { HookActivationScope.current?.own(detach) }
+
+    fun afterCommit(action: () -> Unit) {
+        val owner = HookActivationScope.current
+        val run = { if (owner == null) action() else owner.run(action) }
+        if (Looper.myLooper() == Looper.getMainLooper()) run() else Handler(Looper.getMainLooper()).post(run)
+    }
+
+    fun <T> withHook(fallback: () -> T, action: () -> T): T = if (DiagnosticData.paused) fallback() else action()
 }
 
 internal object SafeModeRuntime {
@@ -90,6 +113,34 @@ internal object SafeModeRuntime {
 internal object ModernHookBridge {
     fun hookMethodFast(executable: Executable, id: String, hooker: XposedInterface.Hooker) =
         ModernHookRegistry.installFast(id, executable, hooker)
+
+    /** Stays until the host restarts, or until the feature that is being installed is switched off. */
+    fun hookMethodFast(executable: Executable, hooker: XposedInterface.Hooker): XposedInterface.HookHandle {
+        val owner = HookActivationScope.current
+        val handle = ModernHotReloadSession.install(executable) { chain ->
+            if (DiagnosticData.paused || owner?.active == false) chain.proceed() else hooker.intercept(chain)
+        }
+        owner?.own { handle.unhook() }
+        return handle
+    }
+
+    fun hookAllMethods(type: Class<*>, name: String, callback: XposedInterface.Hooker) =
+        installGroup(type.declaredMethods.filter { it.name == name }, callback)
+
+    fun hookAllConstructors(type: Class<*>, callback: XposedInterface.Hooker) =
+        installGroup(type.declaredConstructors.asList(), callback)
+
+    /** A rejected overload must not leave part of a group in the host. */
+    private fun installGroup(targets: List<Executable>, callback: XposedInterface.Hooker): Set<XposedInterface.HookHandle> {
+        val handles = linkedSetOf<XposedInterface.HookHandle>()
+        try {
+            for (target in targets) handles += hookMethodFast(target, callback)
+        } catch (failure: Throwable) {
+            for (handle in handles.reversed()) runCatching { handle.unhook() }
+            throw failure
+        }
+        return handles
+    }
 }
 
 /** Keyed hooks, installed once. They step aside while OruviaX is paused. */
@@ -98,9 +149,17 @@ internal object ModernHookRegistry {
 
     @Synchronized
     fun installFast(key: String, executable: Executable, hooker: XposedInterface.Hooker): XposedInterface.HookHandle =
-        handles[key] ?: ModernHotReloadSession.install(executable, "oruviax.seraphim:$key", { chain ->
-            if (DiagnosticData.paused) chain.proceed() else hooker.intercept(chain)
-        }).also { handles[key] = it }
+        handles[key] ?: run {
+            val owner = HookActivationScope.current
+            ModernHotReloadSession.install(executable, "oruviax.seraphim:$key", { chain ->
+                if (DiagnosticData.paused || owner?.active == false) chain.proceed() else hooker.intercept(chain)
+            }).also {
+                handles[key] = it
+                owner?.own { unhook(key) }
+            }
+        }
+
+    fun unhookPrefix(prefix: String): Int = handles.keys.filter { it.startsWith(prefix) }.onEach(::unhook).size
 
     @Synchronized
     fun unhook(key: String): Boolean {

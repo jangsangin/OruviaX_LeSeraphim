@@ -20,6 +20,7 @@ import com.mi.oruviax.seraphim.controlcentre.PanelSettings
 import com.mi.oruviax.ui.DialogSpec
 import com.mi.oruviax.ui.FeatureDropdown
 import com.mi.oruviax.ui.FeatureSwitch
+import com.mi.oruviax.ui.LauncherSlider
 import com.mi.oruviax.ui.ONextBoxFeature
 import com.mi.oruviax.ui.PageColumn
 import com.mi.oruviax.ui.SearchAnchor
@@ -45,6 +46,9 @@ internal class SeraphimRows(
     @Composable fun Choice(key: SeraphimChoice, title: Int, summary: Int? = null, label: (String) -> Int) =
         kit.FeatureDropdown(title, key.values.map { stringResource(label(it)) }, key.values.indexOf(state[key]),
             editable, message(summary)) { store.change(key, key.values[it]) }
+
+    @Composable fun Slider(key: SeraphimNumber, title: Int) =
+        LauncherSlider(kit, title, state[key], key.range, key.default, enabled = editable, suffix = "%") { store.change(key, it) }
 
     @Composable fun RailIcon(page: Int) {
         val icons = PanelSettings.parseRailIcons(state[SeraphimKeys.RailIcons])
@@ -98,6 +102,12 @@ internal fun SeraphimSystemUiPage(kit: UiKit, open: (Page) -> Unit, back: () -> 
                         kit.Item(stringResource(R.string.soft_light_glass_title),
                             summary = stringResource(R.string.soft_light_glass_summary),
                             onClick = { open(Page.SeraphimGlass) }, trailing = { kit.Chevron() })
+                    }
+                }, {
+                    SearchAnchor(R.string.oled_black_title) {
+                        kit.Item(stringResource(R.string.oled_black_title),
+                            summary = stringResource(R.string.oled_black_enable_summary),
+                            onClick = { open(Page.SeraphimOledBlack) }, trailing = { kit.Chevron() })
                     }
                 }))
                 // They need no glass, so they are here and not on the glass page.
@@ -200,6 +210,7 @@ internal val seraphimSearchTargets: List<SmartTarget> = run {
         row(R.string.control_centre_grid_page_rail_title, R.string.control_centre_grid_page_rail_summary, "미디어 패널|侧边栏分页|media panel|page rail"),
         row(R.string.np_app_name, R.string.np_entry_summary, "알림 패널|떠 있는 알림|悬浮通知|floating notifications|notification panel", null),
         row(R.string.soft_light_glass_title, R.string.soft_light_glass_summary, "글래스|리퀴드|液态玻璃|liquid glass|frosted", null),
+        row(R.string.oled_black_title, R.string.oled_black_enable_summary, "완전 검정|아몰레드|纯黑|amoled|pure black", null),
         row(R.string.cg_light_spread, R.string.cg_light_effects, "빛 번짐|光效|light effect", null),
         row(R.string.cg_slider_sparkles, R.string.cg_light_effects, "반짝임|光效|sparkle", null),
         row(R.string.cg_plane_flight, R.string.cg_light_effects, "비행기 모드 효과|飞行模式动画|airplane animation", null),

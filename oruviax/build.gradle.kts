@@ -312,6 +312,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.dynamicanimation)
+    implementation("org.lsposed.hiddenapibypass:hiddenapibypass:4.3")
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
@@ -332,6 +333,7 @@ dependencies {
     }
 
     testImplementation(libs.junit)
+    testImplementation(libs.libxposed.api)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.runner)

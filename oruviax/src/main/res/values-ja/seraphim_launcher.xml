@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="launcher_all_number_badge">すべてのアプリに数字バッジ</string>
+    <string name="launcher_all_number_badge_summary">すべてのアプリに数字バッジを適用します</string>
+    <string name="launcher_free_folder">フリーフォルダ</string>
+    <string name="launcher_free_folder_summary">フォルダのサイズ変更枠の右下をドラッグして形を変更します：1×1・1×2・2×1・2×2・3×1・4×1・3×2</string>
+    <string name="launcher_home_rotation">ホーム画面の回転</string>
+    <string name="launcher_home_rotation_summary">オンにすると、コントロールセンターの自動回転設定に合わせてホーム画面も回転します</string>
+    <string name="launcher_hyper_motion_title">HyperOS 風の動き</string>
+    <string name="launcher_hyper_motion_enable">HyperOS 風の動きを使う</string>
+    <string name="launcher_hyper_motion_summary">ウィジェットスタックの見た目、ホーム画面の奥行き、アプリの動きを HyperOS 風にします</string>
+    <string name="launcher_hyper_stack_group">ウィジェットスタック</string>
+    <string name="launcher_hyper_stack">重なったカード</string>
+    <string name="launcher_hyper_stack_summary">スタックをめくると、後ろのカードが傾いて重なって見えます</string>
+    <string name="launcher_hyper_stack_blur">後ろのカードをぼかす</string>
+    <string name="launcher_hyper_stack_blur_summary">動作が重いときはオフにしてください</string>
+    <string name="launcher_hyper_stack_amount">重なりの強さ</string>
+    <string name="launcher_hyper_app_group">アプリの起動と終了</string>
+    <string name="launcher_hyper_depth">ホーム画面の奥行き</string>
+    <string name="launcher_hyper_depth_summary">アプリを開くとホーム画面が小さくなり、ぼやけます</string>
+    <string name="launcher_hyper_depth_scale">アプリの後ろのホーム画面サイズ</string>
+    <string name="launcher_hyper_window">ウィンドウのスプリング</string>
+    <string name="launcher_hyper_window_summary">アプリがアイコンから開き、戻る動きを変えます。iOS 風のアプリ切り替えがオンの間は適用されません</string>
+    <string name="launcher_hyper_speed">速度</string>
+    <string name="seraphim_launcher_title">回転、アプリライブラリ、動き</string>
+    <string name="seraphim_launcher_summary">ホーム画面の回転、横向きのアプリライブラリ、自由なフォルダー、HyperOS 風の動き</string>
+    <string name="seraphim_library_title">横向き対応アプリライブラリ</string>
+    <string name="seraphim_library_summary">ページ画面のアプリライブラリの代わりに使います。横向きでも開き、アプリを閉じるとライブラリに戻ります。変更後にランチャーを再起動してください</string>
+</resources>

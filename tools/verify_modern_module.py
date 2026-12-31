@@ -107,7 +107,7 @@ def verify(apk):
             if not sep or not key or key in props:
                 raise ValueError(f"invalid or duplicate module.prop key {key!r}")
             props[key] = value.strip()
-        for key, value in (("minApiVersion", "102"), ("targetApiVersion", "102"), ("staticScope", "true")):
+        for key, value in (("minApiVersion", "102"), ("targetApiVersion", "102"), ("staticScope", "false")):
             if props.get(key) != value:
                 raise ValueError(f"module.prop must declare {key}={value}")
 

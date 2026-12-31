@@ -3,35 +3,86 @@ package com.mi.oruviax.seraphim
 import android.content.SharedPreferences
 import com.mi.oruviax.diagnostics.DiagnosticData
 import com.mi.oruviax.diagnostics.FeatureProbe
+import com.mi.oruviax.launcher.LAUNCHER_GROUP
 import com.mi.oruviax.launcher.LAUNCHER_PACKAGE
+import com.mi.oruviax.launcher.LIBRARY_KEY
 import com.mi.oruviax.scopes.Hosts
 import com.mi.oruviax.seraphim.compat.HookConfigSnapshot
 import com.mi.oruviax.seraphim.compat.ModernHookRuntime
 import com.mi.oruviax.seraphim.controlcentre.ControlCentreModule
+import com.mi.oruviax.seraphim.launcher.LandscapeWallpaperHooker
+import com.mi.oruviax.seraphim.launcher.LauncherCategoryPageHooker
+import com.mi.oruviax.seraphim.launcher.LauncherDexResolver
+import com.mi.oruviax.seraphim.launcher.LauncherFreeFolder
+import com.mi.oruviax.seraphim.launcher.LauncherHomeRotation
+import com.mi.oruviax.seraphim.launcher.LauncherHyperMotionHooker
+import com.mi.oruviax.seraphim.launcher.LauncherLandscapeAppMotion
+import com.mi.oruviax.seraphim.launcher.LauncherLandscapeDrawerSearch
+import com.mi.oruviax.seraphim.launcher.LauncherNumberBadgeHooker
+import com.mi.oruviax.seraphim.launcher.LauncherSearchReturnAnimation
+import com.mi.oruviax.seraphim.launcher.LauncherStatusBarHandoffHooker
+import com.mi.oruviax.seraphim.oled.OledBlackHooker
 import dev.glass.soundbar.SoundbarModule
 import io.github.libxposed.api.XposedInterface
 
-private val hosts = setOf(Hosts.Ui, Hosts.SafeCenter, Hosts.System, Hosts.Game, LAUNCHER_PACKAGE)
+/** True when this fork's app library replaces upstream's in this launcher process. */
+internal fun ownsLibrary(api: XposedInterface): Boolean = runCatching {
+    SeraphimKeys.Library.read(api.getRemotePreferences(SERAPHIM_GROUP).all)
+}.getOrDefault(false)
 
 /** Entry for the features of this fork. Upstream code only calls this one function per host. */
-internal fun installSeraphim(api: XposedInterface, host: String, loader: ClassLoader) {
-    if (host !in hosts) return
+internal fun installSeraphim(api: XposedInterface, host: String, process: String?, loader: ClassLoader, apk: String? = null) {
     ModernHookRuntime.attach(api)
-    if (host == Hosts.SafeCenter) {
-        runCatching { SafeCenterAccessibilityGuard.hook(loader) }
-            .onFailure { HookLog.w("A11yGuard", "SafeCenter accessibility warning hook unavailable", it) }
-        return
-    }
+    if (host == Hosts.SafeCenter) attempt("Accessibility warning") { SafeCenterAccessibilityGuard.hook(loader) }
     val settings = ModernHookRuntime.remotePreferences(SERAPHIM_GROUP) ?: return
-    DiagnosticData.track(SERAPHIM_GROUP, settings)
-    if (host == Hosts.Ui) feature(SeraphimKeys.ControlCentre) { installControlCentre(loader, settings) }
     HookConfigSnapshot.attach(settings)
-    // The glass engine reads its own switches, also later, so it is always offered its hosts.
+    // The features below follow their own switches while the host runs.
+    when (host) {
+        Hosts.Ui -> {
+            DiagnosticData.track(SERAPHIM_GROUP, settings)
+            feature(SeraphimKeys.ControlCentre) { installControlCentre(loader, settings) }
+            attempt("Glass") { SoundbarModule.install(host, loader) }
+            attempt("Landscape wallpaper") { LandscapeWallpaperHooker.hook(loader) }
+            attempt("Launcher status bar") { LauncherStatusBarHandoffHooker.hook(loader) }
+        }
+        Hosts.System -> attempt("Glass") { SoundbarModule.installSystemServer(loader) }
+        LAUNCHER_PACKAGE -> {
+            DiagnosticData.track(SERAPHIM_GROUP, settings)
+            installLauncher(api, loader, checkNotNull(apk))
+            attempt("Glass") { SoundbarModule.install(host, loader) }
+        }
+        Hosts.Game -> attempt("Glass") { SoundbarModule.install(host, loader) }
+        Hosts.Notifications -> attempt("Number badges") {
+            LauncherNumberBadgeHooker.hookNotificationManager(loader, checkNotNull(apk))
+        }
+    }
+    if (process != null) attempt("OLED black") { OledBlackHooker.hook(host, process, loader) }
+}
+
+private fun installLauncher(api: XposedInterface, loader: ClassLoader, apk: String) {
+    LauncherDexResolver.bind(apk)
+    LauncherDexResolver.shared { installLauncherFeatures(api, loader) }
+}
+
+private fun installLauncherFeatures(api: XposedInterface, loader: ClassLoader) {
+    attempt("Home rotation") { LauncherHomeRotation.install(loader) }
+    attempt("Landscape app motion") { LauncherLandscapeAppMotion.hook(loader) }
+    attempt("Landscape drawer search") { LauncherLandscapeDrawerSearch.hook(loader) }
+    // With upstream's library in this process, a change of the switch waits for a launcher restart.
+    val upstream = runCatching { api.getRemotePreferences(LAUNCHER_GROUP).getBoolean(LIBRARY_KEY, false) }.getOrDefault(false)
+    if (ownsLibrary(api) || !upstream) attempt("App library") { LauncherCategoryPageHooker.hook(loader) }
+    attempt("Free folder") { LauncherFreeFolder.hook(loader) }
+    attempt("Number badges") { LauncherNumberBadgeHooker.hookLauncher(loader) }
+    attempt("HyperOS motion") { LauncherHyperMotionHooker.hook(loader) }
+    attempt("Search return animation") { LauncherSearchReturnAnimation.hook(loader) }
+}
+
+private fun attempt(name: String, install: () -> Unit) {
     try {
-        if (host == Hosts.System) SoundbarModule.installSystemServer(loader) else SoundbarModule.install(host, loader)
+        install()
     } catch (failure: Throwable) {
-        DiagnosticData.failure(SeraphimKeys.Glass.key, failure)
-        HookLog.w("Seraphim", "Glass unavailable in $host", failure)
+        DiagnosticData.failure(name, failure)
+        HookLog.w("Seraphim", "$name unavailable", failure)
     }
 }
 

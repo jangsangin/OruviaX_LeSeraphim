@@ -26,10 +26,12 @@ import com.mi.couiopen17.rememberCouiOpen17PageScroll
 import com.mi.oruviax.AppIcons
 import com.mi.oruviax.R
 import com.mi.oruviax.icons
+import com.mi.oruviax.seraphim.SeraphimLauncherPage
 import com.mi.oruviax.seraphim.SeraphimNotiPanelPage
 import com.mi.oruviax.seraphim.SeraphimSystemUiPage
 import com.mi.oruviax.seraphim.glass.GlassPage
 import com.mi.oruviax.seraphim.glass.SeraphimGlassPage
+import com.mi.oruviax.seraphim.oled.OledBlackPage
 import com.mi.oruviax.diagnostics.DeveloperPage
 import com.mi.oruviax.diagnostics.DeveloperTool
 import com.mi.oruviax.diagnostics.FpsMonitor
@@ -122,6 +124,8 @@ internal fun OruviaX(
                     Page.SideKey -> SideKeyPage(kit, pop)
                     Page.PreviewSystemUi -> SeraphimSystemUiPage(kit, open, pop)
                     Page.SeraphimNotiPanel -> SeraphimNotiPanelPage(kit, pop)
+                    Page.SeraphimLauncher -> SeraphimLauncherPage(kit, pop)
+                    Page.SeraphimOledBlack -> OledBlackPage(kit, pop)
                     Page.SeraphimGlass, Page.SeraphimGlassMaterial, Page.SeraphimGlassVolume, Page.SeraphimGlassVolumeTone,
                     Page.SeraphimGlassNotification, Page.SeraphimGlassHeadsUp, Page.SeraphimGlassFluidCloud,
                     Page.SeraphimGlassControlCenter, Page.SeraphimGlassLockscreen, Page.SeraphimGlassLauncher,

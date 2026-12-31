@@ -113,6 +113,7 @@ internal class SeraphimStore(private val context: Context) {
                 is Int -> edit.putInt(key, value)
                 is Float -> edit.putFloat(key, value)
                 is String -> edit.putString(key, value)
+                is Set<*> -> edit.putStringSet(key, value.filterIsInstance<String>().toSet())
                 else -> error("Unsupported value for $key")
             }
             if (!edit.commit()) return null

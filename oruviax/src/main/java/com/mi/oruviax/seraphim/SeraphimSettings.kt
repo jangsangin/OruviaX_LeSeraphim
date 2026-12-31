@@ -1,7 +1,12 @@
 package com.mi.oruviax.seraphim
 
+import com.mi.oruviax.launcher.LAUNCHER_PACKAGE
+import com.mi.oruviax.launcher.recents.validRecentPackage
 import com.mi.oruviax.scopes.Hosts
 import com.mi.oruviax.seraphim.controlcentre.PanelSettings
+import com.mi.oruviax.seraphim.launcher.LauncherHyperMotionSettings as HyperSettings
+import com.mi.oruviax.seraphim.launcher.LspConfig.LauncherFeature
+import com.mi.oruviax.seraphim.oled.OledBlackSettings
 import dev.glass.soundbar.PanelSettings as GlassSettings
 
 /** Preferences of this fork's features, apart from upstream's groups so that neither touches the other. */
@@ -28,6 +33,18 @@ internal data class SeraphimChoice(
     override val host: String = Hosts.Ui,
 ) : SeraphimKey<String> {
     override fun accept(value: Any?) = (value as? String)?.takeIf { it in values }
+}
+
+internal data class SeraphimNumber(
+    override val key: String, val range: IntRange, override val default: Int, override val host: String = Hosts.Ui,
+) : SeraphimKey<Int> {
+    override fun accept(value: Any?) = (value as? Int)?.takeIf { it in range }
+}
+
+internal data class SeraphimPackages(override val key: String, override val host: String = Hosts.Ui) : SeraphimKey<Set<String>> {
+    override val default get() = emptySet<String>()
+    override fun accept(value: Any?) = (value as? Set<*>)?.filterIsInstance<String>()?.toSet()
+        ?.takeIf { it.size == value.size && it.all(::validRecentPackage) }
 }
 
 /** Marks of the panels on the control centre rail, stored as one comma list. */
@@ -63,8 +80,30 @@ internal object SeraphimKeys {
     val GlassSparkles = SeraphimFlag(GlassSettings.SPARKLES_KEY)
     val GlassPlane = SeraphimFlag(GlassSettings.PLANE_KEY)
 
+    val HomeRotation = launcher(LauncherFeature.HomeRotation)
+    val Library = launcher(LauncherFeature.RightmostCategories)
+    val FreeFolder = launcher(LauncherFeature.FreeFolder)
+    val AllNumberBadge = launcher(LauncherFeature.AllNumberBadge)
+    val HyperMotion = hyper(HyperSettings.ENABLED)
+    val HyperStack = hyper(HyperSettings.STACK)
+    val HyperStackBlur = hyper(HyperSettings.STACK_BLUR)
+    val HyperDepth = hyper(HyperSettings.DEPTH)
+    val HyperWindow = hyper(HyperSettings.WINDOW)
+    val HyperStackAmount = hyper(HyperSettings.stackAmount)
+    val HyperDepthScale = hyper(HyperSettings.depthScale)
+    val HyperSpeed = hyper(HyperSettings.speed)
+    val OledBlack = SeraphimFlag(OledBlackSettings.ENABLED)
+    val OledPackages = SeraphimPackages(OledBlackSettings.PACKAGES)
+
+    private fun launcher(feature: LauncherFeature) = SeraphimFlag(feature.key, host = LAUNCHER_PACKAGE)
+    private fun hyper(key: String) = SeraphimFlag(key, HyperSettings.defaults.getValue(key), LAUNCHER_PACKAGE)
+    private fun hyper(number: HyperSettings.Number) =
+        SeraphimNumber(number.key, number.min..number.max, number.default, LAUNCHER_PACKAGE)
+
     /** Everything a backup may hold. A new key belongs here too. */
     val all: Map<String, SeraphimKey<*>> = listOf(
         ControlCentre, TileNames, StockTileSize, ShadeTheme, FolderTileSize, LockScreenActions, PageRail, RailIcons, Glass,
+        HomeRotation, Library, FreeFolder, AllNumberBadge, HyperMotion, HyperStack, HyperStackBlur, HyperDepth, HyperWindow,
+        HyperStackAmount, HyperDepthScale, HyperSpeed, OledBlack, OledPackages,
     ).plus(GlassSettings().toValues().map { (name, sample) -> SeraphimGlassValue(name, sample) }).associateBy { it.key }
 }

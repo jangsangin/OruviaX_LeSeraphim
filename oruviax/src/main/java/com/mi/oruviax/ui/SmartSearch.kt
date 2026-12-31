@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.icu.text.Transliterator
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import com.mi.oruviax.seraphim.seraphimLauncherSearchTargets
 import com.mi.oruviax.seraphim.seraphimSearchTargets
 import com.mi.oruviax.ui.navigation.Page
 import java.util.Locale
@@ -19,7 +20,7 @@ internal data class SmartTarget(
 }
 
 internal val smartTargetsByTitle by lazy {
-    (scopedSearchTargets() + launcherSmartTargets + seraphimSearchTargets).associateBy { it.title }
+    (scopedSearchTargets() + launcherSmartTargets + seraphimSearchTargets + seraphimLauncherSearchTargets).associateBy { it.title }
 }
 
 private val alternateRows by lazy {

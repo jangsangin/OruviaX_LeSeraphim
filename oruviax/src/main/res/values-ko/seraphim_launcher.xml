@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="launcher_all_number_badge">모든 앱 숫자 배지</string>
+    <string name="launcher_all_number_badge_summary">모든 앱에 숫자배지를 적용하기</string>
+    <string name="launcher_free_folder">자유 폴더</string>
+    <string name="launcher_free_folder_summary">폴더 크기 조절 틀의 오른쪽 아래를 끌어 모양을 바꿉니다. 1×1부터 4×4까지 가장 가까운 크기로 맞춰집니다</string>
+    <string name="launcher_home_rotation">홈 화면 회전</string>
+    <string name="launcher_home_rotation_summary">켜면 제어 센터의 자동 회전 설정에 따라 홈 화면도 회전합니다</string>
+    <string name="launcher_hyper_motion_title">HyperOS 스타일 움직임</string>
+    <string name="launcher_hyper_motion_enable">HyperOS 스타일 움직임 사용</string>
+    <string name="launcher_hyper_motion_summary">위젯 스택 모양, 홈 화면 깊이, 앱 창 움직임을 HyperOS처럼 바꿉니다</string>
+    <string name="launcher_hyper_stack_group">위젯 스택</string>
+    <string name="launcher_hyper_stack">겹친 카드 모양</string>
+    <string name="launcher_hyper_stack_summary">위젯 스택을 넘길 때 뒤 카드가 비스듬히 겹쳐 보입니다</string>
+    <string name="launcher_hyper_stack_blur">뒤 카드 흐림</string>
+    <string name="launcher_hyper_stack_blur_summary">넘길 때 느려지면 끄세요</string>
+    <string name="launcher_hyper_stack_amount">겹침 정도</string>
+    <string name="launcher_hyper_app_group">앱 열기와 닫기</string>
+    <string name="launcher_hyper_depth">홈 화면 깊이</string>
+    <string name="launcher_hyper_depth_summary">앱을 열면 홈 화면이 뒤로 작아지며 흐려집니다</string>
+    <string name="launcher_hyper_depth_scale">앱 뒤 홈 화면 크기</string>
+    <string name="launcher_hyper_window">앱 창 스프링</string>
+    <string name="launcher_hyper_window_summary">앱 창이 아이콘에서 나오고 돌아가는 움직임을 바꿉니다. iOS 스타일 앱 전환을 켜면 적용되지 않습니다</string>
+    <string name="launcher_hyper_speed">속도</string>
+    <string name="seraphim_launcher_title">회전, 앱 보관함, 움직임</string>
+    <string name="seraphim_launcher_summary">홈 화면 회전, 가로 앱 보관함, 자유 폴더, HyperOS 스타일 움직임</string>
+    <string name="seraphim_library_title">가로 지원 앱 보관함</string>
+    <string name="seraphim_library_summary">페이지 화면의 앱 보관함을 대신합니다. 가로에서도 열리고, 앱을 닫으면 보관함으로 돌아갑니다. 바꾼 뒤 런처를 다시 시작하세요</string>
+</resources>
