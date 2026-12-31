@@ -281,6 +281,8 @@ internal object LauncherLandscapeLayout {
     fun homeRotation(): Int {
         val window = runCatching {
             val configuration = launcherRef?.get()?.resources?.configuration
+            // Runs in the launcher process, whose own target SDK decides the hidden API limits.
+            @Suppress("BlockedPrivateApi")
             val field = Configuration::class.java.getDeclaredField("windowConfiguration").apply { isAccessible = true }
             field.get(configuration).let { it.javaClass.getMethod("getRotation").invoke(it) as Int }
         }.onFailure { HookLog.w(TAG, "Landscape layout: no window rotation", it) }.getOrNull()
