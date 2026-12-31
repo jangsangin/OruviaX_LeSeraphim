@@ -36,7 +36,7 @@ internal class SeraphimStore(private val context: Context) {
     private val current = MutableStateFlow(SeraphimState())
     val state = current.asStateFlow()
     private var confirmed = SeraphimState()
-    private val pending = linkedMapOf<String, Any>()
+    private val pending = linkedMapOf<String, Any?>()
     private var recheck = false
     private var working = false
     private var generation = 0
@@ -56,13 +56,20 @@ internal class SeraphimStore(private val context: Context) {
 
     @MainThread fun <T : Any> change(key: SeraphimKey<T>, value: T) {
         if (!current.value.connected || key.accept(value) == null || current.value[key] == value) return
-        pending[key.key] = value
+        put(mapOf(key.key to value))
+    }
+
+    /** Values of one change, written together. Null removes the value, which means its default. */
+    @MainThread fun put(changes: Map<String, Any?>) {
+        if (!current.value.connected || changes.isEmpty()) return
+        if (changes.any { (key, value) -> value != null && SeraphimKeys.all[key]?.accept(value) == null }) return
+        pending += changes
         publish()
         drain()
     }
 
     private fun publish() {
-        current.value = confirmed.copy(values = confirmed.values + pending, saving = pending.isNotEmpty())
+        current.value = confirmed.copy(values = (confirmed.values + pending).filterValues { it != null }, saving = pending.isNotEmpty())
     }
 
     private fun drain() {
@@ -82,7 +89,7 @@ internal class SeraphimStore(private val context: Context) {
                     if (epoch != generation) continue
                     val failed = edits.isNotEmpty() && (next == null || edits.any { next.values[it.key] != it.value })
                     if (next == null) pending.clear()
-                    else for ((key, value) in edits) if (pending[key] == value) pending.remove(key)
+                    else for ((key, value) in edits) if (key in pending && pending[key] == value) pending.remove(key)
                     val failures = confirmed.failures + if (failed) 1 else 0
                     confirmed = (next ?: confirmed.copy(connected = false, loaded = true, packages = emptySet()))
                         .copy(failures = failures)
@@ -92,7 +99,7 @@ internal class SeraphimStore(private val context: Context) {
         }
     }
 
-    private fun readWrite(edits: Map<String, Any>): SeraphimState? {
+    private fun readWrite(edits: Map<String, Any?>): SeraphimState? {
         if (!YukiHook.Status.isModuleActive || YukiHook.Status.Executor.apiVersion < MODULE_API) return null
         val scope = YukiHook.Module.scope
         if (!scope.isAvailable) return null
@@ -101,8 +108,10 @@ internal class SeraphimStore(private val context: Context) {
         if (edits.isNotEmpty()) {
             val edit = file.edit()
             for ((key, value) in edits) when (value) {
+                null -> edit.remove(key)
                 is Boolean -> edit.putBoolean(key, value)
                 is Int -> edit.putInt(key, value)
+                is Float -> edit.putFloat(key, value)
                 is String -> edit.putString(key, value)
                 else -> error("Unsupported value for $key")
             }

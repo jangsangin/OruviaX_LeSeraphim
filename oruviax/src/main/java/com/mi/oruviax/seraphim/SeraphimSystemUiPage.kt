@@ -93,7 +93,19 @@ internal fun SeraphimSystemUiPage(kit: UiKit, open: (Page) -> Unit, back: () -> 
                         kit.Item(stringResource(R.string.np_app_name), summary = stringResource(R.string.np_entry_summary),
                             onClick = { open(Page.SeraphimNotiPanel) }, trailing = { kit.Chevron() })
                     }
+                }, {
+                    SearchAnchor(R.string.soft_light_glass_title) {
+                        kit.Item(stringResource(R.string.soft_light_glass_title),
+                            summary = stringResource(R.string.soft_light_glass_summary),
+                            onClick = { open(Page.SeraphimGlass) }, trailing = { kit.Chevron() })
+                    }
                 }))
+                // They need no glass, so they are here and not on the glass page.
+                kit.Group(stringResource(R.string.cg_light_effects), listOf<Slot>(
+                    { rows.Switch(SeraphimKeys.GlassLightSpread, R.string.cg_light_spread) },
+                    { rows.Switch(SeraphimKeys.GlassSparkles, R.string.cg_slider_sparkles) },
+                    { rows.Switch(SeraphimKeys.GlassPlane, R.string.cg_plane_flight) },
+                ))
             }
         }
     }
@@ -123,7 +135,7 @@ private fun ControlCentreRows(kit: UiKit, rows: SeraphimRows) {
 
 /** SystemUI is not in upstream's restart list, so this page restarts it itself after a confirmation. */
 @Composable
-private fun SystemUiRestart(kit: UiKit, state: SeraphimState) {
+internal fun SystemUiRestart(kit: UiKit, state: SeraphimState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf(false) }
@@ -187,5 +199,9 @@ internal val seraphimSearchTargets: List<SmartTarget> = run {
         row(R.string.control_centre_grid_lock_screen_actions_title, R.string.control_centre_grid_lock_screen_actions_summary, "잠금화면 타일|锁屏磁贴|lock screen tiles"),
         row(R.string.control_centre_grid_page_rail_title, R.string.control_centre_grid_page_rail_summary, "미디어 패널|侧边栏分页|media panel|page rail"),
         row(R.string.np_app_name, R.string.np_entry_summary, "알림 패널|떠 있는 알림|悬浮通知|floating notifications|notification panel", null),
+        row(R.string.soft_light_glass_title, R.string.soft_light_glass_summary, "글래스|리퀴드|液态玻璃|liquid glass|frosted", null),
+        row(R.string.cg_light_spread, R.string.cg_light_effects, "빛 번짐|光效|light effect", null),
+        row(R.string.cg_slider_sparkles, R.string.cg_light_effects, "반짝임|光效|sparkle", null),
+        row(R.string.cg_plane_flight, R.string.cg_light_effects, "비행기 모드 효과|飞行模式动画|airplane animation", null),
     )
 }

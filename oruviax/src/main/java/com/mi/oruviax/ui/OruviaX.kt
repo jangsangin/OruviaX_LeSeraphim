@@ -28,6 +28,8 @@ import com.mi.oruviax.R
 import com.mi.oruviax.icons
 import com.mi.oruviax.seraphim.SeraphimNotiPanelPage
 import com.mi.oruviax.seraphim.SeraphimSystemUiPage
+import com.mi.oruviax.seraphim.glass.GlassPage
+import com.mi.oruviax.seraphim.glass.SeraphimGlassPage
 import com.mi.oruviax.diagnostics.DeveloperPage
 import com.mi.oruviax.diagnostics.DeveloperTool
 import com.mi.oruviax.diagnostics.FpsMonitor
@@ -120,6 +122,10 @@ internal fun OruviaX(
                     Page.SideKey -> SideKeyPage(kit, pop)
                     Page.PreviewSystemUi -> SeraphimSystemUiPage(kit, open, pop)
                     Page.SeraphimNotiPanel -> SeraphimNotiPanelPage(kit, pop)
+                    Page.SeraphimGlass, Page.SeraphimGlassMaterial, Page.SeraphimGlassVolume, Page.SeraphimGlassVolumeTone,
+                    Page.SeraphimGlassNotification, Page.SeraphimGlassHeadsUp, Page.SeraphimGlassFluidCloud,
+                    Page.SeraphimGlassControlCenter, Page.SeraphimGlassLockscreen, Page.SeraphimGlassLauncher,
+                    Page.SeraphimGlassRecents -> SeraphimGlassPage(kit, GlassPage.of(page), open, pop)
                     Page.DeskStyle -> DeskStylePage(kit, dark, pop)
                     Page.PreviewDesktop, Page.LauncherPages, Page.LauncherLayout, Page.LauncherIcons, Page.LauncherRecents,
                     Page.LauncherHiddenApps, Page.LauncherMotion ->

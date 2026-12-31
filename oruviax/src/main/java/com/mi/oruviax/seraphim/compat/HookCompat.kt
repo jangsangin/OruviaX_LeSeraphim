@@ -54,6 +54,44 @@ internal object ModernHotReloadSession {
     }
 }
 
+/** The current values of [com.mi.oruviax.seraphim.SERAPHIM_GROUP], replaced as a whole when one changes. */
+internal object HookConfigSnapshot {
+    @Volatile private var values: Map<String, Any?>? = null
+    private var store: SharedPreferences? = null
+    // Preferences may hold listeners weakly.
+    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refresh() }
+
+    val identity: Any? get() = values
+
+    @Synchronized fun attach(preferences: SharedPreferences) {
+        if (store === preferences) return
+        store = preferences
+        runCatching { preferences.registerOnSharedPreferenceChangeListener(listener) }
+            .onFailure { ModernHookRuntime.log(Log.WARN, "Seraphim", "Setting changes need a restart", it) }
+        refresh()
+    }
+
+    @Synchronized fun refresh() {
+        val next = runCatching { store?.all }.getOrNull()?.toMap() ?: return
+        if (next != values) values = next
+    }
+}
+
+/** OruviaX replaces its code only when the host restarts, so there is nothing to hand over. */
+internal object HotReloadLifecycle {
+    @Suppress("UNUSED_PARAMETER")
+    fun register(key: String, canPrepare: () -> Boolean) = Unit
+}
+
+internal object SafeModeRuntime {
+    val blocked get() = DiagnosticData.paused
+}
+
+internal object ModernHookBridge {
+    fun hookMethodFast(executable: Executable, id: String, hooker: XposedInterface.Hooker) =
+        ModernHookRegistry.installFast(id, executable, hooker)
+}
+
 /** Keyed hooks, installed once. They step aside while OruviaX is paused. */
 internal object ModernHookRegistry {
     private val handles = ConcurrentHashMap<String, XposedInterface.HookHandle>()

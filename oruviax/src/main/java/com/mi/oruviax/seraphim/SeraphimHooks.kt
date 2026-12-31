@@ -3,14 +3,19 @@ package com.mi.oruviax.seraphim
 import android.content.SharedPreferences
 import com.mi.oruviax.diagnostics.DiagnosticData
 import com.mi.oruviax.diagnostics.FeatureProbe
+import com.mi.oruviax.launcher.LAUNCHER_PACKAGE
 import com.mi.oruviax.scopes.Hosts
+import com.mi.oruviax.seraphim.compat.HookConfigSnapshot
 import com.mi.oruviax.seraphim.compat.ModernHookRuntime
 import com.mi.oruviax.seraphim.controlcentre.ControlCentreModule
+import dev.glass.soundbar.SoundbarModule
 import io.github.libxposed.api.XposedInterface
+
+private val hosts = setOf(Hosts.Ui, Hosts.SafeCenter, Hosts.System, Hosts.Game, LAUNCHER_PACKAGE)
 
 /** Entry for the features of this fork. Upstream code only calls this one function per host. */
 internal fun installSeraphim(api: XposedInterface, host: String, loader: ClassLoader) {
-    if (host != Hosts.Ui && host != Hosts.SafeCenter) return
+    if (host !in hosts) return
     ModernHookRuntime.attach(api)
     if (host == Hosts.SafeCenter) {
         runCatching { SafeCenterAccessibilityGuard.hook(loader) }
@@ -19,7 +24,15 @@ internal fun installSeraphim(api: XposedInterface, host: String, loader: ClassLo
     }
     val settings = ModernHookRuntime.remotePreferences(SERAPHIM_GROUP) ?: return
     DiagnosticData.track(SERAPHIM_GROUP, settings)
-    feature(SeraphimKeys.ControlCentre) { installControlCentre(loader, settings) }
+    if (host == Hosts.Ui) feature(SeraphimKeys.ControlCentre) { installControlCentre(loader, settings) }
+    HookConfigSnapshot.attach(settings)
+    // The glass engine reads its own switches, also later, so it is always offered its hosts.
+    try {
+        if (host == Hosts.System) SoundbarModule.installSystemServer(loader) else SoundbarModule.install(host, loader)
+    } catch (failure: Throwable) {
+        DiagnosticData.failure(SeraphimKeys.Glass.key, failure)
+        HookLog.w("Seraphim", "Glass unavailable in $host", failure)
+    }
 }
 
 /** One feature's failure is logged and must not stop the next feature or the host. */

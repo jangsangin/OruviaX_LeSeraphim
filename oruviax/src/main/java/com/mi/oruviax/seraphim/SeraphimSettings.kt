@@ -2,6 +2,7 @@ package com.mi.oruviax.seraphim
 
 import com.mi.oruviax.scopes.Hosts
 import com.mi.oruviax.seraphim.controlcentre.PanelSettings
+import dev.glass.soundbar.PanelSettings as GlassSettings
 
 /** Preferences of this fork's features, apart from upstream's groups so that neither touches the other. */
 internal const val SERAPHIM_GROUP = "seraphim_features"
@@ -37,6 +38,15 @@ internal data object SeraphimRailIcons : SeraphimKey<String> {
     override fun accept(value: Any?) = (value as? String)?.takeIf { it == PanelSettings.formatRailIcons(it.split(',')) }
 }
 
+/** One stored value of the glass engine. The engine limits the range when it reads, so only the type is checked. */
+internal class SeraphimGlassValue(name: String, private val sample: Any?) : SeraphimKey<Any> {
+    override val key = GlassSettings.PREFIX + name
+    override val host get() = Hosts.Ui
+    // Colours are absent until the user picks one.
+    override val default get() = sample ?: 0
+    override fun accept(value: Any?): Any? = value?.takeIf { it.javaClass == default.javaClass && (it !is Float || it.isFinite()) }
+}
+
 /** Key names are the ones ONextBox used, so ported hooks read them unchanged. */
 internal object SeraphimKeys {
     val ControlCentre = SeraphimFlag(PanelSettings.ENABLED)
@@ -48,8 +58,13 @@ internal object SeraphimKeys {
     val PageRail = SeraphimFlag(PanelSettings.PAGE_RAIL)
     val RailIcons = SeraphimRailIcons
 
+    val Glass = SeraphimFlag(GlassSettings.MASTER_KEY)
+    val GlassLightSpread = SeraphimFlag(GlassSettings.LIGHT_SPREAD_KEY)
+    val GlassSparkles = SeraphimFlag(GlassSettings.SPARKLES_KEY)
+    val GlassPlane = SeraphimFlag(GlassSettings.PLANE_KEY)
+
     /** Everything a backup may hold. A new key belongs here too. */
     val all: Map<String, SeraphimKey<*>> = listOf(
-        ControlCentre, TileNames, StockTileSize, ShadeTheme, FolderTileSize, LockScreenActions, PageRail, RailIcons,
-    ).associateBy { it.key }
+        ControlCentre, TileNames, StockTileSize, ShadeTheme, FolderTileSize, LockScreenActions, PageRail, RailIcons, Glass,
+    ).plus(GlassSettings().toValues().map { (name, sample) -> SeraphimGlassValue(name, sample) }).associateBy { it.key }
 }

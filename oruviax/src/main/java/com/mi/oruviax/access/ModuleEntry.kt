@@ -59,6 +59,7 @@ object ModuleEntry : YukiHookXposedModule {
             onSystemServerStarting { server ->
                 if (prepareHost(Hosts.System, APP_GROUP, system = true)) DiagnosticData.measure("system") {
                     installAppFeatures(this, Hosts.System, server.classLoader, null)
+                    DiagnosticData.measure("Seraphim system") { installSeraphim(this, Hosts.System, server.classLoader) }
                 }
             }
             onPackageReady { pkg ->
@@ -80,6 +81,7 @@ object ModuleEntry : YukiHookXposedModule {
                     if (FeatureAvailability.launcherMotion) {
                         DiagnosticData.measure("Motion") { installMotion(this, pkg.classLoader, pkg.applicationInfo.sourceDir) }
                     }
+                    DiagnosticData.measure("Seraphim $name") { installSeraphim(this, name, pkg.classLoader) }
                     return@onPackageReady
                 }
                 if (name != Hosts.System && name != LAUNCHER_PACKAGE && (name != Hosts.Ui || process == name) &&

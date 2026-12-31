@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.float
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -21,6 +22,7 @@ internal object ConfigCodec {
         for ((key, value) in values) put(key, when (value) {
             is Boolean -> JsonPrimitive(value)
             is Int -> JsonPrimitive(value)
+            is Float -> JsonPrimitive(value)
             is String -> JsonPrimitive(if (redact) "[REDACTED]" else value)
             is Set<*> -> if (redact) JsonPrimitive("[REDACTED]") else JsonArray(value.map { JsonPrimitive(it as String) })
             else -> error("Unsupported configuration value")
@@ -33,7 +35,7 @@ internal object ConfigCodec {
                 is JsonArray -> value.map { it.jsonPrimitive.apply { require(isString) }.content }.toSet()
                 is JsonPrimitive -> when {
                     value.isString -> value.content
-                    else -> value.booleanOrNull ?: value.int
+                    else -> value.booleanOrNull ?: value.content.toIntOrNull() ?: value.float
                 }
                 else -> error("Invalid configuration value")
             }

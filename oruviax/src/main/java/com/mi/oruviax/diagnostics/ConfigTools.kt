@@ -135,6 +135,7 @@ internal object ConfigTools {
             when (value) {
                 is Boolean -> edit.putBoolean(key, value)
                 is Int -> edit.putInt(key, value)
+                is Float -> edit.putFloat(key, value)
                 is String -> edit.putString(key, value)
                 is Set<*> -> edit.putStringSet(key, value.filterIsInstance<String>().toSet())
                 else -> error("Unsupported configuration value")
