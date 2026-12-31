@@ -23,6 +23,16 @@ class DeskDotIconsTest {
         assertEquals(checked("en", icon.dots("en")), checked("fr", icon.dots("fr")))
     }
 
+    @Test
+    fun litDotsNeedAtMostHalfACellToReachTheCentre() {
+        for (feature in ONextBoxFeature.entries) for (language in listOf("ko", "ja", "zh", "ru", "vi", "en")) {
+            val (x, y) = dotCentering(feature.dots(language))
+            assertTrue("${feature.name} $language: $x, $y", x in -.5f..0.5f && y in -.5f..0.5f)
+        }
+        // The padlock used to sit one cell to the left.
+        assertEquals(0f, dotCentering(ONextBoxFeature.SecurityPermission.dots("ko")).first)
+    }
+
     private fun checked(name: String, rows: Array<String>): String {
         assertEquals(name, DeskDotCells, rows.size)
         assertTrue(name, rows.all { it.length == DeskDotCells && it.all { dot -> dot in ".#+" } })

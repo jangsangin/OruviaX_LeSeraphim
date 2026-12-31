@@ -48,11 +48,20 @@ internal fun ONextBoxFeature.renderDotSet(
     return DeskIconSet(single, read(2, 1), read(1, 2), read(2, 2), glow, masks)
 }
 
+/** Cells to move so that the lit dots, not the matrix, sit in the middle of the plate. */
+internal fun dotCentering(rows: Array<String>): Pair<Float, Float> {
+    val columns = rows.first().indices.filter { x -> rows.any { it[x] != '.' } }
+    val lines = rows.indices.filter { y -> rows[y].any { it != '.' } }
+    val last = DeskDotCells - 1
+    return (last - columns.first() - columns.last()) / 2f to (last - lines.first() - lines.last()) / 2f
+}
+
 private fun Canvas.drawDots(rows: Array<String>, tone: DeskDotTone, width: Int, height: Int) {
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     val pitch = minOf(width, height) * DotField / DeskDotCells
-    val left = (width - pitch * DeskDotCells) / 2f
-    val top = (height - pitch * DeskDotCells) / 2f
+    val (shiftX, shiftY) = dotCentering(rows)
+    val left = (width - pitch * DeskDotCells) / 2f + shiftX * pitch
+    val top = (height - pitch * DeskDotCells) / 2f + shiftY * pitch
     for ((y, row) in rows.withIndex()) for ((x, dot) in row.withIndex()) {
         paint.color = when (dot) {
             '#' -> tone.ink
@@ -111,18 +120,18 @@ internal fun ONextBoxFeature.dots(language: String): Array<String> = when (this)
         ".....###.....",
     )
     ONextBoxFeature.SecurityPermission -> arrayOf(
-        "...#####.....",
-        "..#.....#....",
-        "..#.....#....",
-        "..#.....#....",
-        ".#########...",
-        ".#########...",
-        ".###...###...",
-        ".###.+.###...",
-        ".###.+.###...",
-        ".###...###...",
-        ".#########...",
-        "..#######....",
+        "....#####....",
+        "...#.....#...",
+        "...#.....#...",
+        "...#.....#...",
+        "..#########..",
+        "..#########..",
+        "..###...###..",
+        "..###.+.###..",
+        "..###.+.###..",
+        "..###...###..",
+        "..#########..",
+        "...#######...",
         ".............",
     )
     ONextBoxFeature.PhoneManager -> arrayOf(
