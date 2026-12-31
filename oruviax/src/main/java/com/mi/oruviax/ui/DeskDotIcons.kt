@@ -26,6 +26,7 @@ private const val DotField = 35f / 56f
 /** The dot counterpart of DeskAppIcons.renderSet, with the same sizes, contours and deferred masks. */
 internal fun ONextBoxFeature.renderDotSet(
     tone: DeskDotTone, grid: DeskMetrics, style: DeskStyle, density: Float, native: Boolean, extended: Boolean,
+    language: String,
 ): DeskIconSet {
     val masks = mutableMapOf<Bitmap, DeskBitmapMask>()
     fun read(w: Int, h: Int): Bitmap {
@@ -38,7 +39,7 @@ internal fun ONextBoxFeature.renderDotSet(
         // Native smooth corners need the uncropped pixels, as in DeskAppIcons.load.
         if (native && corner == 0) masks[image] = DeskBitmapMask(image, mask) else canvas.clipPath(mask)
         canvas.drawColor(tone.plate)
-        canvas.drawDots(dots, tone, width, height)
+        canvas.drawDots(dots(language), tone, width, height)
         return image
     }
     val single = read(1, 1)
@@ -63,7 +64,7 @@ private fun Canvas.drawDots(rows: Array<String>, tone: DeskDotTone, width: Int, 
 }
 
 // '#' is ink and '+' the red light. Every feature needs its own 13 × 13 matrix.
-internal val ONextBoxFeature.dots: Array<String> get() = when (this) {
+internal fun ONextBoxFeature.dots(language: String): Array<String> = when (this) {
     ONextBoxFeature.Desktop -> arrayOf(
         "......#......",
         ".....###.....",
@@ -484,21 +485,7 @@ internal val ONextBoxFeature.dots: Array<String> get() = when (this) {
         "......+......",
         "....+++++....",
     )
-    ONextBoxFeature.Translation -> arrayOf(
-        "####.#.......",
-        "...#.#.......",
-        "...#.##......",
-        "..#..#.......",
-        ".#...#.......",
-        "#....#...+...",
-        "........+.+..",
-        "........+.+..",
-        ".......+...+.",
-        ".......+++++.",
-        "......+.....+",
-        "......+.....+",
-        ".............",
-    )
+    ONextBoxFeature.Translation -> translationDots(language)
     ONextBoxFeature.SmartSidebar -> arrayOf(
         "#############",
         "#.......#...#",
@@ -633,5 +620,100 @@ internal val ONextBoxFeature.dots: Array<String> get() = when (this) {
         "...#.#.#.#...",
         "...#.#.#.#...",
         ".............",
+    )
+}
+
+// The app's own script leads and a red A follows. An English app, also the fallback
+// for a language without translated resources, leads with A and lights the foreign one.
+private fun translationDots(language: String): Array<String> = when (language) {
+    "ko" -> arrayOf(
+        "####.#.......",
+        "...#.#.......",
+        "...#.##......",
+        "..#..#.......",
+        ".#...#.......",
+        "#....#...+...",
+        "........+.+..",
+        "........+.+..",
+        ".......+...+.",
+        ".......+++++.",
+        "......+.....+",
+        "......+.....+",
+        ".............",
+    )
+    "ja" -> arrayOf(
+        "..#..........",
+        "######.......",
+        "..#.#........",
+        ".#####.......",
+        "#.##..#......",
+        "#.#...#..+...",
+        ".#..##..+.+..",
+        "........+.+..",
+        ".......+...+.",
+        ".......+++++.",
+        "......+.....+",
+        "......+.....+",
+        ".............",
+    )
+    "zh", "yue" -> arrayOf(
+        "...#.........",
+        "#######......",
+        ".#...#.......",
+        "..#.#........",
+        "...#.........",
+        "..#.#....+...",
+        "##...##.+.+..",
+        "........+.+..",
+        ".......+...+.",
+        ".......+++++.",
+        "......+.....+",
+        "......+.....+",
+        ".............",
+    )
+    "ru" -> arrayOf(
+        ".####........",
+        "#...#........",
+        "#...#........",
+        ".####........",
+        "..#.#........",
+        ".#..#....+...",
+        "#...#...+.+..",
+        "........+.+..",
+        ".......+...+.",
+        ".......+++++.",
+        "......+.....+",
+        "......+.....+",
+        ".............",
+    )
+    "vi" -> arrayOf(
+        ".####........",
+        ".#...#.......",
+        ".#...#.......",
+        "###..#.......",
+        ".#...#.......",
+        ".#...#...+...",
+        ".####...+.+..",
+        "........+.+..",
+        ".......+...+.",
+        ".......+++++.",
+        "......+.....+",
+        "......+.....+",
+        ".............",
+    )
+    else -> arrayOf(
+        "..#..........",
+        ".#.#.........",
+        ".#.#.........",
+        "#...#........",
+        "#####........",
+        "#...#........",
+        "#...#....+...",
+        "......+++++++",
+        ".......+...+.",
+        "........+.+..",
+        ".........+...",
+        "........+.+..",
+        "......++...++",
     )
 }

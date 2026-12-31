@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import com.mi.couiopen17.CouiOpen17Theme
@@ -89,7 +90,7 @@ internal fun DeskAppIcons.renderSet(
 internal data class DeskIconRequest(
     val version: Int, val config: Long?, val dark: Boolean, val native: Boolean, val density: Float,
     val side: Float, val wide: Float, val stride: Float, val corner: Int, val iconDp: Float,
-    val manualShape: Boolean, val dots: DeskDotTone? = null,
+    val manualShape: Boolean, val dots: DeskDotTone? = null, val language: String? = null,
 )
 
 // As in the original catalogue, bound the number of simultaneous drawable
@@ -150,6 +151,7 @@ internal fun BindDeskIcons(grid: DeskMetrics, style: DeskStyle) {
     val native = CouiOpen17Theme.nativeContours
     // Oruvia draws its own dot icons. Other styles keep the icons of the target apps.
     val tone = if (LocalAppearance.current.style == UiStyle.ORUVIA) DeskDotTone.onPage(deskIsDark) else null
+    val language = LocalConfiguration.current.locales[0].language
     val features = remember(targets) { targets.entries.associate { it.value to it.key.feature } }
     val storage = checkNotNull(LocalDeskStorage.current)
     val manualShape = !storage.followSystem
@@ -187,7 +189,7 @@ internal fun BindDeskIcons(grid: DeskMetrics, style: DeskStyle) {
         val dotted = features[target]?.takeIf { tone != null && target.openApp == null }
         val request = DeskIconRequest(target.iconVersion, config, dark, native, density,
             grid.side, grid.w2, grid.cell.height, style.corner, style.iconDp, manualShape,
-            tone.takeIf { dotted != null })
+            tone.takeIf { dotted != null }, language.takeIf { dotted != null })
         val extended = target.openApp != null || target in enlarged || target === focused || target === resizing
         LaunchedEffect(target, request, extended) {
             val cached = target.icons
@@ -203,7 +205,7 @@ internal fun BindDeskIcons(grid: DeskMetrics, style: DeskStyle) {
             }
             target.icons = withContext(deskIconLoader) {
                 if (dotted != null && tone != null) {
-                    return@withContext dotted.renderDotSet(tone, grid, style, density, native, extended)
+                    return@withContext dotted.renderDotSet(tone, grid, style, density, native, extended, language)
                 }
                 fun read(pkg: String, fallback: Boolean = false): DeskIconSet? {
                     return try {
