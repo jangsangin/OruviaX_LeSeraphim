@@ -7,15 +7,23 @@ import com.mi.oruviax.ui.season.Holiday
 
 internal fun Holiday.cardProps(dark: Boolean): List<Ornament> = when (this) {
     Holiday.NewYear -> newYearProps(dark)
-    Holiday.SpringFestival -> springFestivalProps(dark)
-    Holiday.LanternFestival -> lanternProps(dark)
+    Holiday.SpringFestival -> seollalProps(dark)
+    Holiday.LanternFestival -> daeboreumProps(dark)
     Holiday.Valentine -> valentineProps(dark)
+    Holiday.IndependenceMovement -> samiljeolProps(dark)
     Holiday.ArborDay -> arborProps(dark)
+    Holiday.LaborDay -> laborProps(dark)
     Holiday.ChildrensDay -> childrenProps(dark)
-    Holiday.DragonBoat -> dragonBoatProps(dark)
+    Holiday.ParentsDay -> parentsProps(dark)
+    Holiday.BuddhasBirthday -> buddhaProps(dark)
+    Holiday.MemorialDay -> memorialProps(dark)
+    Holiday.DragonBoat -> danoProps(dark)
+    Holiday.ConstitutionDay -> constitutionProps(dark)
     Holiday.Qixi -> qixiProps(dark)
-    Holiday.MidAutumn -> midAutumnProps(dark)
-    Holiday.DoubleNinth -> ninthProps(dark)
+    Holiday.Liberation -> liberationProps(dark)
+    Holiday.MidAutumn -> chuseokProps(dark)
+    Holiday.NationalFoundation -> gaecheonProps(dark)
+    Holiday.HangulDay -> hangulProps(dark)
     Holiday.Halloween -> halloweenProps(dark)
     Holiday.WinterSolstice -> solsticeProps(dark)
     Holiday.Christmas -> christmasProps(dark)
@@ -36,6 +44,17 @@ private class TrimRow(private val props: List<Ornament>) {
 
     fun accent(left: Int, side: Int, rise: Int, art: Ornament) {
         items += Item(left, side, rise, art)
+    }
+
+    /** The shared arrangement: five props in uneven groups with two small accents between them. */
+    fun evenly(first: Ornament, second: Ornament) {
+        prop(1, 19)
+        prop(22, 14)
+        accent(60, 10, 7, first)
+        prop(93, 18)
+        prop(140, 16)
+        accent(178, 10, 5, second)
+        prop(208, 18)
     }
 
     fun drawing(): Ornament {
@@ -142,10 +161,7 @@ internal fun Holiday.trimArt(dark: Boolean): Ornament {
             }
             Holiday.DragonBoat -> {
                 prop(1, 20)
-                accent(24, 18, 1, mini {
-                    val blue = if (dark) 0xFF76D3DF else 0xFF2D9DAE
-                    line("M2 14 Q7 10 12 14 T22 14 M6 20 H16", blue, 2.4)
-                })
+                accent(26, 11, 5, leaves())
                 prop(68, 14)
                 prop(119, 16)
                 prop(138, 15)
@@ -171,18 +187,15 @@ internal fun Holiday.trimArt(dark: Boolean): Ornament {
                 accent(174, 10, 9, glimmer(gold))
                 prop(210, 20)
             }
-            Holiday.DoubleNinth -> {
-                prop(0, 18)
-                accent(25, 16, 4, mini {
-                    val wing = if (dark) 0xFFBDDDF5 else 0xFF5F89A6
-                    line("M2 7 Q6 6 9 11 Q12 6 16 6 M13 16 Q16 15 18 18 Q20 15 23 15", wing, 2.1)
-                })
-                prop(68, 15)
-                prop(107, 20)
-                accent(153, 10, 8, leaves(0xFFF59D39, 0xFFF47141))
-                prop(189, 14)
-                prop(206, 17)
-            }
+            Holiday.IndependenceMovement -> evenly(petal(rose), glimmer(sky))
+            Holiday.LaborDay -> evenly(confetti(gold, sky, rose), glimmer(gold))
+            Holiday.ParentsDay -> evenly(heart(rose), petal(rose))
+            Holiday.BuddhasBirthday -> evenly(petal(rose), cloud(gold))
+            Holiday.MemorialDay -> evenly(petal(if (dark) 0xFFDCE4F2 else 0xFF9DABC4), leaves())
+            Holiday.ConstitutionDay -> evenly(glimmer(gold), petal(rose))
+            Holiday.Liberation -> evenly(petal(rose), confetti(rose, sky, gold))
+            Holiday.NationalFoundation -> evenly(cloud(sky), glimmer(gold))
+            Holiday.HangulDay -> evenly(petal(sky), leaves(0xFFF59D39, 0xFFF47141))
             Holiday.Halloween -> {
                 prop(4, 18)
                 prop(24, 14)
@@ -231,6 +244,10 @@ internal fun Holiday.trimArt(dark: Boolean): Ornament {
 private fun leaves(a: Long = 0xFF8ACA50, b: Long = 0xFF36AF88) = mini {
     shape("M1 13 Q11 11 12 22 Q2 23 1 13 Z", a)
     shape("M11 10 Q12 1 23 2 Q21 12 11 10 Z", b)
+}
+
+private fun petal(color: Long) = mini {
+    shape("M3 21 Q0 8 13 3 Q17 15 3 21 Z M14 22 Q13 14 22 12 Q24 20 14 22 Z", color)
 }
 
 private fun confetti(a: Long, b: Long, c: Long) = mini {
