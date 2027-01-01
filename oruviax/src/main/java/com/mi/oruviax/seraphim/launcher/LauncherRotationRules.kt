@@ -35,16 +35,18 @@ internal object LauncherRotationRules {
      * 세로 한 페이지 → 가로 한 페이지. 결과는 입력 순서.
      * 정사각형 항목(아이콘, 폴더)만 있으면 제자리에서 돌림. 가로·세로 칸 수가 다른 항목(위젯)이 있으면 넓은 위젯을
      * 왼쪽 위부터 칸 수 그대로 놓고, 나머지는 세로에서 읽는 순서대로 위젯 옆 빈칸부터 채운 뒤 아래로 내려감.
-     * 원래 크기로 다 들어가지 않으면 null.
+     * 가로 줄 수보다 긴 폴더는 줄 수에 맞춘 자리를 주고, 그 안에 들어가게 줄여 그림 ([place]).
+     * 그래도 다 들어가지 않으면 null.
      */
     fun arrange(items: List<Cell>, portraitCols: Int, portraitRows: Int): List<Cell>? {
         if (items.all { it.spanX == it.spanY }) return items.map { turn(it, portraitCols) }
+        val fitting = items.map { if (it.spanY > portraitCols) it.copy(spanY = portraitCols) else it }
         val reading = items.indices.sortedWith(compareBy({ items[it].y }, { items[it].x }))
         val (wide, rest) = reading.partition { items[it].spanX > 2 }
         val orders = listOf(wide + rest, wide + rest.sortedByDescending { items[it].spanX * items[it].spanY })
         // 폴더는 위젯 옆이나 아래 중 한쪽에만 둠. 그렇게 다 안 들어가는 페이지에서만 위젯 아래 선에 걸치는 자리도 씀.
         return listOf(false, true).firstNotNullOfOrNull { straddle ->
-            orders.firstNotNullOfOrNull { pack(items, it, portraitRows, portraitCols, straddle) }
+            orders.firstNotNullOfOrNull { pack(fitting, it, portraitRows, portraitCols, straddle) }
         }
     }
 
