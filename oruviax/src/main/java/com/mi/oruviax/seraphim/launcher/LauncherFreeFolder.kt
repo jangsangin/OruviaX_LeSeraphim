@@ -10,11 +10,13 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import java.lang.reflect.AccessibleObject
 import java.lang.reflect.Method
 import java.util.WeakHashMap
+import kotlin.math.abs
 
 /**
  * Free folder: the handle of a desktop folder's resize frame gives it any size in whole cells, from 1×1 to the page.
@@ -45,8 +47,7 @@ internal object LauncherFreeFolder {
         var start: Span? = null
         var changed = false
         var ending = false
-        var stretchX = 0f
-        var stretchY = 0f
+        var stretch: Stretch? = null
         /** The size that had no room, until the finger asks for another one. */
         var refused: Span? = null
     }
@@ -131,6 +132,7 @@ internal object LauncherFreeFolder {
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     val drag = drags[host]?.also { it.ending = true }
+                    drag?.stretch?.let { stretch -> runCatching(stretch::release).onFailure { elastic?.failed(it) } }
                     try {
                         return@around chain.proceed()
                     } finally {
@@ -170,22 +172,23 @@ internal object LauncherFreeFolder {
             val rtl = layout.layoutDirection == View.LAYOUT_DIRECTION_RTL
             val wantX = start.x + (if (rtl) drag.downX - drag.x else drag.x - drag.downX) / pitchX
             val wantY = start.y + (drag.y - drag.downY) / pitchY
-            val target = Span(
-                FreeFolderRules.side(wantX, current.x, (countX.invoke(layout) as Int) - x),
-                FreeFolderRules.side(wantY, current.y, (countY.invoke(layout) as Int) - y),
-            )
+            val limitX = maxOf(1, (countX.invoke(layout) as Int) - x)
+            val limitY = maxOf(1, (countY.invoke(layout) as Int) - y)
+            val target = Span(FreeFolderRules.side(wantX, current.x, limitX), FreeFolderRules.side(wantY, current.y, limitY))
             val next = if (target == current || target == drag.refused) null else {
                 FreeFolderRules.candidates(current, target).firstOrNull { check.invoke(mgr, x, y, it.x, it.y) == true }
                     .also { drag.refused = target.takeIf { _ -> it != target } }
             }
-            if (next == null) {
-                elastic?.runCatching {
-                    follow(host as View, item as View, mgr, drag, rtl, current,
-                        FreeFolderRules.stretch((wantX - current.x) * pitchX, pitchX),
-                        FreeFolderRules.stretch((wantY - current.y) * pitchY, pitchY))
-                }?.onFailure { elastic.failed(it) }
-                return@around null
-            }
+            val stretch = drag.stretch ?: elastic?.let { Stretch(it, host as View, item as View, mgr, drag, rtl) }
+                ?.also { drag.stretch = it }
+            val size = next ?: current
+            fun blocked(want: Float, now: Int, goal: Int, limit: Int) =
+                goal != now || (want > now && now >= limit) || (want < now && now == 1)
+            stretch?.aim(
+                FreeFolderRules.stretch((wantX - size.x) * pitchX, pitchX, blocked(wantX, size.x, target.x, limitX)),
+                FreeFolderRules.stretch((wantY - size.y) * pitchY, pitchY, blocked(wantY, size.y, target.y, limitY)),
+            )
+            if (next == null) return@around null
             runCatching {
                 // Same flag the stock path raises before applying a new span.
                 val params = item!!.javaClass.getMethod("getParams").invoke(item)
@@ -196,9 +199,7 @@ internal object LauncherFreeFolder {
             animate.invoke(mgr, next.x, next.y, 0f, 0f, false)
             applied[host] = next
             drag.changed = true
-            // The springs start from the stretched folder, so the next stretch begins at rest again.
-            drag.stretchX = 0f
-            drag.stretchY = 0f
+            stretch?.resized()
             null
         }
         // Stock puts the folder back to its own 1×1/2×2 span when the resize ends; keep the free-folder span.
@@ -240,16 +241,22 @@ internal object LauncherFreeFolder {
         }
     }
 
-    /** The folder and its icons between two sizes, moved the way the stock resize animation moves them. */
+    /** The members of a folder that the stock resize animation moves. */
     private class Elastic(loader: ClassLoader, manager: Class<*>) {
         private val icon = loader.loadClass(FOLDER + "FlexibleFolderIcon")
         private val springs = loader.loadClass(FOLDER + "resizeanimaton.ResizeSpringAnimationSet")
         private val running = springs.getMethod("isRunning")
+        private val parts = springs.getMethod("getAnimations")
+        private val retarget = springs.declaredMethods.single {
+            it.name == "restartAnimToFinalPosition" && it.parameterTypes.size == 2 && it.parameterTypes[1] == FLOAT
+        }.open()
         private val animations = manager.declaredFields.filter { it.type == springs }.map { it.open() }
         private val update = icon.declaredMethods.single {
             it.name == "updateItemIconLayout" && it.parameterTypes.size == 2 && it.parameterTypes[1].isEnum
         }.open()
+        private val kinds = checkNotNull(update.parameterTypes[1].enumConstants)
         private val restBounds = icon.getMethod("getItemIconBounds")
+        private val shownBounds = icon.getMethod("getResizeFrameBounds")
         private val previews = field(icon, "mPreviewItemManager")
         private val shown = field(loader.loadClass(FOLDER + "PreviewItemManager"), "mCurrentPageParams")
         private val rest = field(loader.loadClass(FOLDER + "PreviewItemManager"), "mSaveInitParams")
@@ -269,29 +276,33 @@ internal object LauncherFreeFolder {
             reported = true
         }
 
-        fun follow(frame: View, folder: View, manager: Any, drag: Drag, rtl: Boolean, span: Span, goalX: Float, goalY: Float) {
-            if (!icon.isInstance(folder)) return
-            if (animations.any { it.get(manager)?.let(running::invoke) == true }) {
-                drag.stretchX = 0f
-                drag.stretchY = 0f
-                return
+        fun rest(folder: View) = restBounds.invoke(folder) as Rect
+        fun shown(folder: View) = shownBounds.invoke(folder) as Rect
+
+        fun moving(manager: Any) = animations.any { it.get(manager)?.let(running::invoke) == true }
+
+        /** Gives the springs of a running resize another end, so that it stays one movement. False if none runs. */
+        fun steer(manager: Any, left: Float?, width: Float, height: Float): Boolean {
+            for (animation in animations) {
+                val set = animation.get(manager) ?: continue
+                if (running.invoke(set) != true) continue
+                val named = parts.invoke(set) as Map<*, *>
+                val spring = named["widthSpring"] ?: continue
+                retarget.invoke(set, spring, width)
+                named["heightSpring"]?.let { retarget.invoke(set, it, height) }
+                if (left != null) named["leftSpring"]?.let { retarget.invoke(set, it, left) }
+                return true
             }
-            val bounds = restBounds.invoke(folder) as? Rect ?: return
-            if (bounds.isEmpty) return
-            // Towards the goal in steps: after an animation the finger is already some way ahead.
-            drag.stretchX += (goalX - drag.stretchX) * 0.3f
-            drag.stretchY += (goalY - drag.stretchY) * 0.3f
-            val kinds = update.parameterTypes[1].enumConstants ?: return
-            fun set(kind: Int, value: Float) = update.invoke(folder, value, kinds[kind])
-            if (rtl) set(LEFT, bounds.left - drag.stretchX)
-            set(WIDTH, bounds.width() + drag.stretchX)
-            set(HEIGHT, bounds.height() + drag.stretchY)
-            moveIcons(folder, bounds, drag, rtl)
-            folder.invalidate()
-            frame.invalidate()
+            return false
         }
 
-        private fun moveIcons(folder: View, bounds: Rect, drag: Drag, rtl: Boolean) {
+        fun place(folder: View, left: Float?, width: Float, height: Float) {
+            if (left != null) update.invoke(folder, left, kinds[LEFT])
+            update.invoke(folder, width, kinds[WIDTH])
+            update.invoke(folder, height, kinds[HEIGHT])
+        }
+
+        fun moveIcons(folder: View, bounds: Rect, stretchX: Float, stretchY: Float, rtl: Boolean) {
             val manager = previews.get(folder) ?: return
             val now = shown.get(manager) as? List<*> ?: return
             val still = rest.get(manager) as? List<*> ?: return
@@ -308,8 +319,8 @@ internal object LauncherFreeFolder {
                 // Each icon keeps its share of the folder's width and height.
                 val shareX = ((x - bounds.left) / bounds.width() + column).coerceIn(0f, 1f)
                 val shareY = ((y - bounds.top) / bounds.height() + row).coerceIn(0f, 1f)
-                transX.setFloat(item, x + drag.stretchX * if (rtl) shareX - 1f else shareX)
-                transY.setFloat(item, y + drag.stretchY * shareY)
+                transX.setFloat(item, x + stretchX * if (rtl) shareX - 1f else shareX)
+                transY.setFloat(item, y + stretchY * shareY)
             }
         }
 
@@ -319,6 +330,96 @@ internal object LauncherFreeFolder {
             const val WIDTH = 3
             const val HEIGHT = 4
         }
+    }
+
+    /**
+     * The folder and its icons between two sizes. The finger only sets where they should go. They get there frame by
+     * frame: stock repeats every touch of a resize animation at once when it ends, and a step for each of them made
+     * the folder jump. While such an animation runs it is steered to the same place, so nothing is left to do after it.
+     */
+    private class Stretch(
+        private val elastic: Elastic, private val frame: View, private val folder: View,
+        private val manager: Any, private val drag: Drag, private val rtl: Boolean,
+    ) : Runnable {
+        private var goalX = 0f
+        private var goalY = 0f
+        private var iconX = 0f
+        private var iconY = 0f
+        private var steeredX = 0f
+        private var steeredY = 0f
+        private var last = 0L
+        private var waiting = false
+
+        fun aim(x: Float, y: Float) {
+            goalX = x
+            goalY = y
+            schedule()
+        }
+
+        /** A resize animation has just started, towards the folder at rest. */
+        fun resized() {
+            steeredX = 0f
+            steeredY = 0f
+            iconX = 0f
+            iconY = 0f
+            schedule()
+        }
+
+        /** The finger is gone. Stock only brings the folder back to rest when no animation is running. */
+        fun release() {
+            folder.removeCallbacks(this)
+            waiting = false
+            steer(0f, 0f)
+        }
+
+        private fun schedule() {
+            if (waiting || drag.ending) return
+            waiting = true
+            last = SystemClock.uptimeMillis()
+            folder.postOnAnimation(this)
+        }
+
+        override fun run() {
+            waiting = false
+            if (drag.ending || !folder.isAttachedToWindow) return
+            runCatching { if (step()) schedule() }.onFailure(elastic::failed)
+        }
+
+        private fun steer(x: Float, y: Float) {
+            val rest = elastic.rest(folder)
+            if (elastic.steer(manager, if (rtl) rest.left - x else null, rest.width() + x, rest.height() + y)) {
+                steeredX = x
+                steeredY = y
+            }
+        }
+
+        /** True while there is some way left to go. */
+        private fun step(): Boolean {
+            if (elastic.moving(manager)) {
+                if (abs(goalX - steeredX) >= 1f || abs(goalY - steeredY) >= 1f) steer(goalX, goalY)
+                iconX = 0f
+                iconY = 0f
+                return true
+            }
+            val rest = elastic.rest(folder)
+            if (rest.isEmpty) return false
+            val now = elastic.shown(folder)
+            val share = FreeFolderRules.ease(SystemClock.uptimeMillis() - last)
+            fun next(from: Float, to: Float) = if (abs(to - from) < 1f) to else from + (to - from) * share
+            boxX = next(if (abs(boxX - (now.width() - rest.width())) <= 1f) boxX else (now.width() - rest.width()).toFloat(), goalX)
+            boxY = next(if (abs(boxY - (now.height() - rest.height())) <= 1f) boxY else (now.height() - rest.height()).toFloat(), goalY)
+            iconX = next(iconX, goalX)
+            iconY = next(iconY, goalY)
+            elastic.place(folder, if (rtl) rest.left - boxX else null, rest.width() + boxX, rest.height() + boxY)
+            elastic.moveIcons(folder, rest, iconX, iconY, rtl)
+            folder.invalidate()
+            frame.invalidate()
+            return boxX != goalX || boxY != goalY || iconX != goalX || iconY != goalY
+        }
+
+        /** The part of the size shown that is stretch, finer than the whole pixels the folder reports. */
+        private var boxX = 0f
+        private var boxY = 0f
     }
 
     private fun rememberSpan(folderIcon: Any, span: Span) {
