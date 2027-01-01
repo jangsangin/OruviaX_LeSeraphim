@@ -100,6 +100,13 @@ internal object LauncherDexResolver {
             DexMethod(it).getMethodInstance(loader).apply { isAccessible = true }
         }
 
+    /** Where the launcher calls [target]. Constructors and static initializers are left out. */
+    fun callers(loader: ClassLoader, target: Method): List<Method> =
+        resolve("callers:${DexMethod(target).serialize()}", { dex ->
+            dex.getMethodData(target)?.callers.orEmpty().filter { it.isMethod }.joinToString("\n") { it.descriptor }
+                .ifEmpty { error("No caller of ${target.name}") }
+        }) { saved -> saved.lines().map { DexMethod(it).getMethodInstance(loader) } }
+
     fun field(loader: ClassLoader, key: String, query: (DexKitBridge) -> FieldData): Field =
         resolve("field:$key", { query(it).descriptor }) {
             DexField(it).getFieldInstance(loader).apply { isAccessible = true }

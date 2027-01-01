@@ -45,7 +45,7 @@ private val SettingsAddonPage.state get() = app.seraphimStore.state.value
 private fun SettingsAddonPage.text(host: String, summary: Int?) =
     if (!state.editable(host)) s(R.string.launcher_framework_unavailable) else summary?.let { s(it) }.orEmpty()
 
-private fun SettingsAddonPage.flag(key: SeraphimFlag, title: Int, summary: Int? = null,
+internal fun SettingsAddonPage.flag(key: SeraphimFlag, title: Int, summary: Int? = null,
     change: (Boolean) -> Unit = { app.seraphimStore.change(key, it) }) =
     switch(key.key, s(title), state[key], text(key.host, summary), state.editable(key.host), change = change)
 

@@ -9,6 +9,7 @@ import com.mi.oruviax.seraphim.HookLog
 import com.mi.oruviax.scopes.HostReflect
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Number badges for every app (ColorOS 17), matching BadgeAll v1.3.
@@ -29,7 +30,11 @@ internal object LauncherNumberBadgeHooker {
     private const val FRAMEWORK_NOTIFICATION_MANAGER = "android.app.OplusNotificationManager"
 
     fun followNotificationManager(app: SeraphimHost) = app.group("Number badges", SeraphimKeys.AllNumberBadge) {
-        notificationTargets(loader, app.sourceApk).forEach { around(it) { true } }
+        runCatching {
+            val methods = notificationTargets(loader, app.sourceApk)
+            methods.forEach { around(it) { true } }
+            HookLog.i(TAG, "[notificationmanager] badge support query hooked x${methods.size}")
+        }.onFailure { HookLog.w(TAG, "[notificationmanager] badge support query unavailable", it) }
         // BadgeAll v1.3: the framework query the backend asks is not obfuscated, so hook it as well.
         // Independent of the backend lookup above; either one alone lifts the "unsupported" state.
         runCatching {
@@ -88,6 +93,15 @@ internal object LauncherNumberBadgeHooker {
         fun numberMode(dot: Any) = showNumber.invoke(dot) == true
         fun total(dot: Any) = totalCount.invoke(dot) as? Int ?: 0
         fun getters(name: String) = info.methodsNamed(name).filter { it.parameterCount == 0 }
+        val seen = ConcurrentHashMap.newKeySet<String>()
+        // Each combination once, so the log tells a dot-mode app from one without a count.
+        fun report(dot: Any, reported: Any?) {
+            if (seen.size >= 24) return
+            runCatching {
+                val line = "number mode=${numberMode(dot)}, app count=$reported, notifications=${total(dot)}"
+                if (seen.add(line)) HookLog.i(TAG, "[launcher] badge: $line")
+            }
+        }
 
         // Use the instance flag only (not the overseas build flag) so the count-from-notifications path runs.
         for (method in getters("isFakeNumberBadge")) around(method) { call ->
@@ -97,6 +111,7 @@ internal object LauncherNumberBadgeHooker {
         for (method in getters("getNumberCount")) around(method) { call ->
             val result = call.proceed()
             val dot = call.thisObject
+            dot?.let { report(it, result) }
             if (dot == null || (result as? Int ?: 0) > 0) return@around result
             runCatching { if (numberMode(dot)) total(dot).takeIf { it > 0 } else null }.getOrNull() ?: result
         }
@@ -106,5 +121,13 @@ internal object LauncherNumberBadgeHooker {
             if (dot == null || result != false) return@around result
             if (runCatching { numberMode(dot) && total(dot) > 0 }.getOrDefault(false)) true else result
         }
+        val hooked = listOf("isFakeNumberBadge", "getNumberCount", "canShowBadgeNumber").flatMap(::getters)
+        // These getters are short enough to be compiled into the code that draws the badge.
+        val callers = hooked.flatMap { getter ->
+            runCatching { LauncherDexResolver.callers(loader, getter) }
+                .onFailure { HookLog.w(TAG, "[launcher] callers of ${getter.name} unavailable", it) }.getOrDefault(emptyList())
+        }.distinct()
+        val open = callers.count { runCatching { deoptimize(it) }.getOrDefault(false) }
+        HookLog.i(TAG, "[launcher] badge getters hooked x${hooked.size}, callers reopened $open/${callers.size}")
     }
 }

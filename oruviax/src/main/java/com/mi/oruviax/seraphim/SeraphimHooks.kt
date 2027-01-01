@@ -68,16 +68,16 @@ internal fun installSeraphim(api: XposedInterface, host: String, process: String
 }
 
 private fun SeraphimHost.launcher() {
-    DockSearch.read(api)
+    follow("Dock search state") { DockSearch.read(api) }
     feature("Home rotation", SeraphimKeys.HomeRotation) { LauncherHomeRotation.install(this) }
-    LauncherLandscapeAppMotion.follow(this)
-    LauncherLandscapeDrawerSearch.follow(this)
+    follow("Landscape app motion") { LauncherLandscapeAppMotion.follow(this) }
+    follow("Landscape drawer search") { LauncherLandscapeDrawerSearch.follow(this) }
     // With upstream's library in this process, a change of the switch waits for a launcher restart.
     val upstream = runCatching { api.getRemotePreferences(LAUNCHER_GROUP).getBoolean(LIBRARY_KEY, false) }.getOrDefault(false)
-    if (ownsLibrary(api) || !upstream) LauncherCategoryPageHooker.follow(this)
-    LauncherFreeFolder.follow(this)
-    LauncherNumberBadgeHooker.followLauncher(this)
-    LauncherHyperMotionHooker.follow(this)
+    if (ownsLibrary(api) || !upstream) follow("App library") { LauncherCategoryPageHooker.follow(this) }
+    follow("Free folder") { LauncherFreeFolder.follow(this) }
+    follow("Launcher number badges") { LauncherNumberBadgeHooker.followLauncher(this) }
+    follow("Hyper motion") { LauncherHyperMotionHooker.follow(this) }
     feature("Search return animation") { LauncherSearchReturnAnimation.install(this) }
 }
 

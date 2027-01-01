@@ -21,6 +21,7 @@ import com.mi.oruviax.scopes.clearLaunchRecords
 import com.mi.oruviax.scopes.densityStatus
 import com.mi.oruviax.scopes.esim.CurrentNetworkCountryGuard
 import com.mi.oruviax.scopes.esim.EsimDiagnosticsStore
+import com.mi.oruviax.seraphim.SeraphimKeys
 import com.mi.oruviax.seraphim.addon.SettingsAddonContract as C
 import com.mi.oruviax.ui.ONextBoxFeature
 import com.mi.oruviax.ui.OptionRow
@@ -253,6 +254,7 @@ internal fun SettingsAddonPage.launcherLayout() {
     section(R.string.feature_group_layout)
     toggle(R.string.feature_launcher_layout_unlock_title, unlocked?.value == true, R.string.feature_launcher_layout_unlock_summary,
         ready && unlocked?.editable == true) { unlock?.set(it) }
+    flag(SeraphimKeys.HomeRotation, R.string.launcher_home_rotation, R.string.launcher_home_rotation_summary)
     toggle(R.string.launcher_custom_grid_title, config.grid.enabled) { on -> update { it.copy(grid = it.grid.copy(enabled = on)) } }
     if (config.grid.enabled) {
         amount(R.string.launcher_custom_grid_columns, config.grid.columns, 3..6, 4,
@@ -319,6 +321,10 @@ internal fun SettingsAddonPage.launcherIcons() {
                 else -> Unit
             }
         }
+        if (group == R.string.launcher_group_badges)
+            flag(SeraphimKeys.AllNumberBadge, R.string.launcher_all_number_badge, R.string.launcher_all_number_badge_summary)
+        if (group == R.string.launcher_group_folder)
+            flag(SeraphimKeys.FreeFolder, R.string.launcher_free_folder, R.string.launcher_free_folder_summary)
         if (group == R.string.launcher_group_folder) toggle(R.string.launcher_folder_dissolve, launcher.enabled,
             enabled = launcher.editable && launcher.supportsDissolve, change = controller::setEnabled)
     }
