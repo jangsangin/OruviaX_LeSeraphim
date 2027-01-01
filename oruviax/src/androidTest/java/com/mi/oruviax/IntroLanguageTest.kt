@@ -11,6 +11,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -75,7 +76,11 @@ class IntroLanguageTest {
                     .config[SemanticsProperties.ProgressBarRangeInfo]
                 assertEquals(expected, info.current, .001f)
                 scenario.onActivity {
-                    val label = if (expected == 1f) R.string.intro_finish else R.string.intro_next
+                    val label = when (expected) {
+                        1f -> R.string.intro_finish
+                        7f / 8 -> R.string.intro_transfer_skip
+                        else -> R.string.intro_next
+                    }
                     assertEquals(it.getString(label), it.scene().getChildAt(1).contentDescription)
                 }
             }
@@ -86,20 +91,20 @@ class IntroLanguageTest {
             }
             ready()
             next()
-            page(R.string.intro_language_title, 1f / 7)
+            page(R.string.intro_language_title, 1f / 8)
             next()
-            page(R.string.intro_appearance_title, 2f / 7)
+            page(R.string.intro_appearance_title, 2f / 8)
             rule.onNodeWithText("Oruvia UI").assertIsDisplayed().assertIsEnabled()
             rule.onNodeWithText("COUI 17").assertIsDisplayed()
             rule.onNodeWithText("MD3E").assertIsDisplayed()
             next()
-            page(R.string.theme_colors, 3f / 7)
+            page(R.string.theme_colors, 3f / 8)
             next()
-            page(iconsTitle, 4f / 7)
+            page(iconsTitle, 4f / 8)
             next()
-            page(R.string.intro_navigation_title, 5f / 7)
+            page(R.string.intro_navigation_title, 5f / 8)
             next()
-            page(R.string.about_agreements, 6f / 7, locked = true)
+            page(R.string.about_agreements, 6f / 8, locked = true)
             val consent = rule.onNodeWithTag("introAgreementAccept")
             consent.assertIsOff().assertIsNotDisplayed()
             next() // Even a direct View.performClick must not skip the unchecked row.
@@ -117,20 +122,37 @@ class IntroLanguageTest {
             ready()
             scenario.recreate()
             scenario.onActivity { host = it }
-            page(R.string.about_agreements, 6f / 7)
+            page(R.string.about_agreements, 6f / 8)
             consent.assertIsOn().assertIsDisplayed()
             host.accessShot("agreement-checked")
             consent.performClick().assertIsOff()
-            page(R.string.about_agreements, 6f / 7, locked = true)
+            page(R.string.about_agreements, 6f / 8, locked = true)
             scenario.onActivity {
                 val back = it.onBackPressedDispatcher
                 back.dispatchOnBackStarted(BackEventCompat(0f, 600f, 0f, 0))
                 back.dispatchOnBackProgressed(BackEventCompat(340f, 600f, .52f, 0))
                 back.dispatchOnBackCancelled()
             }
-            page(R.string.about_agreements, 6f / 7, locked = true)
+            page(R.string.about_agreements, 6f / 8, locked = true)
             consent.assertIsOff().performClick().assertIsOn()
             ready()
+            next()
+            page(R.string.intro_transfer_title, 7f / 8)
+            rule.onNodeWithTag("introTransferChoose").assertIsDisplayed().assertIsNotEnabled()
+            rule.onNodeWithText(host.getString(R.string.intro_transfer_preview)).assertIsDisplayed()
+            rule.onNodeWithTag("introRoot").assertDoesNotExist()
+            scenario.onActivity {
+                val back = it.onBackPressedDispatcher
+                back.dispatchOnBackStarted(BackEventCompat(0f, 600f, 0f, 0))
+                back.dispatchOnBackProgressed(BackEventCompat(340f, 600f, .6f, 0))
+                back.dispatchOnBackCancelled()
+            }
+            page(R.string.intro_transfer_title, 7f / 8)
+            scenario.recreate()
+            scenario.onActivity { host = it }
+            page(R.string.intro_transfer_title, 7f / 8)
+            rule.onNodeWithTag("introTransferChoose").assertIsNotEnabled()
+            host.accessShot("setup-import")
             next()
             page(R.string.intro_permissions_title, 1f)
             rule.onNodeWithText(host.getString(R.string.intro_root_title)).assertIsDisplayed()
@@ -145,24 +167,28 @@ class IntroLanguageTest {
             rule.onNodeWithText(host.getString(R.string.access_refresh)).performClick()
             rule.onNodeWithText(host.getString(R.string.access_root_unchecked)).assertIsDisplayed()
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-            page(R.string.about_agreements, 6f / 7)
+            page(R.string.intro_transfer_title, 7f / 8)
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            page(R.string.about_agreements, 6f / 8)
             consent.assertIsOn().assertIsDisplayed()
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-            page(R.string.intro_navigation_title, 5f / 7)
+            page(R.string.intro_navigation_title, 5f / 8)
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-            page(iconsTitle, 4f / 7)
+            page(iconsTitle, 4f / 8)
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-            page(R.string.theme_colors, 3f / 7)
+            page(R.string.theme_colors, 3f / 8)
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-            page(R.string.intro_appearance_title, 2f / 7)
+            page(R.string.intro_appearance_title, 2f / 8)
             next()
-            page(R.string.theme_colors, 3f / 7)
+            page(R.string.theme_colors, 3f / 8)
             next()
-            page(iconsTitle, 4f / 7)
+            page(iconsTitle, 4f / 8)
             next()
-            page(R.string.intro_navigation_title, 5f / 7)
+            page(R.string.intro_navigation_title, 5f / 8)
             next()
-            page(R.string.about_agreements, 6f / 7)
+            page(R.string.about_agreements, 6f / 8)
+            next()
+            page(R.string.intro_transfer_title, 7f / 8)
             next()
             page(R.string.intro_permissions_title, 1f)
             scenario.onActivity { it.scene().getChildAt(1).performClick() }

@@ -204,7 +204,7 @@ internal fun ExpressiveSliderRow(
     ExpressiveCard {
         SettingsSliderLayout(
             heading = {
-                Text(title, style = MaterialTheme.typography.bodyLarge, color = tint)
+                if (title.isNotEmpty()) Text(title, style = MaterialTheme.typography.bodyLarge, color = tint)
                 Text(displayValue, style = MaterialTheme.typography.bodyMedium, color = secondary)
             },
             action = { modifier ->

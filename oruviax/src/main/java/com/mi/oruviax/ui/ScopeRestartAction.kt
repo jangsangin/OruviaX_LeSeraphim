@@ -3,6 +3,7 @@
 package com.mi.oruviax.ui
 
 import android.content.Context
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -38,6 +39,7 @@ import com.mi.couiopen17.LocalCouiOpen17ChromeForeground
 import com.mi.oruviax.R
 import com.mi.oruviax.launcher.launcherController
 import com.mi.oruviax.scopes.AppSettingsState
+import com.mi.oruviax.scopes.Hosts
 import com.mi.oruviax.scopes.Target
 import com.mi.oruviax.scopes.appSettingsStore
 import com.mi.oruviax.scopes.optimizablePackages
@@ -48,14 +50,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // Only explicitly supported module targets belong here. The rest of the feature icons
 // are layout previews, not permissions to stop those applications.
-internal enum class RestartTarget(val feature: ONextBoxFeature, val host: Target) {
+internal enum class RestartTarget(val feature: ONextBoxFeature, val host: Target, vararg related: Target) {
     Desktop(ONextBoxFeature.Desktop, Target.Desktop),
+    Settings(ONextBoxFeature.Settings, Target.Settings),
+    SystemUi(ONextBoxFeature.SystemUi, Target.Ui, Target.Settings, Target.Desktop, Target.Cloud),
+    Permission(ONextBoxFeature.SecurityPermission, Target.Permission, Target.SafeCenter, Target.Controller, Target.Settings),
     Clones(ONextBoxFeature.MultiApp, Target.Clones),
     Battery(ONextBoxFeature.Battery, Target.Battery),
-    Updater(ONextBoxFeature.SoftwareUpdate, Target.Updater),
+    Updater(ONextBoxFeature.SoftwareUpdate, Target.Updater, Target.SystemFiles),
     Traffic(ONextBoxFeature.TrafficManagement, Target.Traffic),
     Weather(ONextBoxFeature.Weather, Target.Weather),
     Phone(ONextBoxFeature.PhoneManager, Target.Phone),
@@ -68,18 +74,31 @@ internal enum class RestartTarget(val feature: ONextBoxFeature, val host: Target
     Sidebar(ONextBoxFeature.SmartSidebar, Target.Sidebar),
     Aod(ONextBoxFeature.Aod, Target.Aod),
     Game(ONextBoxFeature.GameAssistant, Target.Game),
-    Wallpapers(ONextBoxFeature.Wallpapers, Target.Wallpapers),
+    Wallpapers(ONextBoxFeature.Wallpapers, Target.Wallpapers, Target.ColorEngine),
     Engineer(ONextBoxFeature.EngineerMode, Target.Engineer),
     Pictorial(ONextBoxFeature.Pictorial, Target.Pictorial),
-    QuickApp(ONextBoxFeature.QuickAppServices, Target.QuickApp),
+    QuickApp(ONextBoxFeature.QuickAppServices, Target.QuickApp, Target.Desktop, Target.AssistantScreen),
     Translation(ONextBoxFeature.Translation, Target.Translation),
     FileManager(ONextBoxFeature.FileManager, Target.FileManager),
     Gallery(ONextBoxFeature.Gallery, Target.Gallery),
-    Market(ONextBoxFeature.AppMarket, Target.Market),
-    AppDetail(ONextBoxFeature.AppInstaller, Target.AppDetail),
-    Google(ONextBoxFeature.Assistant, Target.Google);
+    Esim(ONextBoxFeature.Esim, Target.Esim),
+    AppInstaller(ONextBoxFeature.AppInstaller, Target.AppDetail, Target.Stdsp),
+    PackageInstaller(ONextBoxFeature.PackageInstaller, Target.PackageInstaller),
+    AppMarket(ONextBoxFeature.AppMarket, Target.AppMarket),
+    Browser(ONextBoxFeature.Browser, Target.Browser),
+    Wallet(ONextBoxFeature.Wallet, Target.Wallet),
+    Keyboard(ONextBoxFeature.Keyboard, Target.Keyboard),
+    Assistant(ONextBoxFeature.Assistant, Target.GoogleApp, Target.Settings, Target.Desktop);
 
-    fun available(state: AppSettingsState) = state.connected && !state.saving && host.available(state.packages)
+    // A page can install hooks in apps that aren't prerequisites for toggling its options.
+    // Keep this separate from Option.needs and the packages used only to load feature icons.
+    private val hosts = listOf(host, *related)
+
+    fun hostsFor(brand: String?): List<Target> =
+        if (this == Wallpapers && !brand.equals("OnePlus", ignoreCase = true)) hosts + Target.Desktop else hosts
+
+    fun available(state: AppSettingsState) = state.connected && !state.saving &&
+        hostsFor(Build.BRAND).any { it.available(state.packages) }
 }
 
 // Resolve only the pressed feature. Icon package candidates are not restart targets.
@@ -104,20 +123,59 @@ internal enum class ScopeAction(val title: Int, val allTitle: Int, val summary: 
 }
 
 internal typealias ScopeRequest = (RestartTarget?, ScopeAction) -> Unit
-private data class RequestedApp(val title: Int, val pkg: String)
-private data class ScopeConfirmation(val action: ScopeAction, val all: Boolean, val apps: List<RequestedApp>)
+private data class RequestedApp(val title: String?, val pkg: String)
+private data class ScopeConfirmation(val action: ScopeAction, val target: RestartTarget?, val apps: List<RequestedApp>)
+
+// Preserve the page's primary-first order. Shared apps (notably Settings and Launcher)
+// appear only once in a batch. The battery UI is the sole supported process alias.
+internal fun scopeActionNames(
+    target: RestartTarget?, action: ScopeAction, available: Set<String>, brand: String? = Build.BRAND,
+): List<String> {
+    val pages = if (target == null) RestartTarget.entries else listOf(target)
+    val names = linkedSetOf<String>()
+    for (page in pages) for (scope in page.hostsFor(brand)) for (pkg in scope.names) {
+        if (pkg == Hosts.Ui && action == ScopeAction.Restart && target != RestartTarget.SystemUi) continue
+        if (pkg in available) names += pkg
+        else if (action == ScopeAction.Restart && pkg == Hosts.Battery && Hosts.BatteryUi in available) {
+            names += Hosts.BatteryUi
+        }
+    }
+    return names.toList()
+}
+
+private val scopeTitles = buildMap {
+    for (page in RestartTarget.entries) {
+        if (page.host != Target.GoogleApp) page.host.names.forEach { put(it, page.feature.title) }
+    }
+    put(Hosts.SystemFiles, R.string.runtime_system_files)
+}
+
+private suspend fun requestedApps(context: Context, names: List<String>): List<RequestedApp> {
+    val labels = names.filter { it.substringBefore(':') !in scopeTitles }
+    val native = if (labels.isEmpty()) emptyMap() else withContext(Dispatchers.IO) {
+        val pm = context.packageManager
+        labels.associateWith { pkg ->
+            runCatching { pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString().trim() }
+                .getOrNull()?.takeIf { it.isNotEmpty() && it != pkg }
+        }
+    }
+    return names.map { name ->
+        val title = scopeTitles[name.substringBefore(':')]?.let { context.getString(it) } ?: native[name]
+        RequestedApp(title, name)
+    }
+}
 
 // Confirmed batches belong to the app. Leaving a page must not interrupt ART between the two steps.
 internal class ScopeActions(
     val targets: suspend (Context, ScopeAction) -> Set<String> = { app, action ->
         when (action) {
-            ScopeAction.Restart -> restartableProcesses(app)
+            ScopeAction.Restart -> restartableProcesses(app, includeSystemUi = true)
             ScopeAction.Reoptimize -> optimizablePackages(app)
         }
     },
-    private val execute: suspend (Context, ScopeAction, List<String>) -> Int = { app, action, names ->
+    private val execute: suspend (Context, ScopeAction, List<String>, RestartTarget?) -> Int = { app, action, names, target ->
         when (action) {
-            ScopeAction.Restart -> if (restartSelected(app, names)) names.size else 0
+            ScopeAction.Restart -> if (restartSelected(app, names, systemUiConfirmed = target == RestartTarget.SystemUi)) names.size else 0
             ScopeAction.Reoptimize -> reoptimizeSelected(app, names)
         }
     },
@@ -126,15 +184,16 @@ internal class ScopeActions(
     var running by mutableStateOf(false)
         private set
 
-    fun confirm(app: Context, action: ScopeAction, names: List<String>) {
+    fun confirm(app: Context, action: ScopeAction, names: List<String>, target: RestartTarget?) {
         if (running || names.isEmpty()) return
+        if (action == ScopeAction.Restart && Hosts.Ui in names && target != RestartTarget.SystemUi) return
         running = true
         scope.launch {
             try {
                 if (action == ScopeAction.Reoptimize) {
                     Toast.makeText(app, R.string.scope_reoptimize_running, Toast.LENGTH_SHORT).show()
                 }
-                val count = execute(app, action, names)
+                val count = execute(app, action, names, target)
                 val message = when {
                     count == 0 -> app.getString(action.failure)
                     action == ScopeAction.Restart -> app.getString(R.string.launcher_restart_requested)
@@ -215,9 +274,9 @@ internal fun scopeActionRequest(kit: UiKit, enabled: Boolean): ScopeRequest? {
     val resources = LocalResources.current
     val dialog = pending
     kit.Dialog(if (dialog == null) null else DialogSpec(
-        title = stringResource(if (dialog.all) dialog.action.allTitle else dialog.action.title),
+        title = stringResource(if (dialog.target == null) dialog.action.allTitle else dialog.action.title),
         summary = stringResource(dialog.action.summary, dialog.apps.joinToString("\n") {
-            resources.getString(R.string.restart_scope_entry, resources.getString(it.title), it.pkg)
+            if (it.title == null) it.pkg else resources.getString(R.string.restart_scope_entry, it.title, it.pkg)
         }),
         cancel = stringResource(R.string.cancel),
         accept = stringResource(dialog.action.accept),
@@ -225,7 +284,7 @@ internal fun scopeActionRequest(kit: UiKit, enabled: Boolean): ScopeRequest? {
         confirm = {
             if (pending === dialog && enabled) {
                 pending = null
-                actions.confirm(context.applicationContext, dialog.action, dialog.apps.map { it.pkg })
+                actions.confirm(context.applicationContext, dialog.action, dialog.apps.map { it.pkg }, dialog.target)
             }
         },
     ))
@@ -236,12 +295,9 @@ internal fun scopeActionRequest(kit: UiKit, enabled: Boolean): ScopeRequest? {
             scope.launch {
                 try {
                     val names = actions.targets(context.applicationContext, action)
-                    val apps = (target?.let { listOf(it) } ?: RestartTarget.entries).flatMap { item ->
-                        names.filter { it.substringBefore(':') in item.host.names }
-                            .map { RequestedApp(item.feature.title, it) }
-                    }.distinctBy { it.pkg }
+                    val apps = requestedApps(context, scopeActionNames(target, action, names))
                     if (apps.isEmpty()) Toast.makeText(context, action.failure, Toast.LENGTH_SHORT).show()
-                    else pending = ScopeConfirmation(action, target == null, apps)
+                    else pending = ScopeConfirmation(action, target, apps)
                 } finally { resolving = false }
             }
         }

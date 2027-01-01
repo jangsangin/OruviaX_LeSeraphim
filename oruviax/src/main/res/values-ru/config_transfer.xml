@@ -1,0 +1,21 @@
+<resources>
+    <string name="transfer_group">Восстановление и резервное копирование</string>
+    <string name="transfer_export">Экспорт конфигурации</string>
+    <string name="transfer_export_hint">Сохранить текущую конфигурацию приложения в файл</string>
+    <string name="transfer_import">Импортировать конфигурацию</string>
+    <string name="transfer_clear">Очистить конфигурацию</string>
+    <string name="transfer_clear_hint">Восстановить все страницы и настройки функций до значений по умолчанию</string>
+    <string name="transfer_clear_question">Очистить всю конфигурацию?</string>
+    <string name="transfer_cleared">Конфигурация восстановлена до значений по умолчанию</string>
+    <string name="transfer_partial">Локальная конфигурация очищена, но некоторые состояния системы не удалось сбросить</string>
+    <string name="transfer_imported">Конфигурация импортирована</string>
+    <string name="transfer_import_hint">Восстановить копию OruviaX или ONextBox</string>
+    <string name="transfer_exported">Настройки экспортированы</string>
+    <string name="transfer_clear_details">Настройки приложения, функций, разблокировки сетки, левого экрана и видимости монитора разрешений будут сброшены. Отменить это действие нельзя</string>
+    <string name="transfer_replace_details">Заменить настройки соответствующих групп из резервной копии (%1$d)?</string>
+    <string name="transfer_merge_details">Применить совместимые настройки ONextBox (%1$d), сохранив остальные?</string>
+    <string name="transfer_skipped">Пропущено настроек без доступа к области действия — %1$d</string>
+    <string name="transfer_no_match">В файле нет совместимых настроек</string>
+    <string name="transfer_failed">Проверьте файл и подключение модуля</string>
+    <string name="transfer_incomplete">Часть изменений не удалось отменить. Проверьте настройки</string>
+</resources>

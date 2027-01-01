@@ -2,6 +2,7 @@ package com.mi.oruviax.ui
 
 import android.content.Context
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.icu.text.Transliterator
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
@@ -9,6 +10,7 @@ import com.mi.oruviax.seraphim.seraphimLauncherSearchTargets
 import com.mi.oruviax.seraphim.seraphimSettingsSearchTargets
 import com.mi.oruviax.seraphim.seraphimSearchTargets
 import com.mi.oruviax.ui.navigation.Page
+import com.mi.oruviax.ui.systemui.SystemUiSearch
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -16,8 +18,10 @@ import kotlinx.coroutines.withContext
 internal data class SmartTarget(
     val feature: ONextBoxFeature, val title: Int, val page: Page,
     val group: Int? = null, val summary: Int? = null, val aliases: String = "", val parent: Int? = null,
+    val titleArg: String? = null, val anchor: Int = title, val optionLabels: List<Int> = emptyList(),
 ) {
     val isScope get() = title == feature.title
+    fun label(resources: Resources) = if (titleArg == null) resources.getString(title) else resources.getString(title, titleArg)
 }
 
 internal val smartTargetsByTitle by lazy {
@@ -65,17 +69,17 @@ internal class SmartSearchIndex(context: Context) {
         val entries = FeatureTile.previews.map { tile ->
             val feature = checkNotNull(tile.feature)
             SmartTarget(feature, tile.title, tile.destination, aliases = scopeSearchTerms[feature].orEmpty())
-        } + smartTargetsByTitle.values
+        } + smartTargetsByTitle.values + SystemUiSearch.variants
         index = entries.associateWith { target ->
             val aliases = target.aliases.split('|').filter { it.isNotBlank() }
-            val alternate = launcherAlternateTitles[target.title].orEmpty()
-            val labels = listOf(target.title) + alternate
+            val alternate = launcherAlternateTitles[target.title].orEmpty() + target.optionLabels
+            val labels = listOf(target.label(chinese)) + alternate.map { chinese.getString(it) }
             val extra = if (target.isScope) target.feature.packages.toList() else emptyList()
             SearchFields(
-                titles = strings(target.title),
+                titles = if (target.titleArg == null) strings(target.title) else locales.values.map(target::label).distinct(),
                 aliases = aliases + extra + alternate.flatMap(::strings),
                 descriptions = listOfNotNull(target.summary, target.group).flatMap(::strings),
-                phonetic = pinyin(labels.map { chinese.getString(it) } + aliases),
+                phonetic = pinyin(labels + aliases),
             )
         }
         scopes = index.entries.filter { it.key.isScope }.associate { it.key.feature to it.value }

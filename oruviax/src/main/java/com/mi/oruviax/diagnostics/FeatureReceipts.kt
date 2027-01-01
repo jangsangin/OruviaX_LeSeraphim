@@ -29,6 +29,7 @@ import com.mi.oruviax.launcher.motion.MotionSwitch
 import com.mi.oruviax.launcher.recents.RecentSettings
 import com.mi.oruviax.scopes.APP_GROUP
 import com.mi.oruviax.scopes.Hosts
+import com.mi.oruviax.scopes.InstallerConfig
 import com.mi.oruviax.scopes.LEGACY_SETTINGS_ENTRY
 import com.mi.oruviax.scopes.Option
 import com.mi.oruviax.scopes.Options
@@ -38,6 +39,7 @@ import com.mi.oruviax.ui.LocalAppearance
 import com.mi.oruviax.ui.Slot
 import com.mi.oruviax.ui.UiKit
 import com.mi.oruviax.ui.featureOptionTitles
+import com.mi.oruviax.ui.keyboardSliders
 import com.mi.oruviax.ui.iconOptionTitles
 import java.text.DateFormat
 import java.util.Date
@@ -117,13 +119,16 @@ private fun featureGroups(config: ConfigGroups?): Map<Int, List<FeatureSetting>>
     fun app(option: Option, label: Int) = FeatureSetting(option.key, label, options.on(option), option.needs.toList())
     put(R.string.settings_section_system_entry, listOf(app(Option.SettingsPosition, R.string.setting_settings_home_entry)))
     for ((title, items) in featureOptionTitles()) {
-        put(title, items.filterNot { it.first.isLevel }.map { (option, label) -> app(option, label) })
+        put(title, items.filterNot { it.first.isLevel || it.first.needs.isEmpty() }.map { (option, label) -> app(option, label) })
     }
 }
 
 internal fun configFeatureLabels(): Map<String, Int> = buildMap {
     for (group in featureGroups(null).values) for (item in group) put(item.key, item.label)
-    for (group in featureOptionTitles().values) for ((option, title) in group) put(option.key, title)
+    for (group in featureOptionTitles().values) for ((option, title) in group) {
+        put(option.key, title)
+        keyboardSliders[option]?.let { put(it.key, title) }
+    }
     put(Option.SettingsIcon.key, R.string.setting_settings_home_entry_style)
     put(LEGACY_SETTINGS_ENTRY, R.string.setting_settings_home_entry)
     put("launcher_hide_recent_apps_packages", R.string.hide_recent_apps_title)
@@ -156,6 +161,13 @@ internal fun configFeatureLabels(): Map<String, Int> = buildMap {
     put(MotionAmount.Close.key, R.string.launcher_ios_close_speed)
     put(MotionAmount.Bounce.key, R.string.launcher_ios_bounce_strength)
     put(MotionAmount.Time.key, R.string.launcher_ios_slow_motion)
+    put(Option.AssistantNativeCircle.key, R.string.feature_assistant_native_combined_title)
+    put(InstallerConfig.KEY_PACKAGE, R.string.installer_target)
+    put(InstallerConfig.KEY_UNINSTALL, R.string.installer_uninstall)
+    put(InstallerConfig.KEY_SESSION, R.string.installer_session)
+    put(InstallerConfig.KEY_INTERCEPT_SYSTEM, R.string.installer_intercept_system)
+    put(InstallerConfig.KEY_SYSTEM_PACKAGE, R.string.installer_intercept_system)
+    put(InstallerConfig.KEY_REMOVE_DEFAULT_POLICY, R.string.installer_remove_default_policy)
 }
 
 @Composable

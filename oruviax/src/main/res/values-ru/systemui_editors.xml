@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="systemui_editor_hue">Цветовой тон</string>
+    <string name="systemui_editor_saturation">Насыщенность</string>
+    <string name="systemui_editor_brightness">Яркость</string>
+    <string name="systemui_editor_alpha">Непрозрачность</string>
+    <string name="systemui_editor_up">Переместить вверх</string>
+    <string name="systemui_editor_down">Переместить вниз</string>
+</resources>

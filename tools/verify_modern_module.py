@@ -82,6 +82,7 @@ def verify(apk):
             b"com.oplus.multiapp", b"com.oplus.battery", b"com.oplus.ota", b"com.oplus.sau",
             b"com.oplus.trafficmonitor", b"com.coloros.weather2",
             b"com.oplus.securitypermission",
+            b"com.oplus.safecenter",
             b"com.android.permissioncontroller",
             b"com.google.android.permissioncontroller",
             b"com.oplus.games",
@@ -103,6 +104,18 @@ def verify(apk):
             # Added by the features in com.mi.oruviax.seraphim.
             b"com.oplus.safecenter",
             b"com.oplus.notificationmanager",
+            b"com.coloros.colordirectservice",
+            b"com.oplus.metis",
+            b"com.oplus.athena",
+            b"com.oplus.appdetail",
+            b"com.oplus.stdsp",
+            b"com.heytap.browser",
+            b"com.finshell.wallet",
+            b"com.oplus.keyboard",
+            b"com.android.packageinstaller",
+            b"com.google.android.packageinstaller",
+            b"com.heytap.market",
+            b"com.google.android.googlequicksearchbox",
         }
         if scopes != sorted(expected):
             raise ValueError(f"unexpected or duplicate scopes {set(scopes) ^ expected}")

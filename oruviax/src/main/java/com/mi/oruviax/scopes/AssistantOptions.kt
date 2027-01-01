@@ -58,7 +58,7 @@ internal fun SharedHost.withContextualSearch(vararg owners: String) {
     val targets = owners.mapNotNull(::type).flatMap { it.methodsNamed("hasSystemFeature") }
         .filter { it.returnType == BOOL && it.parameterTypes.firstOrNull() == TEXT }
     check(targets.isNotEmpty())
-    for (method in targets) guarded(method, Option.AssistantCircle) { call ->
+    for (method in targets) guarded(method, Option.AssistantNativeCircle) { call ->
         if (call.getArg(0) == CONTEXTUAL_SEARCH) true else call.proceed()
     }
 }
@@ -73,8 +73,8 @@ private fun SharedHost.force(owner: String, field: String) = bind("$owner.$field
 
 internal fun AppHost.assistantUi() {
     val host = SharedHost(this)
-    val power = Option.AssistantPower
-    val circle = Option.AssistantCircle
+    val power = Option.AssistantNativePower
+    val circle = Option.AssistantNativeCircle
     group("assistant power key route", power) {
         host.withoutBreeno(power)
         host.bind("assistant shutdown option") { host.answers(FEATURES + "ShutdownFeatureOption", "isBreenoAsVoiceAssistant", power, false) }
@@ -141,11 +141,11 @@ internal fun AppHost.assistantUi() {
 
 /** ColorOS would show the first-use guide again after every change of the power key setting. */
 private fun AppHost.assistantGuide(host: SharedHost) {
-    host.answers("com.oplus.systemui.shutdown.observer.AssistSettingObserver", "onChange", Option.AssistantPower, null)
+    host.answers("com.oplus.systemui.shutdown.observer.AssistSettingObserver", "onChange", Option.AssistantNativePower, null)
     for (constructor in require("com.oplus.systemui.shutdown.AssistManagerImpl").declaredConstructors) host.after(constructor) { call, _ ->
         val context = contextOf(call.args.firstOrNull() ?: call.thisObject)
         val started = "op_assist_started"
-        if (context != null && enabled(Option.AssistantPower) && AssistantChoice.domestic(context) != 0 && AssistantChoice.selected(context) &&
+        if (context != null && enabled(Option.AssistantNativePower) && AssistantChoice.domestic(context) != 0 && AssistantChoice.selected(context) &&
             Settings.Secure.getString(context.contentResolver, started) == "0") Settings.Secure.putInt(context.contentResolver, started, 1)
     }
 }
@@ -169,8 +169,8 @@ private fun AppHost.startContextualSearch() = runCatching {
 private fun staticFlag(owner: Class<*>, name: String): Method =
     checkNotNull(owner.declares(name, BOOL)).also { check(Modifier.isStatic(it.modifiers)) }
 
-internal fun AppHost.assistantLauncher() = group("assistant launcher gestures", Option.AssistantCircle) {
-    val circle = Option.AssistantCircle
+internal fun AppHost.assistantLauncher() = group("assistant launcher gestures", Option.AssistantNativeCircle) {
+    val circle = Option.AssistantNativeCircle
     val host = SharedHost(this)
     host.withContextualSearch("android.app.ApplicationPackageManager")
     val service = "com.android.quickstep.TouchInteractionService"
@@ -194,7 +194,7 @@ internal fun AppHost.assistantLauncher() = group("assistant launcher gestures", 
 
 /** Keeps the launcher's own touch, animation and start of the gesture when its handle is hidden. */
 private fun AppHost.hiddenHandle(host: SharedHost) {
-    val circle = Option.AssistantCircle
+    val circle = Option.AssistantNativeCircle
     val consumer = "com.android.quickstep.inputconsumers."
     val controller = require("com.android.launcher3.circlesearch.OplusHideNavHandleController")
     val instance = require(controller.name + "\$INSTANCE")
@@ -226,7 +226,7 @@ private fun AppHost.gestureEntry(host: SharedHost) {
     val entry = checkNotNull(require("com.android.quickstep.inputconsumers.OplusCuiInputConsumer\$Companion")
         .declares("e", UNIT, INT, Context::class.java))
     fun static(owner: String, name: String) = require(owner).getDeclaredField(name).apply { isAccessible = true }.get(null)
-    host.guarded(entry, Option.AssistantCircle) { call ->
+    host.guarded(entry, Option.AssistantNativeCircle) { call ->
         val context = call.getArg(1) as? Context
         if (!AssistantChoice.circle(context)) return@guarded call.proceed()
         val source = if (call.getArg(0) == 93) FROM_CIRCLE else FROM_CIRCLE_ALTERNATE
@@ -253,8 +253,8 @@ private fun AppHost.gestureEntry(host: SharedHost) {
 
 internal fun AppHost.assistantSettings() {
     val host = SharedHost(this)
-    val power = Option.AssistantPower
-    val circle = Option.AssistantCircle
+    val power = Option.AssistantNativePower
+    val circle = Option.AssistantNativeCircle
     val customized = "com.oplus.settings.utils.CustomizeFeatureUtils"
     group("assistant settings entries", power, circle) {
         host.withoutBreeno(power, circle)
@@ -276,7 +276,7 @@ internal fun AppHost.assistantSettings() {
 }
 
 private fun AppHost.powerMenuSettings(host: SharedHost) {
-    val power = Option.AssistantPower
+    val power = Option.AssistantNativePower
     host.bind("assistant power menu entry") {
         host.named("com.oplus.settings.feature.convenient.PowerMenuPreferenceController", "lambda\$displayPreference\$0", power) { call ->
             val context = contextOf(call.thisObject) ?: return@named call.proceed()

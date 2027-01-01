@@ -4,7 +4,6 @@ import android.content.Intent
 import com.mi.oruviax.ui.ONextBoxFeature
 import com.mi.oruviax.ui.RestartTarget
 import com.mi.oruviax.ui.optionSections
-import com.mi.oruviax.ui.movedCrop
 import com.mi.oruviax.ui.scopedSearchTargets
 import org.junit.Assert.*
 import org.junit.Test
@@ -34,55 +33,55 @@ class AddedOptionsTest {
         assertFalse(galleryKeyReader("boolean", listOf("java.lang.String")))
     }
 
-    @Test fun marketRemovesAdvertisingCardsOnly() {
-        assertTrue(MarketCards.SearchHome.matches(40118, null, null))
-        assertFalse(MarketCards.SearchHome.matches(531, null, null))
-        assertTrue(MarketCards.SearchResult.matches(531, null, null))
-        assertTrue(MarketCards.Detail.matches(null, null, "相似应用"))
-        assertTrue(MarketCards.SearchHome.matches(null, null, "热门 APP 合集"))
-        assertFalse(MarketCards.Detail.matches(1, 1, "应用详情"))
-        assertTrue(marketManagementPage(sequenceOf("com.heytap.market.appmanage.core.upgrade.AppUpdateFragment")))
-        assertFalse(marketManagementPage(sequenceOf("com.heytap.market.mine.MineFragment")))
+    @Test fun theFormerMarketSwitchStandsForEveryPlaceUntilOneIsSaved() {
+        val all = mapOf(AppMarketCleanupRules.LEGACY_ALL_KEY to true)
+        assertTrue(marketCleanup.all(Options.read(all)::on))
+        val edited = Options.read(all + (Option.AppMarketMine.key to false))
+        assertFalse(edited.on(Option.AppMarketMine))
+        assertTrue(edited.on(Option.AppMarketSplash))
+        assertFalse(Options.read(all).on(Option.AppMarketRegion))
+        assertTrue(marketCleanup.none(Options.read(mapOf(AppMarketCleanupRules.LEGACY_ALL_KEY to false))::on))
     }
 
     @Test fun installerAcceptsEachRequestOnlyWithItsSwitch() {
-        val base = Options().change(Option.Installer, 1)
-        fun accepts(options: Options, action: String, type: String? = null, uri: String? = null, owner: String? = null, name: String? = null) =
-            InstallerRoute.accepts(action, type, uri, owner, options, name)
+        val base = InstallerConfig(enabled = true)
+        fun accepts(config: InstallerConfig, action: String, type: String? = null, uri: String? = null, owner: String? = null, name: String? = null) =
+            InstallerRoute.accepts(action, type, uri, owner, config, name)
         assertTrue(accepts(base, Intent.ACTION_VIEW, APK_TYPE, "content://files/1"))
         assertTrue(accepts(base, Intent.ACTION_VIEW, null, "content://files/1", name = "App.APK"))
         assertTrue(accepts(base, Intent.ACTION_VIEW, null, "file:///sdcard/app.apks?x=1"))
         assertFalse(accepts(base, Intent.ACTION_VIEW, null, "https://example.org/app.apk"))
         assertFalse(accepts(base, Intent.ACTION_VIEW, "image/png", "content://files/1", name = "a.png"))
         assertFalse(accepts(base, Intent.ACTION_DELETE, uri = "package:one.two"))
-        assertTrue(accepts(base.change(Option.InstallerUninstall, 1), Intent.ACTION_DELETE, uri = "package:one.two"))
+        assertTrue(accepts(base.copy(uninstall = true), Intent.ACTION_DELETE, uri = "package:one.two"))
         assertFalse(accepts(base, Intent.ACTION_VIEW, APK_TYPE, "content://files/1", "com.android.packageinstaller"))
-        val system = base.change(Option.InstallerSystem, 1)
+        val system = base.copy(interceptSystem = true)
         assertTrue(accepts(system, Intent.ACTION_VIEW, APK_TYPE, "content://files/1", "com.android.packageinstaller"))
         assertFalse(accepts(system, Intent.ACTION_VIEW, APK_TYPE, "content://files/1", "one.other"))
     }
 
-    @Test fun textChoicesAreReadCheckedAndKeptBesideOtherOptions() {
-        val raw = mapOf("installer_enabled" to true, "installer_selected_package" to "com.android.packageinstaller",
-            "settings_ota_artwork" to "$picture|0.5|2|9")
-        val options = Options.read(raw)
-        assertEquals("com.android.packageinstaller", options[TextOption.Installer])
-        assertEquals(PictureCrop(.5f, 1f, 4f), CardPicture.parse(options[TextOption.UpdatePicture])!!.crop)
-        val edited = options.change(Option.Installer, 0).withSideKey(SideKeyConfig())
-        assertEquals("com.android.packageinstaller", edited[TextOption.Installer])
-        assertEquals("", edited.change(TextOption.Installer, "")[TextOption.Installer])
-        assertEquals("", Options.read(mapOf("installer_selected_package" to "a; reboot"))[TextOption.Installer])
-        for (bad in listOf("../../x|0|0|1", "$picture|NaN|0|1", "$picture|0|0", picture)) assertFalse(TextOption.UpdatePicture.accepts(bad))
-        val saved = CardPicture(picture, PictureCrop(.25f, .75f, 1.5f))
-        assertEquals(saved, CardPicture.parse(saved.encode()))
+    @Test fun theFormerInstallerNamesAreReadUntilTheNewOnesAreSaved() {
+        val former = mapOf("installer_enabled" to true, "installer_selected_package" to "one.two",
+            "installer_intercept_uninstall" to true, "installer_intercept_session_install" to true,
+            "installer_intercept_system" to true, "installer_remove_default_app_policy" to true)
+        val read = Options.read(former).installer
+        assertEquals(InstallerConfig(enabled = true, targetPackage = "one.two", uninstall = true, session = true,
+            interceptSystem = true, removeDefaultPolicy = true), read)
+        val saved = former + read.copy(targetPackage = "", uninstall = false).values()
+        assertEquals("", Options.read(saved).installer.targetPackage)
+        assertFalse(Options.read(saved).installer.uninstall)
+        assertEquals("", Options.read(mapOf("installer_selected_package" to "a; reboot")).installer.targetPackage)
+        assertFalse(InstallerConfig.accepts("installer_selected_package", "a; reboot"))
+        assertTrue(InstallerConfig.accepts("installer_intercept_uninstall", true))
     }
 
-    @Test fun pictureStaysInsideItsCard() {
-        assertEquals(.5f, movedCrop(.2f, 100f, 100f, 1f, 50f, 30f), 0f)
-        assertEquals(.3f, movedCrop(.5f, 100f, 200f, 1f, 50f, 20f), .0001f)
-        assertEquals(0f, movedCrop(.5f, 100f, 200f, 1f, 50f, 500f), 0f)
-        // Enlarging around the middle keeps the middle.
-        assertEquals(.5f, movedCrop(.5f, 100f, 100f, 2f, 50f, 0f), .0001f)
+    @Test fun thePictureOfTheUpdateCardIsReadInTheFormerFormat() {
+        val art = Options.read(mapOf("settings_ota_artwork" to "$picture|0.5|2|9")).artwork
+        assertEquals(OtaArtwork(picture, OtaCrop(.5f, 1f, 4f)), art)
+    }
+
+    @Test fun upstreamsRefreshUnlockStaysOffBesideTheOneOfThisFork() {
+        assertFalse(Options.read(mapOf(Option.UnlockRefresh.key to true)).on(Option.UnlockRefresh))
     }
 
     @Test fun assistantFollowsTheInternationalChoiceFirst() {

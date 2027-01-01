@@ -1,0 +1,21 @@
+<resources>
+    <string name="transfer_group">還原同備份</string>
+    <string name="transfer_export">匯出設定</string>
+    <string name="transfer_export_hint">將而家嘅應用程式設定儲存成檔案</string>
+    <string name="transfer_import">匯入設定</string>
+    <string name="transfer_clear">清除設定</string>
+    <string name="transfer_clear_hint">將所有頁面選項同功能設定還原成預設值</string>
+    <string name="transfer_clear_question">要清除全部設定？</string>
+    <string name="transfer_cleared">設定已還原成預設值</string>
+    <string name="transfer_partial">本機設定已清除，但有啲系統狀態重設唔到</string>
+    <string name="transfer_imported">設定已匯入</string>
+    <string name="transfer_import_hint">用 OruviaX 或 ONextBox 備份還原設定</string>
+    <string name="transfer_exported">已匯出設定</string>
+    <string name="transfer_clear_details">會重設應用程式偏好、功能開關、桌面佈局解鎖、負一屏同權限監控入口，呢個操作無法復原</string>
+    <string name="transfer_replace_details">會由備份還原 %1$d 項設定，並取代對應群組嘅現有設定</string>
+    <string name="transfer_merge_details">會匯入 %1$d 項相容嘅 ONextBox 設定，其他設定維持原樣</string>
+    <string name="transfer_skipped">已略過 %1$d 項未授權嘅設定</string>
+    <string name="transfer_no_match">檔案入面冇可匯入嘅設定</string>
+    <string name="transfer_failed">操作失敗，請檢查檔案同模組連線</string>
+    <string name="transfer_incomplete">部分設定還原失敗，請檢查現有設定</string>
+</resources>

@@ -93,6 +93,7 @@ replay_pid*.log
 *.apks
 *.dex
 *.smali
+!/oruviax/src/c16StackedSignal/*.smali
 *.odex
 *.vdex
 *.oat

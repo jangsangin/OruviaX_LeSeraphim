@@ -499,7 +499,7 @@
     <string name="access_required">ルート権限の確認とフレームワークのサービスへの接続が必要です</string>
     <string name="access_recheck">再確認</string>
     <string name="access_starting">アクセス権を確認中…</string>
-    <string name="access_module_description">システムランチャー専用の OruviaX Xposed モジュール。フォルダ解消時のアニメーション修正は初期設定ではオフです</string>
+    <string name="access_module_description">OPlus システムカスタマイズ用ツールボックス</string>
     <string name="intro_finish">完了</string>
     <string name="intro_next">次へ</string>
     <string name="intro_back">戻る</string>

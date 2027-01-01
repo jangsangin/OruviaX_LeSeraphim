@@ -34,7 +34,9 @@ internal fun LauncherPage(kit: UiKit, page: Page, open: (Page) -> Unit, back: ()
         if (access.snapshot.value.framework is FrameworkState.Connected) controller.ensureLoaded()
     }
     val status = state.status
-    val error = status.unavailable(context)
+    val includesRoot = page == Page.PreviewDesktop || page == Page.LauncherPages || page == Page.LauncherLayout
+    val disconnected = status == LauncherStatus.Unavailable || status == LauncherStatus.ScopeMissing
+    val error = if (includesRoot && disconnected) null else status.unavailable(context)
     LifecycleResumeEffect(error) {
         if (error != null && controller.state.value.status == status)
             Toast.makeText(context, error, Toast.LENGTH_SHORT).show()

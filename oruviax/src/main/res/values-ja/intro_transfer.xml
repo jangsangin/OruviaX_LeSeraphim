@@ -1,0 +1,17 @@
+<resources>
+    <string name="intro_transfer_title">設定をインポート</string>
+    <string name="intro_transfer_summary">ONextBox または OruviaX でエクスポートしたファイルを選ぶと「完了」をタップしたときに設定が適用されます</string>
+    <string name="intro_transfer_pick">設定ファイルを選択</string>
+    <string name="intro_transfer_replace">別のファイルを選択</string>
+    <string name="intro_transfer_ready">インポートする設定は %1$d 件です</string>
+    <string name="intro_transfer_cancel">インポートをキャンセル</string>
+    <string name="intro_transfer_skip">スキップ</string>
+    <string name="intro_transfer_reading">ファイルを確認中…</string>
+    <string name="intro_transfer_applying">インポート中…</string>
+    <string name="intro_transfer_invalid">設定を読み込めません。別のファイルを選択してください</string>
+    <string name="intro_transfer_failed">インポートに失敗しました。再試行するかキャンセルしてください</string>
+    <string name="intro_transfer_applied">設定をインポートしました</string>
+    <string name="intro_transfer_retry">再試行</string>
+    <string name="intro_transfer_preview">再生中はプレビューのみです。「このアプリについて」の「設定」からインポートできます</string>
+    <string name="intro_transfer_unavailable">ファイル選択画面を開けません</string>
+</resources>

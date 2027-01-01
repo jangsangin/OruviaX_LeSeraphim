@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="feature_group_screen_refresh_rate">螢幕更新率</string>
     <string name="feature_settings_unlock_refresh_rate_title">解鎖官方極限更新率</string>
     <string name="feature_settings_unlock_refresh_rate_summary">顯示官方 90 Hz 與極限更新率檔位，僅在螢幕支援時提供 90 Hz</string>
     <string name="feature_refresh_165_unlock_title">解鎖 165Hz</string>

@@ -1,0 +1,17 @@
+<resources>
+    <string name="intro_transfer_title">Импорт настроек</string>
+    <string name="intro_transfer_summary">Выберите файл настроек ONextBox или OruviaX для импорта при нажатии «Готово»</string>
+    <string name="intro_transfer_pick">Выбрать файл настроек</string>
+    <string name="intro_transfer_replace">Выбрать другой файл</string>
+    <string name="intro_transfer_ready">Настроек для импорта — %1$d</string>
+    <string name="intro_transfer_cancel">Отменить импорт</string>
+    <string name="intro_transfer_skip">Пропустить</string>
+    <string name="intro_transfer_reading">Проверка файла…</string>
+    <string name="intro_transfer_applying">Импорт…</string>
+    <string name="intro_transfer_invalid">Не удалось прочитать настройки, выберите другой файл</string>
+    <string name="intro_transfer_failed">Не удалось импортировать настройки, повторите попытку или отмените импорт</string>
+    <string name="intro_transfer_applied">Настройки импортированы</string>
+    <string name="intro_transfer_retry">Повторить</string>
+    <string name="intro_transfer_preview">В режиме просмотра импорт доступен в разделе «О приложении» › «Настройки»</string>
+    <string name="intro_transfer_unavailable">Не удалось открыть окно выбора файла</string>
+</resources>

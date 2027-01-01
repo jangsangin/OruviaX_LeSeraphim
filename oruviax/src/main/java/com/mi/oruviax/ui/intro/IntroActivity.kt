@@ -14,6 +14,8 @@ import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -26,6 +28,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.mi.oruviax.access.Activation.Companion.AGREEMENT_DRAFT
 import com.mi.oruviax.access.activation
+import com.mi.oruviax.diagnostics.ConfigTransfer
 import com.mi.oruviax.ui.AGREEMENT_REVISION
 import com.mi.oruviax.ui.LocalAccess
 import kotlinx.coroutines.Job
@@ -42,13 +45,14 @@ import com.mi.oruviax.ui.selection
 import com.mi.oruviax.ui.UiStyle
 import kotlin.math.abs
 
-/** Only the page name is persisted. Position is continuous so Back can retrace a transition. */
+/** Page names survive new steps. Position is continuous so Back can retrace a transition. */
 internal enum class IntroStep {
-    Mark, Language, Theme, Colors, Icons, Navigation, Agreements, Permissions;
+    Mark, Language, Theme, Colors, Icons, Navigation, Agreements, Transfer, Permissions;
 
     val position get() = ordinal.toFloat()
     val previous get() = entries[(ordinal - 1).coerceAtLeast(0)]
     val next get() = entries.getOrNull(ordinal + 1)
+    fun withAgreement(accepted: Boolean) = if (this > Agreements && !accepted) Agreements else this
 
     companion object {
         fun restore(name: String?, wasLanguage: Boolean): IntroStep =
@@ -62,6 +66,16 @@ internal class IntroActivity : ComponentActivity() {
     private val preferences by lazy { activation.preferences }
     private val rechecking by lazy { !replay && activation.introduced }
     private var confirming: Job? = null
+    private var verifying = false
+    private val transfer by viewModels<IntroTransferModel>()
+    private var transferState by mutableStateOf(IntroTransferState())
+    private var picking = false
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (!picking || replay || step != IntroStep.Transfer || !agreementAccepted || leaving) return@registerForActivityResult
+        picking = false
+        transfer.choose(uri)
+        render(step.position, moving = false)
+    }
     private val appearanceStore by lazy { AppearanceStore(getSharedPreferences("appearance", MODE_PRIVATE)) }
     private val icons by lazy { AppIconSwitcher(this) }
     private val locales by lazy { requireNotNull(getSystemService(LocaleManager::class.java)) }
@@ -111,6 +125,7 @@ internal class IntroActivity : ComponentActivity() {
         val restored = when {
             savedInstanceState != null -> IntroStep.restore(savedInstanceState.getString(Step),
                 savedInstanceState.getBoolean(Language))
+            rechecking && preferences.getString(Step, null) == IntroStep.Transfer.name -> IntroStep.Transfer
             rechecking -> IntroStep.Permissions
             resume -> IntroStep.restore(preferences.getString(Step, null), preferences.getBoolean(Language, false))
             else -> IntroStep.Mark
@@ -118,16 +133,34 @@ internal class IntroActivity : ComponentActivity() {
         // Old versions could save the permissions page without ever asking for agreement.
         agreementAccepted = when {
             savedInstanceState != null -> savedInstanceState.getString(AGREEMENT_DRAFT) == AGREEMENT_REVISION
-            replay || restored != IntroStep.Permissions -> false
+            replay || restored <= IntroStep.Agreements -> false
             else -> preferences.getString(AGREEMENT_DRAFT, null) == AGREEMENT_REVISION
         }
-        step = if (restored == IntroStep.Permissions && !agreementAccepted) IntroStep.Agreements else restored
+        step = restored.withAgreement(agreementAccepted)
+        val confirmed = if (!replay && step == IntroStep.Permissions) confirmedItems() else null
+        transfer.restore(replay, step, confirmed)
+        transferState = transfer.current
+        if (step == IntroStep.Permissions && transferState.phase == ImportPhase.Invalid) step = IntroStep.Transfer
+        picking = !replay && step == IntroStep.Transfer && savedInstanceState?.getBoolean(Picking) == true
         val start = savedInstanceState?.getFloat(Position) ?: if (resume || rechecking) IntroTiming.Finish else 0f
         scene = IntroView(this, start, ::preparePages, ::advance)
         lifecycleScope.launch {
+            transfer.changes.collect { state ->
+                transferState = state
+                if (state.applied && !replay) {
+                    preferences.edit { remove(Confirmed) }
+                    appearance = appearanceStore.read()
+                    icons.restore(appearance.icons)
+                }
+                if (prepared && animator == null && !seeking && !leaving && progress == step.position) {
+                    render(step.position, moving = false)
+                }
+            }
+        }
+        lifecycleScope.launch {
             activation.access.snapshot.collect { status ->
                 scene.allowCompletion(replay || (enabled && !leaving && status.ready),
-                    checking = confirming?.isActive == true)
+                    checking = verifying)
             }
         }
         onBackPressedDispatcher.addCallback(this, back)
@@ -149,7 +182,7 @@ internal class IntroActivity : ComponentActivity() {
             CompositionLocalProvider(LocalAccess provides activation.access) {
                 IntroPages(selection, appearance, { progress }, enabled, ::select,
                     ::stylePreview, ::changeAppearance, ::previous, scene::buttonColors,
-                    agreementAccepted, ::changeAgreement)
+                    agreementAccepted, ::changeAgreement, transferState, ::chooseFile, ::cancelTransfer)
             }
         }
     }
@@ -179,11 +212,46 @@ internal class IntroActivity : ComponentActivity() {
     private fun changeAgreement(checked: Boolean) {
         if (!enabled || step != IntroStep.Agreements || leaving || agreementAccepted == checked) return
         agreementAccepted = checked
-        scene.revealLanguage(progress, moving = false, agreementAccepted = checked)
+        render(progress, moving = false)
+    }
+
+    private fun confirmedItems() = preferences.getInt(Confirmed, -1).takeIf { it >= 0 }
+
+    private fun chooseFile() {
+        if (!enabled || step != IntroStep.Transfer || replay || leaving || picking || transfer.current.busy ||
+            transfer.current.applied || !agreementAccepted) return
+        transfer.discard()
+        picking = true
+        render(step.position, moving = false)
+        try {
+            picker.launch(ConfigTransfer.types)
+        } catch (_: android.content.ActivityNotFoundException) {
+            pickerUnavailable()
+        } catch (_: SecurityException) {
+            pickerUnavailable()
+        }
+    }
+
+    private fun pickerUnavailable() {
+        picking = false
+        render(step.position, moving = false)
+        Toast.makeText(this, R.string.intro_transfer_unavailable, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun cancelTransfer() {
+        if (!enabled || replay || leaving || step < IntroStep.Transfer || transfer.current.busy) return
+        preferences.edit { remove(Confirmed) }
+        transfer.discard()
+    }
+
+    private fun saveSetupAppearance() {
+        if (!rechecking && !transfer.current.applied && appearanceStore.read() != appearance) {
+            appearanceStore.save(appearance)
+        }
     }
 
     private fun advance() {
-        if (leaving || animator != null || seeking) return
+        if (leaving || animator != null || seeking || picking || verifying || transfer.current.busy) return
         if (step >= IntroStep.Agreements && !agreementAccepted) return
         val opening = step == IntroStep.Mark
         if (opening) {
@@ -202,20 +270,38 @@ internal class IntroActivity : ComponentActivity() {
             return
         }
         if (step != IntroStep.Permissions || !activation.access.snapshot.value.ready) return
-        enabled = false
-        scene.allowCompletion(false, checking = true)
+        verifying = true
+        render(step.position, moving = false)
         confirming = lifecycleScope.launch {
-            if (!activation.complete()) {
-                render(step.position, moving = false)
-                Toast.makeText(this@IntroActivity, R.string.access_required, Toast.LENGTH_SHORT).show()
-                return@launch
+            try {
+                if (transfer.current.selected) {
+                    val confirmed = confirmedItems()
+                    if (confirmed == null || confirmed != transfer.current.count) {
+                        transition(IntroStep.Transfer, 350L)
+                        return@launch
+                    }
+                    if (!activation.access.confirmEntry()) {
+                        Toast.makeText(this@IntroActivity, R.string.access_required, Toast.LENGTH_SHORT).show()
+                        return@launch
+                    }
+                    // Sparse backups may omit appearance. Save the user's setup choice as their base.
+                    saveSetupAppearance()
+                    if (!transfer.apply(confirmed)) return@launch
+                }
+                if (!activation.complete()) {
+                    Toast.makeText(this@IntroActivity, R.string.access_required, Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+                leaving = true
+                saveSetupAppearance()
+                startActivity(Intent(this@IntroActivity, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                })
+                finish()
+            } finally {
+                verifying = false
+                if (!leaving && !isDestroyed && animator == null) render(step.position, moving = false)
             }
-            leaving = true
-            if (!rechecking && appearanceStore.read() != appearance) appearanceStore.save(appearance)
-            startActivity(Intent(this@IntroActivity, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            })
-            finish()
         }
     }
 
@@ -231,20 +317,27 @@ internal class IntroActivity : ComponentActivity() {
 
     private fun render(value: Float, moving: Boolean) {
         progress = value.coerceIn(0f, IntroStep.Permissions.position)
-        enabled = !moving && step != IntroStep.Mark
+        enabled = !moving && step != IntroStep.Mark && !transfer.current.busy && !picking && !verifying
         back.isEnabled = moving || step != IntroStep.Mark
-        scene.allowCompletion(replay || (enabled && !leaving && activation.access.snapshot.value.ready))
-        scene.revealLanguage(progress, moving, agreementAccepted)
+        scene.allowCompletion(replay || (enabled && !leaving && activation.access.snapshot.value.ready), checking = verifying)
+        scene.revealLanguage(progress, moving, agreementAccepted, transfer.current, picking)
     }
 
     private fun transition(to: IntroStep, durationMs: Long) {
         val betweenPages = step != IntroStep.Mark && to != IntroStep.Mark && progress >= 1f
         if (step != to) {
+            if (!replay) {
+                if (step == IntroStep.Transfer && to == IntroStep.Agreements) transfer.discard()
+                // A new setup must not inherit a leftover file from a previous activation.
+                if (step == IntroStep.Agreements && to == IntroStep.Transfer) ConfigTransfer.discard(this)
+            }
             step = to
             if (!replay) preferences.edit {
                 putString(Step, step.name)
-                if (step == IntroStep.Permissions && agreementAccepted) putString(AGREEMENT_DRAFT, AGREEMENT_REVISION)
+                if (step > IntroStep.Agreements && agreementAccepted) putString(AGREEMENT_DRAFT, AGREEMENT_REVISION)
                 else remove(AGREEMENT_DRAFT)
+                if (step == IntroStep.Permissions && transfer.current.selected) putInt(Confirmed, checkNotNull(transfer.current.count))
+                else remove(Confirmed)
             }
         }
         val target = to.position
@@ -301,6 +394,7 @@ internal class IntroActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putFloat(Position, scene.seconds)
         outState.putString(Step, step.name)
+        outState.putBoolean(Picking, picking)
         if (agreementAccepted) outState.putString(AGREEMENT_DRAFT, AGREEMENT_REVISION)
         super.onSaveInstanceState(outState)
     }
@@ -310,6 +404,8 @@ internal class IntroActivity : ComponentActivity() {
         private const val Step = "intro_step"
         private const val Replay = "intro_replay"
         private const val Position = "intro_position"
+        private const val Picking = "intro_picker_open"
+        private const val Confirmed = "intro_transfer_confirmed"
 
         fun pending(context: Context) = !context.activation.completed
 

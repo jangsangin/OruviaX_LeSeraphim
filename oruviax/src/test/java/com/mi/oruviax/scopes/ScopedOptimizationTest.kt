@@ -19,17 +19,20 @@ import org.junit.Test
 
 class ScopedOptimizationTest {
     @Test fun confirmationUsesApksAndNeverTheSharedPowerProcess() {
-        assertEquals(RestartTarget.entries.flatMap { it.host.names.toList() }.toSet(), scopedAppPackages)
+        assertEquals(RestartTarget.entries.flatMap { it.hostsFor("OnePlus") }.flatMap { it.names.toList() }.toSet(),
+            scopedApkPackages)
+        assertTrue(Hosts.Ui in scopedApkPackages)
+        assertFalse(Hosts.Ui in scopedAppPackages)
         assertTrue(scopedAppPackages.containsAll(listOf(Hosts.Battery, Hosts.Sidebar, LAUNCHER_PACKAGE, Hosts.ThemeAlt)))
-        for (name in listOf(Hosts.SharedPower, Hosts.System, Hosts.Ui, Hosts.SystemFiles, Hosts.BatteryUi,
+        for (name in listOf(Hosts.SharedPower, Hosts.System, Hosts.Telephony, Hosts.BatteryUi,
             "${Hosts.Sidebar}:edgepanel")) {
-            assertFalse(name in scopedAppPackages)
+            assertFalse(name in scopedApkPackages)
         }
     }
 
     @Test fun onlyExactConfirmedPackagesReachArtOnceAndInOrder() = runBlocking {
         val requested = listOf(Hosts.Battery, Hosts.Battery, Hosts.BatteryUi, Hosts.Ui,
-            Hosts.SharedPower, Hosts.System, Hosts.SystemFiles, "unknown", "${Hosts.Theme}; exit 0", "-a")
+            Hosts.SharedPower, Hosts.System, Hosts.Telephony, "unknown", "${Hosts.Theme}; exit 0", "-a")
         val commands = mutableListOf<String>()
         val timeouts = mutableListOf<Long>()
         val count = runReoptimization(requested, allowed = { true }) { command ->
@@ -37,12 +40,14 @@ class ScopedOptimizationTest {
             Reply { seconds -> timeouts.add(seconds); true }
         }
         val root = "[ \"$(/system/bin/id -u)\" = 0 ] && exec /system/bin/cmd package"
-        assertEquals(1, count)
+        assertEquals(2, count)
         assertEquals(listOf(
             "$root art clear-app-profiles ${Hosts.Battery}",
             "$root compile -r inactive -f ${Hosts.Battery}",
+            "$root art clear-app-profiles ${Hosts.Ui}",
+            "$root compile -r inactive -f ${Hosts.Ui}",
         ), commands)
-        assertEquals(listOf(30L, 120L), timeouts)
+        assertEquals(listOf(30L, 120L, 30L, 120L), timeouts)
     }
 
     @Test fun rechecksGrantsAndContinuesAfterIndividualFailures() = runBlocking {

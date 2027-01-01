@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="systemui_editor_hue">Sắc độ</string>
+    <string name="systemui_editor_saturation">Độ bão hòa</string>
+    <string name="systemui_editor_brightness">Độ sáng</string>
+    <string name="systemui_editor_alpha">Độ đục</string>
+    <string name="systemui_editor_up">Di chuyển lên</string>
+    <string name="systemui_editor_down">Di chuyển xuống</string>
+</resources>

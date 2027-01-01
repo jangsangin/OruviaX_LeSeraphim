@@ -1,0 +1,17 @@
+<resources>
+    <string name="intro_transfer_title">匯入設定</string>
+    <string name="intro_transfer_summary">揀返 ONextBox 或 OruviaX 匯出嘅設定檔，撳「完成」嗰陣匯入</string>
+    <string name="intro_transfer_pick">揀設定檔</string>
+    <string name="intro_transfer_replace">重新揀檔案</string>
+    <string name="intro_transfer_ready">準備匯入 %1$d 項設定</string>
+    <string name="intro_transfer_cancel">取消匯入</string>
+    <string name="intro_transfer_skip">跳過</string>
+    <string name="intro_transfer_reading">驗證緊檔案…</string>
+    <string name="intro_transfer_applying">匯入緊…</string>
+    <string name="intro_transfer_invalid">讀唔到呢份設定檔，請重新揀檔案</string>
+    <string name="intro_transfer_failed">匯入失敗，請重試或者取消匯入</string>
+    <string name="intro_transfer_applied">已匯入設定</string>
+    <string name="intro_transfer_retry">重試</string>
+    <string name="intro_transfer_preview">重播嗰陣只供預覽，可以喺「關於」嘅「設定」匯入</string>
+    <string name="intro_transfer_unavailable">開唔到檔案選擇器</string>
+</resources>

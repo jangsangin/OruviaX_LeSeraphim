@@ -509,7 +509,7 @@
     <string name="access_required">Verify root access and connect to the framework service</string>
     <string name="access_recheck">Check again</string>
     <string name="access_starting">Checking access…</string>
-    <string name="access_module_description">OruviaX Xposed module for the system launcher only. The folder animation fix is off by default</string>
+    <string name="access_module_description">A toolbox for OPlus system customization</string>
     <string name="intro_finish">Finish</string>
     <string name="intro_next">Next</string>
     <string name="intro_back">Back</string>

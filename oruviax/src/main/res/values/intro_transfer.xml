@@ -1,0 +1,17 @@
+<resources>
+    <string name="intro_transfer_title">Import settings</string>
+    <string name="intro_transfer_summary">Choose a backup from ONextBox or OruviaX to apply when you tap Finish</string>
+    <string name="intro_transfer_pick">Choose a file</string>
+    <string name="intro_transfer_replace">Choose another file</string>
+    <string name="intro_transfer_ready">Settings ready to import · %1$d</string>
+    <string name="intro_transfer_cancel">Cancel import</string>
+    <string name="intro_transfer_skip">Skip</string>
+    <string name="intro_transfer_reading">Checking file…</string>
+    <string name="intro_transfer_applying">Importing…</string>
+    <string name="intro_transfer_invalid">Cannot read this backup, choose another file</string>
+    <string name="intro_transfer_failed">Import failed, retry or cancel the import</string>
+    <string name="intro_transfer_applied">Settings imported</string>
+    <string name="intro_transfer_retry">Retry</string>
+    <string name="intro_transfer_preview">Preview only, import from About › Settings</string>
+    <string name="intro_transfer_unavailable">No file picker available</string>
+</resources>

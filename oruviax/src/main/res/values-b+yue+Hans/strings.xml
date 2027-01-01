@@ -499,7 +499,7 @@
     <string name="access_required">要验证 Root 权限同埋连上框架服务</string>
     <string name="access_recheck">重新验证</string>
     <string name="access_starting">验证紧访问权限…</string>
-    <string name="access_module_description">OruviaX 现代 Xposed 模块，只会喺系统桌面生效，文件夹解散动画修复预设系关嘅</string>
+    <string name="access_module_description">一个 OPlus 系统自定义工具箱</string>
     <string name="intro_finish">完成</string>
     <string name="intro_next">下一步</string>
     <string name="intro_back">返上一步</string>

@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.mi.oruviax.launcher.createRootSettings
 import com.mi.oruviax.launcher.launcherSettings
 import com.mi.oruviax.scopes.AppSettingsStore
 import com.mi.oruviax.seraphim.SeraphimStore
@@ -19,6 +20,7 @@ open class OruviaApplication : Application() {
         DiagnosticData.appStarted(this)
     }
 
+    internal val rootSettings by lazy { createRootSettings(this) }
     internal val launcherSettings by lazy { launcherSettings(this) }
     internal val scopedSettings by lazy { AppSettingsStore(this) }
     internal val seraphimSettings by lazy { SeraphimStore(this) }

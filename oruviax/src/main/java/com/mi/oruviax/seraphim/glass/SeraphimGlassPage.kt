@@ -84,7 +84,7 @@ internal fun SeraphimGlassPage(kit: UiKit, mode: GlassPage, open: (Page) -> Unit
             val defaultLabel = stringResource(R.string.cg_default)
             LauncherSlider(kit, R.string.cg_parameters, row.value, row.range, row.default,
                 enabled = editable && row.enabled, suffix = row.unit,
-                heading = if (row.summary.isEmpty()) row.title else "${row.title} · ${row.summary}",
+                formattedTitle = if (row.summary.isEmpty()) row.title else "${row.title} · ${row.summary}",
                 format = { value ->
                     when {
                         row.zeroIsDefault && value == 0 -> defaultLabel

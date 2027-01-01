@@ -502,7 +502,7 @@
     <string name="access_required">Требуется проверка root-доступа и подключение к службе фреймворка</string>
     <string name="access_recheck">Проверить снова</string>
     <string name="access_starting">Проверка прав доступа…</string>
-    <string name="access_module_description">Модуль Xposed для OruviaX работает только в системном лаунчере. Исправление анимации при превращении папки в один значок по умолчанию отключено</string>
+    <string name="access_module_description">Набор инструментов для настройки системы OPlus</string>
     <string name="intro_finish">Готово</string>
     <string name="intro_next">Далее</string>
     <string name="intro_back">Назад</string>

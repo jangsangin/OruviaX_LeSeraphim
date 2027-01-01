@@ -15,7 +15,9 @@ data class DialogSpec(
     val cancel: String? = null,
     val confirm: () -> Unit = dismiss,
     val decline: () -> Unit = dismiss,
-    val content: Slot? = null
+    val content: Slot? = null,
+    val acceptEnabled: Boolean = true,
+    val destructive: Boolean = false,
 )
 
 @Composable

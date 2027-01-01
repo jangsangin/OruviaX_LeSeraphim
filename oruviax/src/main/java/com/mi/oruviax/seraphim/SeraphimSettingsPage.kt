@@ -10,34 +10,34 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.mi.oruviax.R
 import com.mi.oruviax.scopes.Hosts
+import com.mi.oruviax.scopes.Option
+import com.mi.oruviax.scopes.appSettingsStore
 import com.mi.oruviax.seraphim.refresh.SettingsRefreshRateSelectionRules as Selection
 import com.mi.oruviax.ui.ONextBoxFeature
-import com.mi.oruviax.ui.OptionGroups
 import com.mi.oruviax.ui.PageColumn
 import com.mi.oruviax.ui.Slot
 import com.mi.oruviax.ui.SmartTarget
 import com.mi.oruviax.ui.UiKit
 import com.mi.oruviax.ui.navigation.Page
 
-/** Features of this fork inside the system Settings app. */
+/** The refresh rate menu of this fork, above upstream's Settings categories. */
 @Composable
-internal fun SeraphimSettingsPage(kit: UiKit, open: (Page) -> Unit, back: () -> Unit) {
+internal fun SeraphimRefreshRows(kit: UiKit) {
     val rows = rememberSeraphimRows(kit, Hosts.Settings)
     val context = LocalContext.current.applicationContext
-    kit.Frame(stringResource(ONextBoxFeature.Settings.title), back, action = {}, bottom = {}) { padding ->
-        kit.PageColumn(padding) {
-            Column(Modifier.testTag("featurePreview-${ONextBoxFeature.Settings.name}")) {
-                kit.Group(stringResource(R.string.feature_group_screen_refresh_rate), listOf<Slot>({
-                    rows.Switch(SeraphimKeys.RefreshUnlock, R.string.feature_settings_unlock_refresh_rate_title,
-                        R.string.feature_settings_unlock_refresh_rate_summary) { context.changeRefreshRate(SeraphimKeys.RefreshUnlock, it) }
-                }, {
-                    rows.Switch(SeraphimKeys.Refresh165, R.string.feature_refresh_165_unlock_title,
-                        R.string.feature_refresh_165_unlock_summary) { context.changeRefreshRate(SeraphimKeys.Refresh165, it) }
-                }))
-                OptionGroups(kit, ONextBoxFeature.Settings, open)
-            }
-        }
-    }
+    kit.Group(stringResource(R.string.feature_group_screen_refresh_rate), listOf<Slot>({
+        rows.Switch(SeraphimKeys.RefreshUnlock, R.string.feature_settings_unlock_refresh_rate_title,
+            R.string.feature_settings_unlock_refresh_rate_summary) { context.changeRefreshRate(SeraphimKeys.RefreshUnlock, it) }
+    }, {
+        rows.Switch(SeraphimKeys.Refresh165, R.string.feature_refresh_165_unlock_title,
+            R.string.feature_refresh_165_unlock_summary) { context.changeRefreshRate(SeraphimKeys.Refresh165, it) }
+    }))
+}
+
+/** Upstream's fixed rate never drops, which is what the 165 Hz switch is for. Only one of them stays on. */
+internal fun Context.changeFixedRefresh(on: Boolean) {
+    if (on && seraphimStore.state.value[SeraphimKeys.Refresh165]) changeRefreshRate(SeraphimKeys.Refresh165, false)
+    appSettingsStore.change(Option.FixedRefresh, if (on) 1 else 0)
 }
 
 /** 165 Hz needs the menu unlock, so the two change together. */
@@ -64,6 +64,7 @@ internal fun Context.changeRefreshRate(key: SeraphimFlag, on: Boolean) {
         )
     }.getOrNull()
     store.put(changes)
+    if (key == SeraphimKeys.Refresh165 && on) appSettingsStore.change(Option.FixedRefresh, 0)
     if (first != null) RootShell.run(buildString {
         append("settings --user 0 put secure ${Selection.CHOICE_KEY} ${first.choiceHertz}")
         first.mode?.let { append("; settings --user 0 put secure ${Selection.MODE_KEY} $it") }

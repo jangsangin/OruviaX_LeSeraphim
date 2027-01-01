@@ -499,7 +499,7 @@
     <string name="access_required">Cần kiểm tra quyền root và kết nối với dịch vụ của framework</string>
     <string name="access_recheck">Kiểm tra lại</string>
     <string name="access_starting">Đang kiểm tra quyền truy cập…</string>
-    <string name="access_module_description">Mô-đun Xposed của OruviaX chỉ áp dụng cho trình khởi chạy hệ thống. Tính năng sửa hiệu ứng khi giải thể thư mục mặc định tắt</string>
+    <string name="access_module_description">Hộp công cụ để tùy chỉnh hệ thống OPlus</string>
     <string name="intro_finish">Hoàn tất</string>
     <string name="intro_next">Tiếp theo</string>
     <string name="intro_back">Quay lại</string>

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="feature_group_screen_refresh_rate">Screen refresh rate</string>
     <string name="feature_settings_unlock_refresh_rate_title">Unlock native extreme refresh rate</string>
     <string name="feature_settings_unlock_refresh_rate_summary">Show the native 90 Hz and extreme refresh rate choices, with 90 Hz available only on supported displays</string>
     <string name="feature_refresh_165_unlock_title">Unlock 165 Hz</string>

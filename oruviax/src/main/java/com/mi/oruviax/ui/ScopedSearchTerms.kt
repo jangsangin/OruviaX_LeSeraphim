@@ -5,7 +5,12 @@ import com.mi.oruviax.ui.navigation.Page
 
 // Supplement the localized labels. Scope names qualify a query, while option terms identify its target.
 internal val scopeSearchTerms: Map<ONextBoxFeature, String> = mapOf(
-    ONextBoxFeature.SystemUi to "状态栏|控制中心|通知栏|시스템 UI|시스템UI|system ui|control center",
+    ONextBoxFeature.Browser to "系统浏览器|手机浏览器|OPPO浏览器|browser|heytap browser",
+    ONextBoxFeature.Wallet to "OPPO钱包|卡包|刷卡|钱包卡片|wallet|finshell|card holder",
+    ONextBoxFeature.Keyboard to "小布键盘|系统输入法|键盘|IME|keyboard|input method",
+    ONextBoxFeature.SystemUi to
+        "系统界面|系统用户界面|系统UI|SystemUI|system ui|system interface|システム UI|시스템 UI|시스템UI|상태 표시줄|제어 센터|control center|системный интерфейс|giao diện hệ thống",
+    ONextBoxFeature.Settings to "系统设置|设置首页|ColorOS 设置|시스템 설정|설정 앱|system settings|realme settings",
     ONextBoxFeature.SecurityPermission to "权限管理|权限请求|应用权限|权限弹窗|permission manager|permissions",
     ONextBoxFeature.GameAssistant to "游戏空间|游戏工具箱|游戏侧边栏|game assistant|game space|games",
     ONextBoxFeature.Wallpapers to "个性化|桌面壁纸|动态壁纸|personalization|wallpapers",
@@ -18,11 +23,6 @@ internal val scopeSearchTerms: Map<ONextBoxFeature, String> = mapOf(
     ONextBoxFeature.FileManager to "文件选择器|文件管理|文档管理|file manager|files",
     ONextBoxFeature.Esim to "电子SIM卡|虚拟SIM|euicc|embedded SIM",
     ONextBoxFeature.Gallery to "相册|照片|图库|사진첩|앨범|gallery|photos|album",
-    ONextBoxFeature.AppMarket to "应用商店|软件商店|应用市场|앱 마켓|스토어|app market|app store",
-    ONextBoxFeature.AppInstaller to "应用安装|安装检测|앱 설치|app installer",
-    ONextBoxFeature.PackageInstaller to "安装器|软件包安装程序|패키지 설치 관리자|package installer",
-    ONextBoxFeature.Assistant to "语音助手|小布|智能助手|음성 비서|제미나이|구글 어시스턴트|assistant|Gemini|Breeno",
-    ONextBoxFeature.Settings to "系统设置|设置应用|시스템 설정|설정 앱|system settings",
     ONextBoxFeature.Desktop to
         "桌面|主屏幕|主屏|主画面|启动器|主頁面|桌面设置|launcher|home screen|homescreen|system launcher|" +
         "ホーム画面|ランチャー|홈 화면|런처|рабочий стол|лаунчер|màn hình chính",
@@ -65,6 +65,11 @@ internal val scopeSearchTerms: Map<ONextBoxFeature, String> = mapOf(
     ONextBoxFeature.Aod to
         "AOD|息屏|熄屏显示|息屏时钟|熄屏时钟|常亮显示|全天候显示|待机显示|always on|always on display|ambient display|" +
         "常時表示|常時点灯|항상 표시|постоянное отображение|màn hình luôn bật",
+    ONextBoxFeature.Athena to "Athena|雅典娜|后台策略|后台保护|划卡清理|background protection|athena policy",
+    ONextBoxFeature.AppInstaller to "应用安装器|앱 설치|安全安装|跳过扫描|StdSP|app installer|appdetail|installer cleanup",
+    ONextBoxFeature.PackageInstaller to "软件包安装程序|패키지 설치 관리자|原生安装器|替换安装器|核心破解|package installer|native installer|corepatch",
+    ONextBoxFeature.AppMarket to "软件商店|앱 마켓|스토어|app store|应用商店|可可商店|换区|app market|heytap market|market recommendations",
+    ONextBoxFeature.Assistant to "语音助手|智能助手|小布|即圈即搜|음성 비서|제미나이|구글 어시스턴트|Breeno|Gemini|Hey Google|voice assistant|circle to search|digital assistant",
 )
 
 private const val AD_REMOVAL =
@@ -73,6 +78,95 @@ private const val AD_REMOVAL =
     "広告を消す|広告ブロック|광고 차단|убрать рекламу|блокировка рекламы|chặn quảng cáo"
 
 internal val scopedSearchTerms: Map<Option, String> = mapOf(
+    Option.BrowserRemoveAds to "去广告|浏览器净化|开屏广告|信息流广告|摇一摇|穿山甲|splash ads|browser ads|ad sdk|ad free",
+    Option.BrowserWebAdblock to "网页去广告|网站广告|网页过滤|网页净化|adblock|ad blocker|web ads",
+    Option.BrowserHidePushGuide to "通知权限弹窗|消息推送|通知提醒|开通知|push reminder|notification nag",
+    Option.BrowserHideAdblockToast to "广告已拦截|拦截弹窗|拦截气泡|adblock toast|block notification",
+    Option.BrowserHideVideoGuide to "视频教程|视频浮窗|左滑|自动播放|video tips|swipe tutorial|autoplay",
+    Option.BrowserSimpleMode to "极简首页|清爽模式|纯净首页|简约模式|简洁菜单|simple mode|minimal browser",
+    Option.BrowserHideHomeTab to "信息流首页|底部首页|默认AI视界|起始页|home tab|start page|news feed",
+    Option.BrowserHideVideoTab to "底部视频|视频底栏|video tab",
+    Option.BrowserHideNovelTab to "小说源|自定义小说|底部小说|books tab|novel tab",
+    Option.BrowserHideMyMessage to "我的消息|消息入口|消息按钮|message center|inbox",
+    Option.BrowserHideMyScan to "扫描入口|扫码|二维码|qr scanner|scan button",
+    Option.BrowserHideMyBadge to "账号勋章|头像徽章|主题勋章|account badge|profile emblem",
+    Option.BrowserHideMyCash to "现金签到|领红包|领钱|签到按钮|cash rewards|check in",
+    Option.BrowserHideMyFunctions to "个人页功能区|我的功能|功能面板|profile features",
+    Option.BrowserHideMyNight to "夜间模式入口|无图模式|快捷工具|night mode shortcut|quick tools",
+    Option.BrowserHideMyCard to "推荐卡片|活动横幅|福利广告|promo banner|campaign card",
+    Option.BrowserHideMyNovel to "阅读历史|小说阅读|书架卡片|reading history|bookshelf",
+    Option.BrowserHideMyTools to "服务工具|文档卡片|我的文档|工具入口|services and tools|documents",
+    Option.BrowserHideDlClean to "垃圾清理|下载页推荐|清理空间|storage cleaner|download cleanup",
+    Option.BrowserHideAiCorner to "资源帮找|AI推广标记|AI角标|ai badge",
+    Option.BrowserHideAiInput to "底部问AI|问答入口|ask ai|ai query",
+    Option.BrowserHideAiLogo to "搜索框上方|AI头图|AI装饰图片|ai logo|vision banner",
+    Option.BrowserPureSearch to "默认搜索|必应|百度|谷歌|Bing|Google|Baidu|search engines",
+    Option.BrowserReplaceTopChannel to "搜索结果顶栏|搜索频道|搜索引擎切换|多引擎|search tabs|result channels",
+    Option.WalletMarketing to "钱包活动|活动弹窗|浮动广告|悬浮推广|wallet promotions|marketing",
+    Option.WalletHome to "首页净化|钱包商城|理财推荐|福利中心|wallet home|finance ads",
+    Option.WalletSurvey to "问卷调查|评分提示|反馈邀请|rate app|questionnaire|survey prompt",
+    Option.WalletSwipeAds to "刷卡页广告|支付结果推荐|开卡横幅|card ads|payment banner",
+    Option.WalletSwipeShortcuts to "更换皮肤|更多服务|卡片快捷入口|card shortcuts|change skin",
+    Option.WalletToolbar to "刷卡页面顶部|卡包顶栏|顶部操作|swipe toolbar|card toolbar",
+    Option.WalletFeedback to "刷卡帮助|卡包帮助|帮助反馈|card help|feedback button",
+    Option.WalletFeed to "赞助卡片|卡包广告|推广视频|双击电源键|quick wallet|sponsored cards",
+    Option.WalletNfc to "自动打开NFC|刷卡自动开关|临时开启NFC|退出关闭NFC|刷公交|temporary nfc|auto nfc",
+    Option.WalletSplash to "开屏广告|钱包启动广告|splash ads|startup promotion",
+    Option.KeyboardMonet to "输入法取色|键盘主题色|壁纸配色|动态取色|monet|material you|dynamic colors",
+    Option.KeyboardMaterialUnlock to "键盘毛玻璃|输入法材质|应用白名单|模糊材质|keyboard blur|frosted glass",
+    Option.KeyboardBlurRadius to "键盘模糊半径|模糊程度|blur radius|blur strength",
+    Option.KeyboardBlurOpacity to "键盘蒙版|遮罩透明度|材质不透明度|blur opacity|overlay alpha",
+    Option.KeyboardBlurCorner to "键盘边角|键盘外框圆角|keyboard corner radius",
+    Option.KeyboardBottomLiftFix to "键盘抬高|底部留白|首次弹出高度|keyboard raise|bottom lift",
+    Option.KeyboardHideDismiss to "收起箭头|隐藏键盘按钮|左下角箭头|dismiss button|hide keyboard arrow",
+    Option.KeyboardToolbarIconAlpha to "工具栏图标不透明度|图标透明|toolbar icon alpha|toolbar icon opacity",
+    Option.KeyboardToolbarBgAlpha to "工具条背景|工具栏底色|toolbar background opacity|toolbar bg alpha",
+    Option.KeyboardToolbarOutline to "工具栏图标边框|工具栏描边|toolbar outline|toolbar stroke",
+    Option.KeyboardToolbarNoShadow to "工具栏阴影|浮起效果|toolbar shadow",
+    Option.KeyboardKeyCorner to "键帽圆角|按键弧度|key radius|key corner",
+    Option.KeyboardKeyAlpha to "键帽透明|键盘按键透明度|key alpha|key opacity",
+    Option.KeyboardKeyFontScale to "按键字号|键盘字体|字符缩放|key size|key font scale",
+    Option.KeyboardKeyNoOutline to "键帽描边|按键边框|key outline|key border",
+    Option.KeyboardKeyNoShadow to "键盘按键阴影|按键投影|key shadow",
+    Option.KeyboardHideT9Marks to "九宫格角标|九键副字符|T9辅助符号|t9 marks|t9 secondary labels",
+    Option.KeyboardHideQwertyMarks to "双拼角标|全键辅助字符|26键|QWERTY|double pinyin|qwerty marks",
+    Option.KeyboardCenterMarks to "角标居中|角标对齐|辅助符号居中|center secondary labels|center marks",
+    Option.KeyboardFlagEmoji to "旗帜表情|台湾旗|彩虹旗|跨性别旗|emoji flags|rainbow flag|transgender flag",
+    Option.HideAccount to "设置首页账号|隐藏账号卡片|HeyTap|hide account banner",
+    Option.HideSafetyGuide to "云服务建议|安全建议|cloud guide",
+    Option.HideUpdateReminder to "系统更新提醒|去掉更新卡片|hide update reminder",
+    Option.ResizeAccount to "头像大小|账号卡片高度|account card size",
+    Option.AccountPercent to "账号卡片比例|头像缩放|account scale",
+    Option.CollapseTitle to "收起大标题|设置标题栏|collapse title",
+    Option.LockTitle to "锁定小标题|固定收起|lock collapsed title",
+    Option.SuperResolution to "解除画质超清增强温控限制|画质超清增强|视频超分|超分温控|video super resolution|thermal limit",
+    Option.VideoColor to "解除视频色彩增强温控限制|视频色彩增强|视频超画|色彩温控|OSIE|video color enhancement|thermal limit",
+    Option.UnlockRefresh to "高刷|165hz|90hz|刷新率解锁|unlock refresh rate",
+    Option.FixedRefresh to "LTPO|LTPS|固定刷新率|禁止降频|固定高刷|fixed refresh",
+    Option.AppInformation to "包名|应用版本|安装来源|SDK|安装时间|app info card",
+    Option.AppOpen to "归档按钮|恢复打开|open app button",
+    Option.ShowMonitor to "开发者选项|禁止权限监控|禁止系统优化|show permission monitor",
+    Option.SkipSpecialRiskConfirm to "跳过特殊权限风险提醒|特殊权限风险弹窗|无障碍风险弹窗|所有文件访问风险确认|skip special permission risk warning|risk confirmation",
+    Option.OtaArtwork to "OTA背景|系统更新图片|裁剪|关于本机背景|ota card image",
+    Option.HideOtaInfo to "隐藏版本号|隐藏OTA文字|hide OTA info|更新卡片图片|关于手机背景|系统版本卡片|휴대전화 정보 카드|업데이트 카드 사진|OTA 이미지|about phone card",
+    Option.AboutLayout to "关于手机|关于本机|ColorOS15|C15|旧版布局|about device",
+    Option.ShowGoogle to "谷歌入口|显示谷歌|google settings|设置谷歌入口|谷歌设置|구글 설정|구글 메뉴|Google settings entry",
+    Option.International to "国际版设置|海外版|global settings",
+    Option.ShowAutoStart to "应用自启|关联启动|auto launch",
+    Option.ShowWallet to "钱包与付款|wallet and payments",
+    Option.DomesticAbout to "官方保养|认证信息|共创者|domestic about",
+    Option.ShowSmartLock to "智能解锁|Smart Lock",
+    Option.DomesticAuxiliary to "国行辅助功能|辅助功能|special features",
+    Option.ProcessManager to "进程管理|正在运行的服务|process manager",
+    Option.AppVolume to "应用音量|单独调节|分应用音量|app volume",
+    Option.DirectionalSound to "定向发声|定向声音|directional sound",
+    Option.BrightnessRange to "扩展亮度|亮度范围|brightness range",
+    Option.MultipleFaces to "多人脸|多个人脸录入|multiple faces",
+    Option.Laboratory to "真我实验室|realme lab",
+    Option.DcDimming to "DC调光|低亮无频闪|dc dimming",
+    Option.DualMusic to "双耳机|双模音乐|dual music",
+    Option.SleepCapsule to "入眠胶囊|睡眠胶囊|sleep capsule",
+    Option.HeartRate to "心率检测|心跳|heart rate",
     Option.PermissionPages to "国际版权限|原生权限管理|应用权限详情|permission manager|international permissions",
     Option.PermissionToolbar to "权限顶栏|权限工具栏|toolbar|permission toolbar",
     Option.PermissionNative to "原生权限|授权弹窗|Android权限弹窗|native permissions|permission dialog",
@@ -350,7 +444,7 @@ internal val scopedSearchTerms: Map<Option, String> = mapOf(
         "tap to wake|disable single tap|AOD accidental touch|turn off tap wake|タップで起動しない|한 번 탭하여 깨우기 끄기|" +
         "отключить пробуждение касанием|tắt chạm để đánh thức",
 
-    // Gallery, app installation, assistant, settings and Fluid Cloud
+    // Gallery and Circle to Search
     Option.GalleryRetouch to "AI修图|修图助手|AI 리터치|AI 보정|AI retouch|photo retouch",
     Option.GalleryCountdown to "删除倒计时|永久删除等待|삭제 카운트다운|완전 삭제 대기|delete countdown",
     Option.GalleryAiEliminate to "AI消除|路人消除|AI 지우개|object eraser",
@@ -398,24 +492,75 @@ internal val scopedSearchTerms: Map<Option, String> = mapOf(
     Option.GalleryVideoToLive to "视频转实况|동영상을 라이브로|video to live photo",
     Option.GalleryRawEdit to "RAW调整|로우 편집|DNG",
     Option.GalleryLiveHeif to "实况格式|고효율 라이브|HEIC live",
-    Option.MarketClean to "应用商店广告|软件商店推荐|去推荐|开屏广告|앱 마켓 광고|추천 앱 숨기기|app store ads|remove app suggestions",
-    Option.MarketRegion to "应用商店地区|区域限制|앱 마켓 지역 제한|해외에서 앱 마켓|store region|region lock",
-    Option.DetailScan to "安装扫描|安全检测|跳过检测|설치 검사|보안 검사 건너뛰기|skip scan",
-    Option.DetailAds to "安装广告|安装完成推荐|설치 화면 광고|installer ads",
-    Option.DetailNotice to "信息收集提醒|정보 수집 알림|data collection notice",
-    Option.DetailNetwork to "安装器断网|설치 관리자 인터넷|block installer internet",
-    Option.VerifierAllow to "安装拦截|StdSP|설치 차단|blocked installation",
-    Option.Installer to "替换安装器|第三方安装器|설치 프로그램 바꾸기|PUI|InstallerX|custom installer",
-    Option.InstallerUninstall to "接管卸载|삭제 요청|uninstaller",
-    Option.InstallerSession to "会话安装|마켓 설치 가로채기|session install",
-    Option.InstallerSystem to "系统安装器请求|시스템 설치 관리자|stock installer requests",
-    Option.InstallerPolicy to "默认应用限制|기본 앱 제한|default app policy",
-    Option.AssistantPower to "长按电源键|电源键助手|小布替换|Gemini|전원 버튼 제미나이|브리노|power button assistant|replace Breeno",
-    Option.AssistantChord to "电源键加音量键|关机菜单组合键|전원 음량 조합|전원 메뉴|power and volume up",
-    Option.AssistantCircle to "圈选搜索|一圈即搜|圈定搜索|서클투서치|동그라미 검색|circle to search",
-    Option.Hotword to "语音唤醒|헤이 구글|오케이 구글|Hey Google|OK Google|voice match",
-    Option.SettingsGoogle to "设置谷歌入口|谷歌设置|구글 설정|구글 메뉴|Google settings entry",
-    Option.SettingsUpdateCard to "更新卡片图片|关于手机背景|系统版本卡片|휴대전화 정보 카드|업데이트 카드 사진|OTA 이미지|about phone card",
-    Option.CloudMaterial to "流体云材质|灵动岛样式|플루이드 클라우드 재질|다이나믹 아일랜드|fluid cloud style|live alerts",
-    Option.CloudRecents to "流体云后台|最近任务流体云|최근 앱 플루이드 클라우드|fluid cloud in recents",
+    Option.AssistantNativeCircle to "圈选搜索|一圈即搜|圈定搜索|서클투서치|동그라미 검색|circle to search",
+
+    // Athena
+    Option.AthenaSwipeUp to
+        "划卡后台保护|上划保活|VPN保活|前台服务保活|最近任务清理保护|Athena 7.0|swipe away protection|VPN keep alive|foreground service protection",
+
+    // App Installer & Package Installer
+    Option.AppDetailSkipScan to
+        "跳过安装检测|跳过安全扫描|隐藏扫描卡片|免检测安装|skip installation checks|skip appdetail scan|설치 검사|보안 검사 건너뛰기",
+    Option.AppDetailRemoveAds to
+        "移除安装广告|安装器推荐|安装完成推荐|取消安装推荐|remove installation ads|installer recommendations|설치 화면 광고",
+    Option.AppDetailHideCollectionNotice to
+        "移除安装信息收集提醒|隐藏信息收集弹窗|安装隐私提示|hide collection reminder|collection notice|정보 수집 알림",
+    Option.AppDetailBlockNetwork to
+        "安装器禁止联网|安装器断网|离线安装|block installer network|disable appdetail network|설치 관리자 인터넷",
+    Option.StdspAllowInstall to
+        "阻止StdSP拦截|StdSP放行安装|StdSP Core|prevent stdsp blocking|설치 차단",
+    Option.InstallerNativeUi to
+        "原生安装器|Android原生安装界面|绕过客制化安装器|use native installer|stock package installer",
+    Option.InstallerRedirect to
+        "启用安装重定向|默认安装器|重定向APK安装|拦截卸载请求|拦截会话安装|redirect installations|default installer redirect|설치 프로그램 바꾸기|시스템 설치 관리자|PUI|InstallerX",
+
+    // CorePatch
+    Option.CorePatchDowngrade to
+        "降级安装|覆盖安装旧版本|allow downgrade|bypass downgrade",
+    Option.CorePatchMinSdk to
+        "绕过最低SDK|忽略minSdk|bypass minSdk|minimum SDK check",
+    Option.CorePatchVerification to
+        "禁用签名验证|忽略APK修改|篡改应用安装|bypass verification|disable signature verification",
+    Option.CorePatchResourceArsc to
+        "resources.arsc对齐|4字节对齐|未对齐APK|bypass resource arsc|arsc alignment",
+    Option.CorePatchDigest to
+        "不同签名覆盖安装|禁用APK签名验证|bypass digest|reinstall different signature",
+    Option.CorePatchExactSig to
+        "禁用唯一签名匹配|分包不同签名|split APK signatures|exact signature match",
+    Option.CorePatchPrevSig to
+        "始终使用已装签名|沿用旧签名|use previous signatures|keep installed signature",
+    Option.CorePatchHiddenApi to
+        "系统应用隐藏API|非平台签名系统应用|allow hidden apis|hidden API whitelist",
+    Option.CorePatchSharedUser to
+        "绕过共享用户签名|sharedUserId|bypass shared user|shared user verification",
+    Option.CorePatchDisableVerify to
+        "禁用安装包验证代理|关闭Play保护验证|disable verification agent|Play Protect",
+    Option.CorePatchBypassBlock to
+        "绕过安装黑名单|安装禁止列表|bypass blocklist|installation blocklist",
+
+    // App Market
+    Option.AppMarketRegion to
+        "软件商店换区|解除国家地区切换限制|应用商店地区限制|market region switch|bypass region restriction|앱 마켓 지역 제한|해외에서 앱 마켓",
+    Option.AppMarketSplash to
+        "软件商店开屏|商店启动推荐|跳过商店开屏|market launch splash|skip market splash",
+    Option.AppMarketUpdate to
+        "更新页推荐|应用更新列表推荐|hide update recommendations|market update page",
+    Option.AppMarketDownload to
+        "下载页推荐|下载管理推荐|hide download recommendations|market download page",
+    Option.AppMarketMine to
+        "我的页面推荐|商店我的页清理|hide mine recommendations|market my page|앱 마켓 광고|추천 앱 숨기기",
+    Option.AppMarketSearchHome to
+        "搜索首页推荐|热搜精选应用|hide search home recommendations|market search home",
+    Option.AppMarketSearchResult to
+        "搜索结果推荐|搜索推广卡片|hide search result recommendations|market search results",
+    Option.AppMarketDetail to
+        "应用详情推荐|同类应用推荐|猜你喜欢|hide app detail recommendations|market detail page",
+
+    // Assistant
+    Option.AssistantNativePower to
+        "国际版智能助手|原生语音助手|手势条即圈即搜|Google镜头|Circle to Search|international smart assistant|Google Lens|전원 버튼 제미나이|브리노",
+    Option.AssistantPowerChord to
+        "国际版关机组合键|电源键加音量加|关机菜单快捷键|international power chord|power volume up|전원 음량 조합|전원 메뉴",
+    Option.AssistantOkGoogle to
+        "Hey Google|Ok Google|语音唤醒|Google助手热词|hotword wake up|Ok Google compatibility|헤이 구글|오케이 구글",
 ).filterKeys { it != Option.SideKey || Page.SideKey.available }

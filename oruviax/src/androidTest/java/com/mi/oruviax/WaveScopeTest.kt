@@ -62,6 +62,9 @@ class WaveScopeTest {
                 feature.value = page
             }
             rule.onNodeWithTag("featurePreview-${page.name}", true).assertIsDisplayed()
+            if (page == ONextBoxFeature.SecurityPermission) {
+                rule.onNodeWithTag("launcherRestart").assertIsDisplayed()
+            }
             text(title).performScrollTo().assertIsDisplayed()
             if (page == ONextBoxFeature.AndroidSystem) {
                 text(R.string.side_key_group).assertDoesNotExist()

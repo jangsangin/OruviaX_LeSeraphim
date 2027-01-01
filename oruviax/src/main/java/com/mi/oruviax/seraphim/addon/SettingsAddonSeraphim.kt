@@ -32,6 +32,9 @@ import com.mi.oruviax.seraphim.shadeThemeLabel
 import com.mi.oruviax.ui.ONextBoxFeature
 import com.mi.oruviax.ui.RecentApp
 import com.mi.oruviax.ui.readRecentApps
+import com.mi.oruviax.ui.settingsCategories
+import com.mi.oruviax.ui.systemui.ROOT
+import com.mi.oruviax.ui.systemui.UiCatalog
 import dev.glass.soundbar.PanelSettings as GlassSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -56,7 +59,7 @@ private fun SettingsAddonPage.pick(key: SeraphimChoice, title: Int, summary: Int
 private fun SettingsAddonPage.number(key: SeraphimNumber, title: Int) =
     slider(key.key, s(title), state[key], key.range, key.default, "%", enabled = state.editable(key.host)) { app.seraphimStore.change(key, it) }
 
-internal suspend fun SettingsAddonPage.systemUi() {
+internal fun SettingsAddonPage.systemUi() {
     section(R.string.control_centre_grid_title)
     flag(Keys.ControlCentre, R.string.control_centre_grid_title, R.string.control_centre_grid_summary)
     if (state[Keys.ControlCentre]) {
@@ -87,16 +90,17 @@ internal suspend fun SettingsAddonPage.systemUi() {
     flag(Keys.GlassLightSpread, R.string.cg_light_spread)
     flag(Keys.GlassSparkles, R.string.cg_slider_sparkles)
     flag(Keys.GlassPlane, R.string.cg_plane_flight)
-    options(ONextBoxFeature.SystemUi)
+    uiSection(UiCatalog.sections.getValue(ROOT))
 }
 
-internal suspend fun SettingsAddonPage.settings() {
+internal fun SettingsAddonPage.settings() {
     section(R.string.feature_group_screen_refresh_rate)
     flag(Keys.RefreshUnlock, R.string.feature_settings_unlock_refresh_rate_title,
         R.string.feature_settings_unlock_refresh_rate_summary) { app.changeRefreshRate(Keys.RefreshUnlock, it) }
     flag(Keys.Refresh165, R.string.feature_refresh_165_unlock_title,
         R.string.feature_refresh_165_unlock_summary) { app.changeRefreshRate(Keys.Refresh165, it) }
-    options(ONextBoxFeature.Settings)
+    section(null)
+    for (category in settingsCategories) page(C.PAGE_SETTINGS + category.page.name, s(category.title), s(category.summary))
 }
 
 internal fun SettingsAddonPage.seraphimLauncher() {

@@ -14,6 +14,7 @@ import com.mi.oruviax.access.FrameworkState
 import com.mi.oruviax.access.activation
 import com.mi.oruviax.launcher.LauncherStatus
 import com.mi.oruviax.launcher.launcherController
+import com.mi.oruviax.launcher.rootSettings
 import com.mi.oruviax.scopes.appSettingsStore
 import com.mi.oruviax.seraphim.addon.SettingsAddonContract as C
 import com.mi.oruviax.seraphim.seraphimStore
@@ -130,10 +131,9 @@ private suspend fun Context.settle(limit: Long = WAIT) {
         appSettingsStore.state.first { it.loaded && !it.saving }
         seraphimStore.state.first { it.loaded && !it.saving }
         launcherController.state.first { it.status != LauncherStatus.Checking && it.status != LauncherStatus.Saving }
-        launcherController.system?.let { system ->
-            system.left.state.first { !it.saving }
-            system.layout.state.first { !it.saving }
-        }
+        rootSettings.left.state.first { !it.saving }
+        rootSettings.layout.state.first { !it.saving }
+        rootSettings.monitor.state.first { !it.saving }
     }
 }
 

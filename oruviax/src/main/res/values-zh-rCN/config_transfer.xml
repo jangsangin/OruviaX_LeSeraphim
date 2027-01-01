@@ -1,0 +1,21 @@
+<resources>
+    <string name="transfer_group">恢复与备份</string>
+    <string name="transfer_export">导出配置</string>
+    <string name="transfer_export_hint">将当前应用配置保存到文件</string>
+    <string name="transfer_import">导入配置</string>
+    <string name="transfer_clear">清除配置</string>
+    <string name="transfer_clear_hint">将所有页面选择与功能设置恢复为默认值</string>
+    <string name="transfer_clear_question">清除全部配置？</string>
+    <string name="transfer_cleared">配置已恢复为默认值</string>
+    <string name="transfer_partial">本地配置已清除，但部分系统状态未能重置</string>
+    <string name="transfer_imported">配置已导入</string>
+    <string name="transfer_import_hint">从 OruviaX 或 ONextBox 备份恢复配置</string>
+    <string name="transfer_exported">配置已导出</string>
+    <string name="transfer_clear_details">将重置应用偏好、功能开关、桌面布局解锁、负一屏和权限监控入口，此操作无法撤销</string>
+    <string name="transfer_replace_details">将从备份恢复 %1$d 项配置，并替换对应分组的当前设置</string>
+    <string name="transfer_merge_details">将导入 %1$d 项兼容的 ONextBox 配置，其他设置保持原样</string>
+    <string name="transfer_skipped">已跳过 %1$d 项未授权的配置</string>
+    <string name="transfer_no_match">文件中没有可导入的配置</string>
+    <string name="transfer_failed">操作失败，请检查文件和模块连接</string>
+    <string name="transfer_incomplete">部分配置回滚失败，请检查当前设置</string>
+</resources>

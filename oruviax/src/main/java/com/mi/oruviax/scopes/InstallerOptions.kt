@@ -19,11 +19,11 @@ internal object InstallerRoute {
 
     fun isArchive(name: String?) = archives.matches(name.orEmpty().substringBefore('?').substringBefore('#'))
 
-    fun accepts(action: String?, type: String?, uri: String?, component: String?, options: Options, name: String? = null): Boolean {
-        if (component != null && (!options.on(Option.InstallerSystem) || component !in system)) return false
+    fun accepts(action: String?, type: String?, uri: String?, component: String?, config: InstallerConfig, name: String? = null): Boolean {
+        if (component != null && (!config.interceptSystem || component !in system && component != config.systemPackage)) return false
         return when (action) {
-            in removals -> options.on(Option.InstallerUninstall) && uri?.startsWith("package:") == true
-            CONFIRM -> options.on(Option.InstallerSession)
+            in removals -> config.uninstall && uri?.startsWith("package:") == true
+            CONFIRM -> config.session
             INSTALL -> true
             Intent.ACTION_VIEW -> {
                 val content = uri?.startsWith("content://") == true
@@ -35,16 +35,16 @@ internal object InstallerRoute {
     }
 
     /** Null keeps the original request. [context] is given only inside the calling app. */
-    fun redirect(original: Intent, resolved: String?, context: Context?, options: Options): Intent? {
-        val target = options[TextOption.Installer]
+    fun redirect(original: Intent, resolved: String?, context: Context?, config: InstallerConfig): Intent? {
+        val target = config.targetPackage
         val component = original.component?.packageName
-        if (!options.on(Option.Installer) || target.isEmpty() || component == target || original.`package` == target) return null
+        if (!config.enabled || target.isEmpty() || component == target || original.`package` == target) return null
         fun accepts(name: String? = null) =
-            accepts(original.action, original.type ?: resolved, original.dataString, component, options, name)
+            accepts(original.action, original.type ?: resolved, original.dataString, component, config, name)
         if (!accepts()) {
             // A provider is asked for the file name only in the calling app, never under the system's activity lock.
             val uri = original.data?.takeIf { it.scheme == "content" && original.action == Intent.ACTION_VIEW }
-            if (context == null || uri == null || component != null && component !in system) return null
+            if (context == null || uri == null || component != null && component !in system && component != config.systemPackage) return null
             val name = runCatching {
                 context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                     if (it.moveToFirst() && it.columnCount > 0) it.getString(0) else null
@@ -67,17 +67,17 @@ internal object InstallerRoute {
 internal fun AppHost.installerRouting() {
     // The file manager options redirect requests in the same method.
     val host = SharedHost(this)
-    group("installer routing", Option.Installer) {
+    group("installer routing", Option.InstallerRedirect) {
         val starter = require("com.android.server.wm.ActivityStarter")
         val request = starter.slot("mRequest")
-        host.guarded(checkNotNull(starter.declares("execute", INT)), Option.Installer) { call ->
+        host.guarded(checkNotNull(starter.declares("execute", INT)), Option.InstallerRedirect) { call ->
             runCatching {
                 val current = checkNotNull(request.get(call.thisObject))
                 fun slot(name: String) = current.javaClass.slot(name)
                 val intent = slot("intent")
                 val type = slot("resolvedType")
                 val next = (intent.get(current) as? Intent)?.let {
-                    InstallerRoute.redirect(it, type.get(current) as? String, null, prefs)
+                    InstallerRoute.redirect(it, type.get(current) as? String, null, prefs.installer)
                 }
                 if (next != null) {
                     // The caller and its file permissions stay. Only the receiver is looked up again.
@@ -91,22 +91,24 @@ internal fun AppHost.installerRouting() {
             call.proceed()
         }
     }
-    if (enabled(Option.Installer)) group("default installer policy", Option.InstallerPolicy) {
+    group("default installer policy", Option.InstallerRedirect) {
         val targets = require("com.android.server.pm.OplusDefaultAppPolicyManager").methodsNamed("isDefaultAppEnabled")
             .filter { it.returnType == BOOL }
         check(targets.isNotEmpty())
-        for (target in targets) guarded(target, Option.InstallerPolicy) { call -> if (enabled(Option.Installer)) false else call.proceed() }
+        for (target in targets) guarded(target, Option.InstallerRedirect) { call ->
+            if (prefs.installer.removeDefaultPolicy) false else call.proceed()
+        }
     }
 }
 
 /** In each app of the scope: here a content file can be asked for its name before the request leaves. */
-internal fun AppHost.installerCalls() = group("installer requests", Option.Installer) {
+internal fun AppHost.installerCalls() = group("installer requests", Option.InstallerRedirect) {
     val targets = Instrumentation::class.java.methodsNamed("execStartActivity").filter { Intent::class.java in it.parameterTypes }
     for (target in targets) {
         val index = target.parameterTypes.indexOf(Intent::class.java)
-        guarded(target, Option.Installer) { call ->
+        guarded(target, Option.InstallerRedirect) { call ->
             val next = runCatching {
-                (call.getArg(index) as? Intent)?.let { InstallerRoute.redirect(it, null, call.args.firstOrNull() as? Context, prefs) }
+                (call.getArg(index) as? Intent)?.let { InstallerRoute.redirect(it, null, call.args.firstOrNull() as? Context, prefs.installer) }
             }.getOrNull()
             if (next == null) call.proceed() else call.proceed(call.args.toTypedArray().also { it[index] = next })
         }

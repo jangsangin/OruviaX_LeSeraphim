@@ -11,14 +11,18 @@ import com.mi.oruviax.launcher.layout.APPLY_KEY
 import com.mi.oruviax.launcher.layout.DesktopGrid
 import com.mi.oruviax.launcher.layout.GRID_KEY
 import com.mi.oruviax.launcher.layout.GridRequest
+import com.mi.oruviax.scopes.APP_GROUP
 import com.mi.oruviax.scopes.Hosts
+import com.mi.oruviax.scopes.InstallerConfig
+import com.mi.oruviax.scopes.AppMarketCleanupRules
 import com.mi.oruviax.scopes.LEGACY_SETTINGS_ENTRY
 import com.mi.oruviax.scopes.Option
 import com.mi.oruviax.scopes.OperatorConfig
 import com.mi.oruviax.scopes.SideKeyConfig
-import com.mi.oruviax.scopes.TextOption
 import com.mi.oruviax.seraphim.SERAPHIM_GROUP
 import com.mi.oruviax.seraphim.SeraphimKeys
+import com.mi.oruviax.scopes.WalletArtwork
+import com.mi.oruviax.ui.systemui.UiCatalog
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -68,14 +72,21 @@ internal object ConfigTools {
         }
     }.getOrNull()
 
-    private fun remote(context: Context, group: String): ConfigValues {
+    private fun scopedValues(group: String, raw: Map<String, *>, includeCards: Boolean): ConfigValues {
+        val captured = ConfigValuesPolicy.capture(group, raw)
+        if (!includeCards || group != APP_GROUP) return captured
+        return captured + WalletArtwork.read(raw).mapValues { it.value.encode() }
+    }
+
+    internal fun remote(context: Context, group: String, includeCards: Boolean = false): ConfigValues {
+        require(group in configGroups)
         check(YukiHook.Status.isModuleActive && YukiHook.Status.Executor.apiVersion >= MODULE_API)
         check(YukiHook.Module.scope.isAvailable)
         val prefs = context.preferences(group)
         check(prefs.isWritable)
         val values = prefs.all()
         check(prefs.isWritable)
-        return ConfigValuesPolicy.capture(group, values)
+        return scopedValues(group, values, includeCards)
     }
 
     private fun readAll(context: Context) = configGroups.associateWith { remote(context, it) }
@@ -98,33 +109,41 @@ internal object ConfigTools {
     fun save(context: Context) = locked { archive(context).save(readAll(context), backup = false) }
     fun delete(context: Context, id: Long) = locked { archive(context).delete(id) }
 
-    private fun verifyScope(current: ConfigGroups, target: ConfigGroups) {
+    internal fun grantedPackages(): Set<String> {
         val scope = YukiHook.Module.scope
         check(scope.isAvailable)
-        val granted = scope.packages.toSet().let { if ("android" in it) it + Hosts.System else it }
+        return scope.packages.toSet().let { if ("android" in it) it + Hosts.System else it }
+    }
+
+    internal fun allowed(group: String, name: String, granted: Set<String>): Boolean {
+        if (group == LAUNCHER_GROUP) return LAUNCHER_PACKAGE in granted
+        if (group == SERAPHIM_GROUP) return SeraphimKeys.all[name]?.host in granted
+        if (group != APP_GROUP) return false
+        UiCatalog.fields[name]?.let { return it.granted(granted) }
+        val key = when {
+            name == LEGACY_SETTINGS_ENTRY -> Option.SettingsPosition
+            name == AppMarketCleanupRules.LEGACY_ALL_KEY -> Option.AppMarketMine
+            OperatorConfig.owns(name) -> Option.OperatorIdentity
+            SideKeyConfig.owns(name) -> Option.SideKey
+            InstallerConfig.owns(name) -> Option.InstallerRedirect
+            else -> Option.entries.firstOrNull { it.key == name } ?: return false
+        }
+        return key.needs.all { it.available(granted) }
+    }
+
+    private fun verifyScope(current: ConfigGroups, target: ConfigGroups) {
+        val granted = grantedPackages()
         for (change in configDifferences(current, target)) {
-            if (change.group == LAUNCHER_GROUP) {
-                if (LAUNCHER_PACKAGE !in granted) throw ConfigScopeMissing()
-            } else if (change.group == SERAPHIM_GROUP) {
-                if (SeraphimKeys.all.getValue(change.key).host !in granted) throw ConfigScopeMissing()
-            } else {
-                val key = when {
-                    change.key == LEGACY_SETTINGS_ENTRY -> Option.SettingsPosition
-                    OperatorConfig.owns(change.key) -> Option.OperatorIdentity
-                    SideKeyConfig.owns(change.key) -> Option.SideKey
-                    TextOption.owning(change.key) != null -> TextOption.entries.first { it.key == change.key }.owner
-                    else -> Option.entries.first { it.key == change.key }
-                }
-                if (!key.needs.all { it.available(granted) }) throw ConfigScopeMissing()
-            }
+            if (!allowed(change.group, change.key, granted)) throw ConfigScopeMissing()
         }
     }
 
-    private fun write(context: Context, group: String, old: ConfigValues, next: ConfigValues) {
+    internal fun write(context: Context, group: String, old: ConfigValues, next: ConfigValues, includeCards: Boolean = false) {
+        require(group in configGroups)
         val prefs = context.preferences(group)
         check(prefs.isWritable)
         val raw = prefs.all()
-        if (ConfigValuesPolicy.capture(group, raw) != old) throw ConfigChanged()
+        if (scopedValues(group, raw, includeCards) != old) throw ConfigChanged()
         if (group == LAUNCHER_GROUP && old[GRID_KEY] != next[GRID_KEY]) {
             // A pending command can become valid again if its old grid is restored.
             val command = GridRequest.read(raw[APPLY_KEY], DesktopGrid.decode(next[GRID_KEY]))
@@ -138,6 +157,7 @@ internal object ConfigTools {
                 is Boolean -> edit.putBoolean(key, value)
                 is Int -> edit.putInt(key, value)
                 is Float -> edit.putFloat(key, value)
+                is Long -> edit.putLong(key, value)
                 is String -> edit.putString(key, value)
                 is Set<*> -> edit.putStringSet(key, value.filterIsInstance<String>().toSet())
                 else -> error("Unsupported configuration value")

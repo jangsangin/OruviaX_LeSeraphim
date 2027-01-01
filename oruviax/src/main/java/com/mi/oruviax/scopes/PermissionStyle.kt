@@ -22,7 +22,10 @@ internal fun AppHost.permissionOptions() {
             }
             group("permission page toolbar", Option.PermissionToolbar) { permissionToolbar() }
         }
-        Hosts.Settings -> settingsPermissionLinks()
+        Hosts.Settings -> {
+            settingsPermissionLinks()
+            settingsSpecialPermissionRisk()
+        }
         Hosts.Permission -> permissionStartDialog()
     }
 }
@@ -77,6 +80,28 @@ private fun AppHost.settingsPermissionLinks() {
             // Older builds expose only the dedicated dashboard permission-route getter.
             constant(adaptor ?: getter, pages, true)
         }
+    }
+}
+
+private fun AppHost.settingsSpecialPermissionRisk() {
+    group("settings special permission risk confirm", Option.SkipSpecialRiskConfirm) {
+        val helper = require(SETTINGS_UI + "applications.specialaccess.SpecialPermRiskConfirmHelper")
+        val methods = helper.methodsNamed("show").filter { method ->
+            method.returnType == BOOL && method.parameterTypes.any { Runnable::class.java.isAssignableFrom(it) }
+        }
+        check(methods.isNotEmpty())
+        for (method in methods) {
+            val actionIndex = method.parameterTypes.indexOfLast { Runnable::class.java.isAssignableFrom(it) }
+            guarded(method, Option.SkipSpecialRiskConfirm) { call ->
+                val confirm = call.getArg(actionIndex) as? Runnable ?: return@guarded call.proceed()
+                confirm.run()
+                true
+            }
+            deoptimize(method)
+        }
+        deopt(SETTINGS_UI + "adaptor.ManageExternalStorageDetailsAdaptor", "showRiskConfirmBottomSheet")
+        deopt(SETTINGS_UI + "feature.accessibility.a11yservice.ui.OplusUseServicePreference", "showEnableRiskConfirmPanel")
+        deopt(SETTINGS_UI + "feature.accessibility.a11yservice.ui.OplusA11yServiceShortcutPreference", "showEnableRiskConfirmPanel")
     }
 }
 

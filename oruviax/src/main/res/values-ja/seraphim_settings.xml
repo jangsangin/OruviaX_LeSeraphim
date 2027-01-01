@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="feature_group_screen_refresh_rate">画面のリフレッシュ レート</string>
     <string name="feature_settings_unlock_refresh_rate_title">ネイティブの極端なリフレッシュ レートのロックを解除します</string>
     <string name="feature_settings_unlock_refresh_rate_summary">公式の 90 Hz と最大リフレッシュレートの選択肢を表示、90 Hz は画面が対応している場合のみ利用可能</string>
     <string name="feature_refresh_165_unlock_title">165Hz のロックを解除</string>

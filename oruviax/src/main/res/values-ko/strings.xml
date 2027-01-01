@@ -499,7 +499,7 @@
     <string name="access_required">루트 권한 확인과 프레임워크 서비스 연결이 필요합니다</string>
     <string name="access_recheck">다시 확인</string>
     <string name="access_starting">접근 권한 확인 중…</string>
-    <string name="access_module_description">시스템 런처 전용 OruviaX Xposed 모듈입니다. 폴더 해제 애니메이션 수정 기능은 기본적으로 꺼져 있습니다</string>
+    <string name="access_module_description">OPlus 시스템 사용자 정의를 위한 도구 상자</string>
     <string name="intro_finish">완료</string>
     <string name="intro_next">다음</string>
     <string name="intro_back">뒤로</string>

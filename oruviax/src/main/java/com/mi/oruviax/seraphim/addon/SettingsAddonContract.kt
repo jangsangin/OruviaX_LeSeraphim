@@ -32,6 +32,11 @@ internal object SettingsAddonContract {
     const val PAGE_SERAPHIM_LAUNCHER = "seraphim:launcher"
     const val PAGE_NOTI_PANEL = "seraphim:notipanel"
     const val PAGE_OLED = "seraphim:oled"
+    /** One page per System UI category: "systemui:<UiCatalog section>", and one per app list of it. */
+    const val PAGE_SYSTEM_UI = "systemui:"
+    const val PAGE_SYSTEM_UI_APPS = "systemui-apps:"
+    /** One page per Settings category: "settings:<Page name>". */
+    const val PAGE_SETTINGS = "settings:"
     const val PAGE_ESIM = "esim:diagnostics"
 
     // Bundle keys

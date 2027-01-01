@@ -1,5 +1,8 @@
 package com.mi.oruviax.seraphim.addon
 
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import com.mi.oruviax.FeatureAvailability
 import com.mi.oruviax.R
 import com.mi.oruviax.launcher.LauncherController
@@ -15,7 +18,14 @@ import com.mi.oruviax.launcher.motion.MotionSwitch
 import com.mi.oruviax.launcher.pages.LeftScreen
 import com.mi.oruviax.launcher.recents.RecentSettings
 import com.mi.oruviax.scopes.Option
-import com.mi.oruviax.scopes.TextOption
+import com.mi.oruviax.scopes.InstallerConfig
+import com.mi.oruviax.scopes.realmeDependencyAvailable
+import com.mi.oruviax.launcher.RootSettingValue
+import com.mi.oruviax.launcher.canUseRootSetting
+import com.mi.oruviax.launcher.rootSettings
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import com.mi.oruviax.seraphim.changeFixedRefresh
 import com.mi.oruviax.scopes.appSettingsStore
 import com.mi.oruviax.scopes.clearLaunchRecords
 import com.mi.oruviax.scopes.densityStatus
@@ -26,6 +36,9 @@ import com.mi.oruviax.seraphim.SeraphimKeys
 import com.mi.oruviax.seraphim.addon.SettingsAddonContract as C
 import com.mi.oruviax.ui.ONextBoxFeature
 import com.mi.oruviax.ui.OptionRow
+import com.mi.oruviax.ui.OptionSection
+import com.mi.oruviax.ui.keyboardSliders
+import com.mi.oruviax.ui.systemui.*
 import com.mi.oruviax.ui.gameSkinLabels
 import com.mi.oruviax.ui.iconOptionGroups
 import com.mi.oruviax.ui.installerApps
@@ -54,7 +67,16 @@ private val SettingsAddonPage.launcher get() = controller.state.value
 internal suspend fun SettingsAddonPage.options(feature: ONextBoxFeature) {
     if (feature == ONextBoxFeature.Esim)
         page(C.PAGE_ESIM, s(R.string.feature_group_esim_diagnostics), s(R.string.feature_esim_diagnostics_entry_summary))
-    for (part in feature.optionSections()) {
+    // Choosing and cutting a card's picture needs the app's own editor.
+    if (feature == ONextBoxFeature.Wallet) link(s(R.string.wallet_art), s(R.string.wallet_cards_hint), SettingsAddonMain.appIntent())
+    options(feature.optionSections())
+    if (feature == ONextBoxFeature.PackageInstaller) info("", s(R.string.corepatch_reboot_notice))
+    if (feature == ONextBoxFeature.Assistant) link(s(R.string.feature_assistant_default_settings_title),
+        s(R.string.feature_assistant_default_settings_summary), Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
+}
+
+internal suspend fun SettingsAddonPage.options(parts: List<OptionSection>) {
+    for (part in parts) {
         when (part.rows.first().key) {
             Option.OperatorIdentity -> operator()
             Option.Density -> density()
@@ -89,7 +111,7 @@ private suspend fun SettingsAddonPage.option(row: OptionRow) {
         Option.Dark, Option.Bright, Option.Gain -> slider(key.key, title, options[key], key.range, key.default,
             if (key == Option.Gain) "×" else "", preview = when (key) { Option.Dark -> 80; Option.Bright -> 160; else -> 10 },
             divisor = if (key == Option.Gain) 10 else 1, enabled = editable) { store.change(key, it) }
-        Option.WallpaperPercent -> slider(key.key, title, options[key] / 5 * 5, 50..200, 100, "%", step = 5, enabled = editable) {
+        Option.WallpaperPercent, Option.AccountPercent -> slider(key.key, title, options[key] / 5 * 5, key.range, 100, "%", step = 5, enabled = editable) {
             store.change(key, it)
         }
         Option.GameSkin -> choice(key.key, title, gameSkinLabels.map { s(it) }, options[key], message, editable) { store.change(key, it) }
@@ -117,27 +139,141 @@ private suspend fun SettingsAddonPage.option(row: OptionRow) {
                     choice(status.key, label, labels, options[status], enabled = apps.editable(status)) { store.change(status, it) }
             }
         }
-        Option.Installer -> {
+        Option.InstallerRedirect -> {
+            val config = options.installer
             toggle()
-            if (options.on(key)) {
-                val apps = withContext(Dispatchers.IO) { installerApps(app) }
-                val packages = installerPackages(apps, options[TextOption.Installer])
-                choice(TextOption.Installer.key, s(R.string.installer_target), packages.map { name -> installerName(app, apps, name) },
-                    packages.indexOf(options[TextOption.Installer]), enabled = editable) {
-                    store.changeText(TextOption.Installer, packages[it])
+            if (config.enabled) {
+                val found = withContext(Dispatchers.IO) { installerApps(app) }
+                val packages = installerPackages(found, config.targetPackage)
+                choice(InstallerConfig.KEY_PACKAGE, s(R.string.installer_target), packages.map { name -> installerName(app, found, name) },
+                    packages.indexOf(config.targetPackage), enabled = editable) { index ->
+                    store.changeInstaller { it.copy(targetPackage = packages[index]) }
                 }
+                fun part(id: String, name: Int, about: Int, on: Boolean, edit: InstallerConfig.(Boolean) -> InstallerConfig) =
+                    switch(id, s(name), on, s(about), editable) { next -> store.changeInstaller { it.edit(next) } }
+                part(InstallerConfig.KEY_UNINSTALL, R.string.installer_uninstall, R.string.installer_shared_uninstall_summary,
+                    config.uninstall) { copy(uninstall = it) }
+                part(InstallerConfig.KEY_SESSION, R.string.installer_session, R.string.installer_session_summary,
+                    config.session) { copy(session = it) }
+                part(InstallerConfig.KEY_INTERCEPT_SYSTEM, R.string.installer_intercept_system,
+                    R.string.installer_intercept_system_summary, config.interceptSystem) { copy(interceptSystem = it) }
+                part(InstallerConfig.KEY_REMOVE_DEFAULT_POLICY, R.string.installer_remove_default_policy,
+                    R.string.installer_remove_default_policy_summary, config.removeDefaultPolicy) { copy(removeDefaultPolicy = it) }
             }
         }
-        Option.SettingsUpdateCard -> {
+        Option.OtaArtwork -> {
             // Cutting the picture needs the app's own editor.
-            link(s(R.string.ota_art_choose), "", SettingsAddonMain.appIntent())
-            if (options[TextOption.UpdatePicture].isNotEmpty()) action(TextOption.UpdatePicture.key, s(R.string.ota_art_restore), enabled = editable) {
-                store.changeText(TextOption.UpdatePicture, "")
+            link(title, if (editable) "" else message, SettingsAddonMain.appIntent())
+            if (options.artwork != null) action(key.key, s(R.string.ota_art_restore), enabled = editable) {
+                withContext(Dispatchers.Main.immediate) { store.changeArtwork(null) }
                 null
             }
-            toggle()
         }
-        else -> toggle()
+        Option.ShowMonitor -> {
+            val monitor = app.rootSettings.monitor
+            await(monitor)
+            val current = monitor.state.value
+            switch(key.key, title, current.value == true, message, current.editable) { monitor.set(it) }
+        }
+        Option.SleepCapsule, Option.HeartRate -> {
+            val found = withContext(Dispatchers.IO) { runCatching { realmeDependencyAvailable(app, key) }.getOrDefault(false) }
+            val needed = s(if (key == Option.SleepCapsule) R.string.settings_realme_sleep_dependency else R.string.settings_realme_heart_dependency)
+            toggle(options.on(key), editable && (found || options.on(key)), when {
+                !editable -> message
+                found -> needed
+                else -> needed + "\n" + s(R.string.settings_realme_dependency_unavailable)
+            })
+        }
+        Option.FixedRefresh -> switch(key.key, title, options.on(key), message, editable) { app.changeFixedRefresh(it) }
+        Option.CorePatchSharedUser, Option.CorePatchPrevSig -> {
+            val ready = options.on(Option.CorePatchDigest) &&
+                (key != Option.CorePatchPrevSig || options.on(Option.CorePatchVerification))
+            toggle(options.on(key) && ready, editable && ready)
+        }
+        else -> {
+            toggle()
+            val value = keyboardSliders[key]
+            if (value != null && options.on(key)) slider(value.key, title, options[value], value.range, value.default,
+                if (value == Option.KeyboardBlurRadiusValue) " px" else "%", enabled = apps.editable(value)) { store.change(value, it) }
+        }
+    }
+}
+
+private val UiItem.text: (SettingsAddonPage) -> String get() = { page -> titleArg?.let { page.s(title, it) } ?: page.s(title) }
+
+/** Any System UI category of upstream, from the same catalogue its own page reads. */
+internal fun SettingsAddonPage.uiSection(part: UiSection) {
+    for (group in part.rows(apps.systemUi)) {
+        if (!group.visible) continue
+        val items = group.items.filterNot { Build.VERSION.SDK_INT < 37 && it.key.startsWith("systemui_aosp_charging_") }
+        if (items.isEmpty()) continue
+        section(group.title.takeIf { it != 0 })
+        items.forEach(::uiItem)
+    }
+}
+
+private fun SettingsAddonPage.uiValue(item: UiItem): Any? {
+    val raw = apps.systemUi[item.key]
+        ?: if (item.key == "systemui_network_speed_font_size_dp") apps.systemUi["systemui_network_speed_font_size_sp"] else null
+    return raw?.takeIf(item::valid) ?: item.default
+}
+
+private fun SettingsAddonPage.uiItem(item: UiItem) {
+    val store = app.appSettingsStore
+    val title = item.text(this)
+    val value = uiValue(item)
+    val enabled = apps.connected && item.granted(apps.packages)
+    val summary = if (!enabled) s(R.string.launcher_framework_unavailable) else item.summary.takeIf { it != 0 }?.let { s(it) }.orEmpty()
+    when (item.kind) {
+        UiKind.Link -> page(C.PAGE_SYSTEM_UI + item.key, title, item.summary.takeIf { it != 0 }?.let { s(it) }.orEmpty())
+        UiKind.Toggle -> if (enabled && requiresWarning(item.key, value != true)) action(item.key, title, summary,
+            s(if (item.key == HIDE_EMERGENCY) R.string.su_warning_hide else R.string.su_warning_touch)) {
+            withContext(Dispatchers.Main.immediate) { store.changeUi(item, value != true) }
+            null
+        } else switch(item.key, title, value == true, summary, enabled) { store.changeUi(item, it) }
+        UiKind.Choice -> choice(item.key, title, item.choices.map { s(it.second) },
+            item.choices.indexOfFirst { it.first == value }.coerceAtLeast(0), summary, enabled) { store.changeUi(item, item.choices[it].first) }
+        UiKind.Slider -> slider(item.key, title, value as Int, item.range, item.default as Int, item.unit, summary,
+            step = item.step, divisor = item.divisor, enabled = enabled,
+            format = item.defaultLabel.takeIf { it != 0 }?.let { label -> { number: Int ->
+                if (number == item.default) s(label) else uiNumber(number, item.divisor) + item.unit
+            } }) { store.changeUi(item, it) }
+        UiKind.Reset -> action(item.key, title, summary, enabled = enabled) {
+            withContext(Dispatchers.Main.immediate) { store.changeUi(item, null) }
+            null
+        }
+        UiKind.Color -> color(item.key, title, (value as? Long)?.takeIf { it != 0L }?.toInt(), enabled) { next ->
+            store.changeUi(item, next?.let { it.toLong() and 0xffffffffL })
+        }
+        UiKind.Text -> text(item.key, title, value as? String ?: "", summary, enabled) { next ->
+            if (item.valid(next)) { store.changeUi(item, next); null } else s(R.string.launcher_sync_failed)
+        }
+        UiKind.Apps -> page(C.PAGE_SYSTEM_UI_APPS + item.key, title, (value as? Set<*>)?.size?.toString().orEmpty())
+        // A stock list can't be dragged, so each place has its own choice and the two entries swap.
+        UiKind.Order -> {
+            val order = (value as String).split(item.separator)
+            val labels = item.entries.map { s(it.second) }
+            info(title, summary)
+            for (place in order.indices) choice("${item.key}.$place", "${place + 1}", labels,
+                item.entries.indexOfFirst { it.first == order[place] }, enabled = enabled) { index ->
+                val next = order.toMutableList()
+                val other = next.indexOf(item.entries[index].first)
+                if (other >= 0) next[other] = next[place]
+                next[place] = item.entries[index].first
+                store.changeUi(item, next.joinToString(item.separator))
+            }
+        }
+    }
+}
+
+internal fun uiNumber(value: Int, divisor: Int) =
+    if (value % divisor == 0) (value / divisor).toString() else (value / divisor.toDouble()).toString()
+
+internal suspend fun SettingsAddonPage.uiApps(item: UiItem) {
+    val selected = (uiValue(item) as? Set<*>).orEmpty().filterIsInstance<String>().toSet()
+    if (item.summary != 0) info(item.text(this), s(item.summary))
+    appList(selected, apps.connected && item.granted(apps.packages)) { pkg, on ->
+        app.appSettingsStore.changeUi(item, if (on) selected + pkg else selected - pkg)
     }
 }
 
@@ -235,26 +371,32 @@ private fun SettingsAddonPage.amount(title: Int, value: Int, range: IntRange, de
     slider("value-" + app.resources.getResourceEntryName(title), s(title), value, range, default, unit, preview = preview,
         enabled = enabled, format = format, change = change)
 
-internal fun SettingsAddonPage.launcherPages() {
-    val left = controller.system?.left
-    val current = left?.state?.value
+/** Read from the system with root on first use. Without root there is nothing to wait for. */
+private suspend fun SettingsAddonPage.await(setting: RootSettingValue<*>) {
+    setting.ensureLoaded()
+    if (app.canUseRootSetting()) withTimeoutOrNull(600L) { setting.state.first { it.value != null } }
+}
+
+internal suspend fun SettingsAddonPage.launcherPages() {
+    val left = app.rootSettings.left.also { await(it) }
+    val current = left.state.value
     section(R.string.feature_group_minus_one)
     choice("left", s(R.string.event_page_tool_title), listOf(s(R.string.event_shelf_option), s(R.string.event_disable_option),
-        s(R.string.event_default_option)), (current?.value ?: LeftScreen.Default).ordinal, s(R.string.event_page_tool_summary),
-        launcher.editable && current?.editable == true) { left?.set(LeftScreen.entries[it]) }
+        s(R.string.event_default_option)), (current.value ?: LeftScreen.Default).ordinal, s(R.string.event_page_tool_summary),
+        launcher.editable && current.editable) { left.set(LeftScreen.entries[it]) }
     section(R.string.launcher_group_pages)
     toggle(R.string.launcher_rightmost_categories, launcher.library, R.string.launcher_rightmost_categories_summary, change = controller::setLibrary)
 }
 
-internal fun SettingsAddonPage.launcherLayout() {
+internal suspend fun SettingsAddonPage.launcherLayout() {
     val config = launcher.layout
     val ready = launcher.editable
     fun update(edit: (LayoutSettings) -> LayoutSettings) = controller.updateLayout(edit)
-    val unlock = controller.system?.layout
-    val unlocked = unlock?.state?.value
+    val unlock = app.rootSettings.layout.also { await(it) }
+    val unlocked = unlock.state.value
     section(R.string.feature_group_layout)
-    toggle(R.string.feature_launcher_layout_unlock_title, unlocked?.value == true, R.string.feature_launcher_layout_unlock_summary,
-        ready && unlocked?.editable == true) { unlock?.set(it) }
+    toggle(R.string.feature_launcher_layout_unlock_title, unlocked.value == true, R.string.feature_launcher_layout_unlock_summary,
+        ready && unlocked.editable) { unlock.set(it) }
     flag(SeraphimKeys.HomeRotation, R.string.launcher_home_rotation, R.string.launcher_home_rotation_summary)
     toggle(R.string.launcher_custom_grid_title, config.grid.enabled) { on -> update { it.copy(grid = it.grid.copy(enabled = on)) } }
     if (config.grid.enabled) {

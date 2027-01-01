@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="feature_group_screen_refresh_rate">Частота обновления экрана</string>
     <string name="feature_settings_unlock_refresh_rate_title">Разблокируйте встроенную экстремальную частоту обновления</string>
     <string name="feature_settings_unlock_refresh_rate_summary">Показать штатные режимы 90 Гц и максимальной частоты, 90 Гц доступен только на поддерживаемых экранах</string>
     <string name="feature_refresh_165_unlock_title">Разблокировать 165 Гц</string>

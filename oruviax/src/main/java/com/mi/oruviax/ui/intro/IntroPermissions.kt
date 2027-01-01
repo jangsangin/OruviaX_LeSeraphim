@@ -3,7 +3,6 @@ package com.mi.oruviax.ui.intro
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,7 +26,11 @@ import kotlin.math.hypot
 
 /** The open shackle and Finish action follow the same two live checks. */
 @Composable
-internal fun IntroPermissions() {
+internal fun IntroPermissions(
+    transfer: IntroTransferState = IntroTransferState(),
+    interactive: Boolean = true,
+    discardFile: () -> Unit = {},
+) {
     val kit = LocalAppearance.current.style.kit
     val access = accessControls(kit)
     val unlocked = animateFloatAsState(if (access.status.ready) 1f else 0f, tween(260), label = "accessLock")
@@ -57,7 +60,8 @@ internal fun IntroPermissions() {
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            PendingTransfer(transfer, interactive, discardFile)
             kit.Group(null, listOf<Slot>(
                 { kit.Item(stringResource(R.string.intro_root_title), Modifier.testTag("introRoot"),
                     summary = access.rootLabel, enabled = access.status.root != RootState.Checking,

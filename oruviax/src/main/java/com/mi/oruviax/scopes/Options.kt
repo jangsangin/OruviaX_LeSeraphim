@@ -18,10 +18,6 @@ internal object Hosts {
     const val Translation = "com.coloros.translate"
     const val FileManager = "com.coloros.filemanager"
     const val Gallery = "com.coloros.gallery3d"
-    const val Market = "com.heytap.market"
-    const val AppDetail = "com.oplus.appdetail"
-    const val Verifier = "com.oplus.stdsp"
-    const val Google = "com.google.android.googlequicksearchbox"
     const val Esim = "com.oplus.euicc"
     const val EsimAlt = "com.google.android.euicc"
     const val Settings = "com.android.settings"
@@ -30,6 +26,12 @@ internal object Hosts {
     const val Battery = "com.oplus.battery"
     const val BatteryUi = "com.oplus.battery:ui"
     const val SharedPower = "com.oplus.athena"
+    const val AppDetail = "com.oplus.appdetail"
+    const val Stdsp = "com.oplus.stdsp"
+    const val PackageInstaller = "com.android.packageinstaller"
+    const val PackageInstallerAlt = "com.google.android.packageinstaller"
+    const val AppMarket = "com.heytap.market"
+    const val GoogleApp = "com.google.android.googlequicksearchbox"
     const val Updater = "com.oplus.ota"
     const val Traffic = "com.oplus.trafficmonitor"
     const val Weather = "com.coloros.weather2"
@@ -48,6 +50,11 @@ internal object Hosts {
     const val Sidebar = "com.coloros.smartsidebar"
     const val Aod = "com.oplus.aod"
     const val Notifications = "com.oplus.notificationmanager"
+    const val Direct = "com.coloros.colordirectservice"
+    const val Metis = "com.oplus.metis"
+    const val Browser = "com.heytap.browser"
+    const val Wallet = "com.finshell.wallet"
+    const val Keyboard = "com.oplus.keyboard"
     const val Ui = "com.android.systemui"
     const val System = "system"
 }
@@ -55,7 +62,11 @@ internal object Hosts {
 // On the .301 ROM Battery is a secondary package in the persistent power
 // process. Use only the Battery callback and its own APK and class loader.
 internal fun receivesAppHooks(pkg: String, process: String, primary: Boolean, declared: String?): Boolean =
-    (primary && process.substringBefore(':') == pkg && (pkg != Hosts.Settings || process == pkg)) ||
+    (primary && process.substringBefore(':') == pkg && when (pkg) {
+        Hosts.Settings, Hosts.Wallet, Hosts.Browser -> process == pkg
+        Hosts.Keyboard -> process != "$pkg:feedback"
+        else -> true
+    }) ||
         (pkg == Hosts.Battery && process == Hosts.SharedPower && declared == process)
 
 /** Alternatives are region-specific package names. Separate requirements are cumulative. */
@@ -78,6 +89,7 @@ internal enum class Target(vararg val names: String) {
     Sidebar(Hosts.Sidebar),
     Aod(Hosts.Aod),
     Ui(Hosts.Ui),
+    Cloud(Hosts.Direct, Hosts.Metis),
     Telephony(Hosts.Telephony),
     Permission(Hosts.Permission),
     SafeCenter(Hosts.SafeCenter),
@@ -92,11 +104,16 @@ internal enum class Target(vararg val names: String) {
     Translation(Hosts.Translation),
     FileManager(Hosts.FileManager),
     Gallery(Hosts.Gallery),
-    Market(Hosts.Market),
-    AppDetail(Hosts.AppDetail),
-    Verifier(Hosts.Verifier),
-    Google(Hosts.Google),
     Esim(Hosts.Esim, Hosts.EsimAlt),
+    Athena(Hosts.SharedPower),
+    AppDetail(Hosts.AppDetail),
+    Stdsp(Hosts.Stdsp),
+    PackageInstaller(Hosts.PackageInstaller, Hosts.PackageInstallerAlt),
+    AppMarket(Hosts.AppMarket),
+    Browser(Hosts.Browser),
+    Wallet(Hosts.Wallet),
+    Keyboard(Hosts.Keyboard),
+    GoogleApp(Hosts.GoogleApp),
     Framework(Hosts.System);
 
     fun available(packages: Set<String>) = names.any { it in packages }
@@ -105,6 +122,41 @@ internal enum class Target(vararg val names: String) {
 internal enum class Option(val key: String, vararg val needs: Target) {
     SettingsPosition("settings_home_entry_position", Target.Settings),
     SettingsIcon("settings_home_entry_icon_style", Target.Settings),
+    HideAccount("settings_home_hide_account", Target.Settings),
+    HideSafetyGuide("settings_home_hide_account_safety_guide", Target.Settings),
+    HideUpdateReminder("settings_home_hide_update_reminder", Target.Settings),
+    ResizeAccount("settings_account_card_resize", Target.Settings),
+    AccountPercent("settings_account_card_scale_percent", Target.Settings),
+    CollapseTitle("settings_title_collapsed", Target.Settings),
+    LockTitle("settings_title_collapse_locked", Target.Settings),
+    SuperResolution("display_super_resolution_thermal_bypass", Target.Settings, Target.Framework),
+    VideoColor("display_video_color_thermal_bypass", Target.Settings, Target.Framework),
+    UnlockRefresh("settings_unlock_refresh_rate", Target.Settings, Target.Framework),
+    FixedRefresh("settings_disable_adaptive_refresh_rate", Target.Settings, Target.Framework),
+    AppInformation("settings_app_info_card", Target.Settings),
+    AppOpen("settings_restore_app_open_button", Target.Settings),
+    ShowMonitor("system_opt_enable"), // Search metadata only. RootSettings owns the system value.
+    SkipSpecialRiskConfirm("settings_skip_special_permission_risk_confirm", Target.Settings),
+    OtaArtwork("settings_ota_artwork", Target.Settings),
+    HideOtaInfo("settings_ota_hide_info", Target.Settings),
+    AboutLayout("settings_c15_about_layout", Target.Settings),
+    ShowGoogle("settings_force_google_entry", Target.Settings),
+    International("settings_international_enabled", Target.Settings),
+    ShowAutoStart("settings_force_app_auto_start", Target.Settings),
+    ShowWallet("settings_international_wallet", Target.Settings),
+    DomesticAbout("settings_restore_domestic_about_device", Target.Settings),
+    ShowSmartLock("settings_restore_smart_lock", Target.Settings),
+    DomesticAuxiliary("settings_restore_domestic_auxiliary_functions", Target.Settings),
+    ProcessManager("settings_show_process_manager", Target.Settings),
+    AppVolume("settings_realme_app_volume", Target.Settings),
+    DirectionalSound("settings_realme_directional_sound", Target.Settings),
+    BrightnessRange("settings_realme_brightness_range", Target.Settings),
+    MultipleFaces("settings_realme_multiple_faces", Target.Settings),
+    Laboratory("settings_realme_laboratory", Target.Settings),
+    DcDimming("settings_realme_dc_dimming", Target.Settings),
+    DualMusic("settings_realme_dual_music", Target.Settings),
+    SleepCapsule("settings_realme_sleep_capsule", Target.Settings),
+    HeartRate("settings_realme_heart_rate", Target.Settings),
     CloneApps("multiapp_remove_restrictions", Target.Clones, Target.Framework),
     CloneSlots("multiapp_extend_per_app_limit", Target.Clones, Target.Framework),
     Cycles("show_battery_cycle_count", Target.Battery),
@@ -277,38 +329,126 @@ internal enum class Option(val key: String, vararg val needs: Target) {
     GalleryPortraitBlur("gallery_unlock_portrait_blur", Target.Gallery),
     GalleryAiRealmeEliminate("gallery_unlock_ai_realme_eliminate", Target.Gallery),
     GalleryAiRealmeDeblur("gallery_unlock_ai_realme_deblur", Target.Gallery),
-    MarketClean("app_market_remove_recommendations", Target.Market),
-    MarketRegion("app_market_region_restriction_bypass", Target.Market),
-    DetailScan("appdetail_skip_detection", Target.AppDetail),
-    DetailAds("appdetail_remove_ads", Target.AppDetail),
-    DetailNotice("appdetail_hide_collection_notice", Target.AppDetail),
-    DetailNetwork("appdetail_block_network", Target.AppDetail),
-    VerifierAllow("stdsp_allow_install", Target.Verifier),
-    Installer("installer_enabled", Target.Framework),
-    InstallerUninstall("installer_intercept_uninstall", Target.Framework),
-    InstallerSession("installer_intercept_session_install", Target.Framework),
-    InstallerSystem("installer_intercept_system", Target.Framework),
-    InstallerPolicy("installer_remove_default_app_policy", Target.Framework),
-    AssistantPower("assistant_native_power_enabled", Target.Framework, Target.Ui, Target.Settings),
-    AssistantChord("assistant_international_power_chord_enabled", Target.Framework),
-    AssistantCircle("assistant_native_circle_enabled", Target.Framework, Target.Ui, Target.Desktop, Target.Settings),
-    Hotword("ok_google_hotword_compatibility_enabled", Target.Framework, Target.Google),
-    SettingsGoogle("settings_force_google_entry", Target.Settings),
-    SettingsUpdateCard("settings_ota_hide_info", Target.Settings),
-    CloudMaterial("systemui_fluid_cloud_unified_material", Target.Ui),
-    CloudRecents("fluid_cloud_keep_in_recents", Target.Ui);
+    AthenaSwipeUp("athena_c17_swipe_up_protection", Target.Athena, Target.Framework),
+    AppDetailSkipScan("appdetail_skip_detection", Target.AppDetail),
+    AppDetailRemoveAds("appdetail_remove_ads", Target.AppDetail),
+    AppDetailHideCollectionNotice("appdetail_hide_collection_notice", Target.AppDetail),
+    AppDetailBlockNetwork("appdetail_block_network", Target.AppDetail),
+    StdspAllowInstall("stdsp_allow_install", Target.Stdsp),
+    InstallerNativeUi("installer_use_native_ui", Target.PackageInstaller),
+    InstallerRedirect("installer_enabled", Target.Framework),
+    CorePatchDowngrade("corepatch_downgrade", Target.Framework),
+    CorePatchMinSdk("corepatch_bypass_min_sdk", Target.Framework),
+    CorePatchVerification("corepatch_bypass_verification", Target.Framework),
+    CorePatchResourceArsc("corepatch_bypass_resource_arsc_restrictions", Target.Framework),
+    CorePatchDigest("corepatch_bypass_digest", Target.Framework),
+    CorePatchExactSig("corepatch_bypass_exact_sig_match", Target.Framework),
+    CorePatchPrevSig("corepatch_use_previous_signatures", Target.Framework),
+    CorePatchHiddenApi("corepatch_allow_hidden_apis_for_system_apps", Target.Framework),
+    CorePatchSharedUser("corepatch_bypass_shared_user", Target.Framework),
+    CorePatchDisableVerify("corepatch_disable_verification_agent", Target.Framework),
+    CorePatchBypassBlock("corepatch_bypass_block", Target.Framework),
+    BrowserRemoveAds("browser_remove_ads", Target.Browser),
+    BrowserWebAdblock("browser_web_adblock", Target.Browser),
+    BrowserHidePushGuide("browser_hide_push_guide", Target.Browser),
+    BrowserHideAdblockToast("browser_hide_adblock_toast", Target.Browser),
+    BrowserHideVideoGuide("browser_hide_video_guide", Target.Browser),
+    BrowserSimpleMode("browser_simple_mode", Target.Browser),
+    BrowserHideHomeTab("browser_hide_home_tab", Target.Browser),
+    BrowserHideVideoTab("browser_hide_video_tab", Target.Browser),
+    BrowserHideNovelTab("browser_hide_novel_tab", Target.Browser),
+    BrowserHideMyMessage("browser_hide_my_message", Target.Browser),
+    BrowserHideMyScan("browser_hide_my_scan", Target.Browser),
+    BrowserHideMyBadge("browser_hide_my_badge", Target.Browser),
+    BrowserHideMyCash("browser_hide_my_cash", Target.Browser),
+    BrowserHideMyFunctions("browser_hide_my_functions", Target.Browser),
+    BrowserHideMyNight("browser_hide_my_night", Target.Browser),
+    BrowserHideMyCard("browser_hide_my_card", Target.Browser),
+    BrowserHideMyNovel("browser_hide_my_novel", Target.Browser),
+    BrowserHideMyTools("browser_hide_my_tools", Target.Browser),
+    BrowserHideDlClean("browser_hide_dl_clean", Target.Browser),
+    BrowserHideAiCorner("browser_hide_ai_corner", Target.Browser),
+    BrowserHideAiInput("browser_hide_ai_input", Target.Browser),
+    BrowserHideAiLogo("browser_hide_ai_logo", Target.Browser),
+    BrowserPureSearch("browser_pure_search", Target.Browser),
+    BrowserReplaceTopChannel("browser_replace_top_channel", Target.Browser),
+    WalletMarketing("wallet_marketing", Target.Wallet),
+    WalletHome("wallet_home", Target.Wallet),
+    WalletSurvey("wallet_survey", Target.Wallet),
+    WalletSwipeAds("wallet_swipe_ads", Target.Wallet),
+    WalletSwipeShortcuts("wallet_swipe_shortcuts", Target.Wallet),
+    WalletToolbar("wallet_toolbar", Target.Wallet),
+    WalletFeedback("wallet_feedback", Target.Wallet),
+    WalletFeed("wallet_feed", Target.Wallet),
+    WalletNfc("wallet_nfc", Target.Wallet),
+    WalletSplash("wallet_splash", Target.Wallet),
+    KeyboardMonet("keyboard_monet", Target.Keyboard),
+    KeyboardMaterialUnlock("keyboard_material_unlock", Target.Keyboard),
+    KeyboardBlurRadius("keyboard_blur_radius", Target.Keyboard),
+    KeyboardBlurRadiusValue("keyboard_blur_radius_value", Target.Keyboard),
+    KeyboardBlurOpacity("keyboard_blur_opacity", Target.Keyboard),
+    KeyboardBlurOpacityValue("keyboard_blur_opacity_value", Target.Keyboard),
+    KeyboardBlurCorner("keyboard_blur_corner", Target.Keyboard),
+    KeyboardBlurCornerValue("keyboard_blur_corner_value", Target.Keyboard),
+    KeyboardBottomLiftFix("keyboard_bottom_lift_fix", Target.Keyboard),
+    KeyboardHideDismiss("keyboard_hide_dismiss", Target.Keyboard),
+    KeyboardToolbarIconAlpha("keyboard_toolbar_icon_alpha", Target.Keyboard),
+    KeyboardToolbarIconAlphaValue("keyboard_toolbar_icon_alpha_value", Target.Keyboard),
+    KeyboardToolbarBgAlpha("keyboard_toolbar_bg_alpha", Target.Keyboard),
+    KeyboardToolbarBgAlphaValue("keyboard_toolbar_bg_alpha_value", Target.Keyboard),
+    KeyboardToolbarOutline("keyboard_toolbar_outline", Target.Keyboard),
+    KeyboardToolbarNoShadow("keyboard_toolbar_no_shadow", Target.Keyboard),
+    KeyboardKeyCorner("keyboard_key_corner", Target.Keyboard),
+    KeyboardKeyCornerValue("keyboard_key_corner_value", Target.Keyboard),
+    KeyboardKeyAlpha("keyboard_key_alpha", Target.Keyboard),
+    KeyboardKeyAlphaValue("keyboard_key_alpha_value", Target.Keyboard),
+    KeyboardKeyFontScale("keyboard_key_font_scale", Target.Keyboard),
+    KeyboardKeyFontScaleValue("keyboard_key_font_scale_value", Target.Keyboard),
+    KeyboardKeyNoOutline("keyboard_key_no_outline", Target.Keyboard),
+    KeyboardKeyNoShadow("keyboard_key_no_shadow", Target.Keyboard),
+    KeyboardHideT9Marks("keyboard_hide_t9_marks", Target.Keyboard),
+    KeyboardHideQwertyMarks("keyboard_hide_qwerty_marks", Target.Keyboard),
+    KeyboardCenterMarks("keyboard_center_marks", Target.Keyboard),
+    KeyboardFlagEmoji("keyboard_flag_emoji", Target.Keyboard),
+    AppMarketRegion("app_market_region_restriction_bypass", Target.AppMarket),
+    AppMarketSplash("app_market_remove_splash_recommendations", Target.AppMarket),
+    AppMarketUpdate("app_market_remove_update_recommendations", Target.AppMarket),
+    AppMarketDownload("app_market_remove_download_recommendations", Target.AppMarket),
+    AppMarketMine("app_market_remove_mine_recommendations", Target.AppMarket),
+    AppMarketSearchHome("app_market_hide_search_home_recommendations", Target.AppMarket),
+    AppMarketSearchResult("app_market_hide_search_result_recommendations", Target.AppMarket),
+    AppMarketDetail("app_market_hide_detail_recommendations", Target.AppMarket),
+    AssistantNativePower("assistant_native_power_enabled", Target.Framework, Target.Ui, Target.Settings),
+    AssistantNativeCircle("assistant_native_circle_enabled", Target.Framework, Target.Ui, Target.Desktop, Target.Settings),
+    AssistantPowerChord("assistant_international_power_chord_enabled", Target.Framework),
+    AssistantOkGoogle("ok_google_hotword_compatibility_enabled", Target.Framework, Target.GoogleApp);
 
+    val keyboardValue get() = needs.firstOrNull() == Target.Keyboard && key.endsWith("_value")
     val isLevel get() = this == Dark || this == Bright || this == Gain
     val isKeyLabel get() = key.startsWith("engineer_key_")
-    val isInteger get() = isLevel || isKeyLabel || this == SettingsPosition || this == SettingsIcon ||
-        this == WallpaperPercent || this == GameSkin || this == DensityValue
+    val isInteger get() = keyboardValue || isLevel || isKeyLabel || this == SettingsPosition || this == SettingsIcon ||
+        this == AccountPercent || this == WallpaperPercent || this == GameSkin || this == DensityValue
     val default get() = when {
+        this == KeyboardBlurRadiusValue -> 150
+        this == KeyboardBlurOpacityValue -> 14
+        this == KeyboardBlurCornerValue -> 30
+        this == KeyboardToolbarIconAlphaValue -> 100
+        this == KeyboardToolbarBgAlphaValue -> 63
+        this == KeyboardKeyCornerValue -> 100
+        this == KeyboardKeyAlphaValue -> 100
+        this == KeyboardKeyFontScaleValue -> 100
         isLevel -> -1
-        this == WallpaperPercent -> 100
+        this == WallpaperPercent || this == AccountPercent -> 100
+        this == DcDimming || this == DualMusic -> 1
         else -> 0
     }
     val range get() = when (this) {
+        KeyboardBlurRadiusValue -> 0..250
+        KeyboardKeyFontScaleValue -> 50..150
+        KeyboardBlurOpacityValue, KeyboardBlurCornerValue, KeyboardToolbarIconAlphaValue,
+        KeyboardToolbarBgAlphaValue, KeyboardKeyCornerValue, KeyboardKeyAlphaValue -> 0..100
         GameSkin -> 0..7
+        AccountPercent -> 60..150
         WallpaperPercent -> 50..200
         DensityValue -> 72..1600
         SettingsPosition -> 0..3
@@ -324,62 +464,73 @@ internal enum class Option(val key: String, vararg val needs: Target) {
 
     fun read(values: Map<String, *>): Int {
         if (this == SettingsPosition && key !in values && values[LEGACY_SETTINGS_ENTRY] == true) return 1
-        val raw = values[key]
+        if (this == Laboratory && key !in values) return if (labChildren.any { values[it.key] == true }) 1 else 0
+        if (this == OtaArtwork) return if (com.mi.oruviax.scopes.OtaArtwork.parse(values[key]) != null) 1 else 0
+        if ((this == AppMarketUpdate || this == AppMarketDownload) && key !in values &&
+            values[AppMarketCleanupRules.LEGACY_UPDATE_DOWNLOAD_KEY] == true) return 1
+        if (this == AppDetailSkipScan && key !in values && values["installer_skip_detection"] == true) return 1
+        if (this == AppDetailRemoveAds && key !in values && values["installer_remove_ads"] == true) return 1
+        // This fork had one switch for every place of the market before upstream split it.
+        if (key !in values && values[AppMarketCleanupRules.LEGACY_ALL_KEY] == true && this in marketCleanup) return 1
+        val raw = values[key] ?: return default
         if (this == GameSkin && raw is String) return gameSkins.indexOf(raw).coerceAtLeast(0)
         if (this == MtManager && raw is String) return if (raw == "bin.mt.plus") 1 else 0
         return if (isInteger) normalize(raw as? Int ?: default) else if (raw == true) 1 else 0
     }
 }
 
-/** A choice stored as text. It belongs to a switch and is editable when that one is. Empty means the system's own. */
-internal enum class TextOption(val key: String, val owner: Option) {
-    Installer("installer_selected_package", Option.Installer),
-    UpdatePicture("settings_ota_artwork", Option.SettingsUpdateCard);
-
-    fun accepts(value: Any?) = value is String && (value.isEmpty() || when (this) {
-        Installer -> value.length <= 255 && packageName.matches(value)
-        UpdatePicture -> CardPicture.parse(value) != null
-    })
-
-    companion object {
-        private val packageName = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")
-        fun owning(key: String) = entries.firstOrNull { it.key == key }
-    }
-}
+internal val marketCleanup = setOf(Option.AppMarketSplash, Option.AppMarketUpdate, Option.AppMarketDownload, Option.AppMarketMine,
+    Option.AppMarketSearchHome, Option.AppMarketSearchResult, Option.AppMarketDetail)
+internal val labChildren = setOf(Option.DcDimming, Option.DualMusic, Option.SleepCapsule, Option.HeartRate)
+internal val internationalEntries = setOf(Option.ShowAutoStart, Option.ShowWallet, Option.DomesticAbout,
+    Option.ShowSmartLock, Option.DomesticAuxiliary)
 
 /** Sparse immutable snapshot. Gain is stored in tenths to keep resets and comparisons exact. */
 internal class Options(
     private val values: Map<Option, Int> = emptyMap(),
     val operator: OperatorConfig = OperatorConfig(),
     val sideKey: SideKeyConfig = SideKeyConfig(),
-    private val texts: Map<TextOption, String> = emptyMap(),
+    val installer: InstallerConfig = InstallerConfig(),
+    val artwork: OtaArtwork? = null,
 ) {
     operator fun get(option: Option) = when (option) {
+        Option.OtaArtwork -> if (artwork == null) 0 else 1
         Option.OperatorIdentity -> if (operator.enabled) 1 else 0
         Option.SideKey -> if (sideKey.enabled) 1 else 0
+        Option.InstallerRedirect -> if (installer.enabled) 1 else 0
         else -> values[option] ?: option.default
     }
-    fun withOperator(config: OperatorConfig) = Options(values, config, sideKey, texts)
-    fun withSideKey(config: SideKeyConfig) = Options(values, operator, config, texts)
-    operator fun get(text: TextOption) = texts[text].orEmpty()
-    fun change(text: TextOption, value: String) =
-        Options(values, operator, sideKey, if (value.isEmpty()) texts - text else texts + (text to value))
-    fun on(option: Option) = if (option == Option.SettingsPosition) get(option) > 0 else get(option) == 1
+    fun withOperator(config: OperatorConfig) = Options(values, config, sideKey, installer, artwork)
+    fun withSideKey(config: SideKeyConfig) = Options(values, operator, config, installer, artwork)
+    fun withInstaller(config: InstallerConfig) = Options(values, operator, sideKey, config, artwork)
+    fun withArtwork(value: OtaArtwork?) = Options(values, operator, sideKey, installer, value)
+    fun on(option: Option) = when (option) {
+        Option.SettingsPosition -> get(option) > 0
+        // This fork's own refresh rate menu (seraphim/refresh) hooks the same places, so upstream's stays off.
+        Option.UnlockRefresh -> false
+        in labChildren -> get(Option.Laboratory) == 1 && get(option) == 1
+        in internationalEntries -> get(Option.International) == 1 && get(option) == 1
+        Option.LockTitle -> get(Option.CollapseTitle) == 1 && get(option) == 1
+        Option.CorePatchSharedUser -> get(Option.CorePatchDigest) == 1 && get(option) == 1
+        Option.CorePatchPrevSig -> get(Option.CorePatchDigest) == 1 && get(Option.CorePatchVerification) == 1 && get(option) == 1
+        Option.AssistantPowerChord -> get(Option.AssistantNativePower) == 1 && get(option) == 1
+        else -> get(option) == 1
+    }
     fun change(option: Option, value: Int): Options {
         val next = option.normalize(value)
         if (option == Option.OperatorIdentity) return withOperator(operator.copy(enabled = next == 1))
         if (option == Option.SideKey) return withSideKey(sideKey.copy(enabled = next == 1))
-        return Options(if (next == option.default) values - option else values + (option to next), operator, sideKey, texts)
+        if (option == Option.InstallerRedirect) return withInstaller(installer.copy(enabled = next == 1))
+        return Options(if (next == option.default) values - option else values + (option to next), operator, sideKey, installer, artwork)
     }
 
     companion object {
         fun read(raw: Map<String, *>) = Options(buildMap {
             for (option in Option.entries) {
+                if (option == Option.OtaArtwork || option.needs.isEmpty()) continue
                 val n = option.read(raw)
-                if (option != Option.OperatorIdentity && option != Option.SideKey && n != option.default) put(option, n)
+                if (option != Option.OperatorIdentity && option != Option.SideKey && option != Option.InstallerRedirect && n != option.default) put(option, n)
             }
-        }, OperatorConfig.fromValues(raw), SideKeyConfig.fromValues(raw), TextOption.entries.mapNotNull { text ->
-            (raw[text.key] as? String)?.takeIf { it.isNotEmpty() && text.accepts(it) }?.let { text to it }
-        }.toMap())
+        }, OperatorConfig.fromValues(raw), SideKeyConfig.fromValues(raw), InstallerConfig.fromValues(raw), OtaArtwork.parse(raw[Option.OtaArtwork.key]))
     }
 }

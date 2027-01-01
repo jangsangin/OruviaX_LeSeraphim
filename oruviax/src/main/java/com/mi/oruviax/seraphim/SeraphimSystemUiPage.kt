@@ -22,7 +22,6 @@ import com.mi.oruviax.ui.FeatureDropdown
 import com.mi.oruviax.ui.FeatureSwitch
 import com.mi.oruviax.ui.LauncherSlider
 import com.mi.oruviax.ui.ONextBoxFeature
-import com.mi.oruviax.ui.OptionGroups
 import com.mi.oruviax.ui.PageColumn
 import com.mi.oruviax.ui.SearchAnchor
 import com.mi.oruviax.ui.Slot
@@ -81,47 +80,40 @@ internal fun rememberSeraphimRows(kit: UiKit, host: String): SeraphimRows {
     return SeraphimRows(kit, state, store, host)
 }
 
+/** The features of this fork, above upstream's System UI categories. */
 @Composable
-internal fun SeraphimSystemUiPage(kit: UiKit, open: (Page) -> Unit, back: () -> Unit) {
+internal fun SeraphimSystemUiRows(kit: UiKit, open: (Page) -> Unit) {
     val rows = rememberSeraphimRows(kit, Hosts.Ui)
-    kit.Frame(stringResource(ONextBoxFeature.SystemUi.title), back,
-        action = { SystemUiRestart(kit, rows.state) }, bottom = {}) { padding ->
-        kit.PageColumn(padding) {
-            Column(Modifier.testTag("featurePreview-${ONextBoxFeature.SystemUi.name}")) {
-                kit.Group(null, listOf<Slot>({
-                    kit.ExpandableRow(rows.state[SeraphimKeys.ControlCentre], header = {
-                        rows.Switch(SeraphimKeys.ControlCentre, R.string.control_centre_grid_title,
-                            R.string.control_centre_grid_summary)
-                    }, body = { ControlCentreRows(kit, rows) })
-                }))
-                kit.Group(null, listOf<Slot>({
-                    SearchAnchor(R.string.np_app_name) {
-                        kit.Item(stringResource(R.string.np_app_name), summary = stringResource(R.string.np_entry_summary),
-                            onClick = { open(Page.SeraphimNotiPanel) }, trailing = { kit.Chevron() })
-                    }
-                }, {
-                    SearchAnchor(R.string.soft_light_glass_title) {
-                        kit.Item(stringResource(R.string.soft_light_glass_title),
-                            summary = stringResource(R.string.soft_light_glass_summary),
-                            onClick = { open(Page.SeraphimGlass) }, trailing = { kit.Chevron() })
-                    }
-                }, {
-                    SearchAnchor(R.string.oled_black_title) {
-                        kit.Item(stringResource(R.string.oled_black_title),
-                            summary = stringResource(R.string.oled_black_enable_summary),
-                            onClick = { open(Page.SeraphimOledBlack) }, trailing = { kit.Chevron() })
-                    }
-                }))
-                OptionGroups(kit, ONextBoxFeature.SystemUi, open)
-                // They need no glass, so they are here and not on the glass page.
-                kit.Group(stringResource(R.string.cg_light_effects), listOf<Slot>(
-                    { rows.Switch(SeraphimKeys.GlassLightSpread, R.string.cg_light_spread) },
-                    { rows.Switch(SeraphimKeys.GlassSparkles, R.string.cg_slider_sparkles) },
-                    { rows.Switch(SeraphimKeys.GlassPlane, R.string.cg_plane_flight) },
-                ))
-            }
+    kit.Group(null, listOf<Slot>({
+        kit.ExpandableRow(rows.state[SeraphimKeys.ControlCentre], header = {
+            rows.Switch(SeraphimKeys.ControlCentre, R.string.control_centre_grid_title,
+                R.string.control_centre_grid_summary)
+        }, body = { ControlCentreRows(kit, rows) })
+    }))
+    kit.Group(null, listOf<Slot>({
+        SearchAnchor(R.string.np_app_name) {
+            kit.Item(stringResource(R.string.np_app_name), summary = stringResource(R.string.np_entry_summary),
+                onClick = { open(Page.SeraphimNotiPanel) }, trailing = { kit.Chevron() })
         }
-    }
+    }, {
+        SearchAnchor(R.string.soft_light_glass_title) {
+            kit.Item(stringResource(R.string.soft_light_glass_title),
+                summary = stringResource(R.string.soft_light_glass_summary),
+                onClick = { open(Page.SeraphimGlass) }, trailing = { kit.Chevron() })
+        }
+    }, {
+        SearchAnchor(R.string.oled_black_title) {
+            kit.Item(stringResource(R.string.oled_black_title),
+                summary = stringResource(R.string.oled_black_enable_summary),
+                onClick = { open(Page.SeraphimOledBlack) }, trailing = { kit.Chevron() })
+        }
+    }))
+    // They need no glass, so they are here and not on the glass page.
+    kit.Group(stringResource(R.string.cg_light_effects), listOf<Slot>(
+        { rows.Switch(SeraphimKeys.GlassLightSpread, R.string.cg_light_spread) },
+        { rows.Switch(SeraphimKeys.GlassSparkles, R.string.cg_slider_sparkles) },
+        { rows.Switch(SeraphimKeys.GlassPlane, R.string.cg_plane_flight) },
+    ))
 }
 
 @Composable
@@ -146,7 +138,7 @@ private fun ControlCentreRows(kit: UiKit, rows: SeraphimRows) {
     kit.JoinedRows(items)
 }
 
-/** SystemUI is not in upstream's restart list, so this page restarts it itself after a confirmation. */
+/** The glass pages follow this fork's own store, so they restart System UI themselves after a confirmation. */
 @Composable
 internal fun SystemUiRestart(kit: UiKit, state: SeraphimState) {
     val context = LocalContext.current

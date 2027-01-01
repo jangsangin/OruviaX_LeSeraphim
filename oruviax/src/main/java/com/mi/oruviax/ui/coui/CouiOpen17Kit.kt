@@ -238,6 +238,8 @@ internal object CouiOpen17Kit : UiKit {
             summary = dialog?.summary,
             negativeText = dialog?.cancel.orEmpty(),
             positiveText = dialog?.accept.orEmpty(),
+            positiveEnabled = dialog?.acceptEnabled == true,
+            destructive = dialog?.destructive == true,
             onDismissRequest = { dialog?.dismiss?.invoke() },
             onNegative = { dialog?.decline?.invoke() },
             onPositive = { dialog?.confirm?.invoke() },

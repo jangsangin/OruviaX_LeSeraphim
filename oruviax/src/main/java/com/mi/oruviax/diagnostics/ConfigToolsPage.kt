@@ -48,6 +48,7 @@ import com.mi.oruviax.ui.DialogSpec
 import com.mi.oruviax.ui.PageColumn
 import com.mi.oruviax.ui.Slot
 import com.mi.oruviax.ui.UiKit
+import com.mi.oruviax.ui.systemui.UiCatalog
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.CancellationException
@@ -405,7 +406,10 @@ private fun ConfigDiff(kit: UiKit, before: ConfigGroups, after: ConfigGroups, he
                 if (items.isEmpty()) add { kit.Item(stringResource(R.string.config_same)) }
                 for (change in items) add {
                     val key = change.key
-                    val name = labels[key]?.let { stringResource(it) }
+                    val name = labels[key]?.let { stringResource(it) } ?: UiCatalog.fields[key]?.let { item ->
+                        if (item.titleArg == null) stringResource(item.title)
+                        else stringResource(item.title, item.titleArg)
+                    }
                     val detail = "${configValue(change.before)} → ${configValue(change.after)}"
                     ConfigDisclosure(kit, name ?: key, detail, expanded == key,
                         toggle = { expanded = key.takeUnless { expanded == it } }) {

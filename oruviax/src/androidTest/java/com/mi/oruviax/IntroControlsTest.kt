@@ -20,6 +20,9 @@ import com.mi.oruviax.ui.AppLanguage
 import com.mi.oruviax.ui.Mode
 import com.mi.oruviax.ui.UiStyle
 import com.mi.oruviax.ui.intro.IntroPages
+import com.mi.oruviax.ui.intro.IntroStep
+import com.mi.oruviax.ui.intro.IntroTransferState
+import com.mi.oruviax.ui.intro.ImportPhase
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -28,6 +31,28 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class IntroControlsTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    @Test fun everySkinShowsAValidatedCountAndLetsTheUserAbandonTheImport() {
+        val sample = mutableStateOf(Appearance(style = UiStyle.ORUVIA))
+        val file = mutableStateOf(IntroTransferState())
+        rule.runOnUiThread {
+            rule.activity.setContent {
+                IntroPages(AppLanguage.System, sample.value, { IntroStep.Transfer.position }, true,
+                    {}, { sample.value.copy(style = it) }, {}, {}, { _, _ -> }, true, {}, file.value,
+                    { file.value = IntroTransferState(ImportPhase.Ready, 12) }, { file.value = IntroTransferState() })
+            }
+        }
+        for (style in listOf(UiStyle.ORUVIA, UiStyle.COUI, UiStyle.MD3E)) {
+            rule.runOnIdle { sample.value = sample.value.copy(style = style) }
+            rule.onNodeWithTag("introTransferChoose").assertIsEnabled().performClick()
+            rule.onNodeWithText(rule.activity.getString(R.string.intro_transfer_ready, 12)).assertIsDisplayed()
+            rule.onNodeWithTag("introTransferCancel").performScrollTo().performClick()
+            rule.onNodeWithTag("introTransferCancel").assertDoesNotExist()
+            rule.runOnIdle { file.value = IntroTransferState(ImportPhase.Invalid) }
+            rule.onNodeWithText(rule.activity.getString(R.string.intro_transfer_invalid)).assertIsDisplayed()
+            rule.runOnIdle { file.value = IntroTransferState() }
+        }
+    }
 
     @Test fun iconStepOnlyOffersAndPreviewsTheBackgroundOnCoui() {
         val settings = mutableStateOf(Appearance())
