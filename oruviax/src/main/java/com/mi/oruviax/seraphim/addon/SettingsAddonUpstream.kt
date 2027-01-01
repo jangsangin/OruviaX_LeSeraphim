@@ -1,5 +1,6 @@
 package com.mi.oruviax.seraphim.addon
 
+import com.mi.oruviax.FeatureAvailability
 import com.mi.oruviax.R
 import com.mi.oruviax.launcher.LauncherController
 import com.mi.oruviax.launcher.icons.IconOption
@@ -9,9 +10,12 @@ import com.mi.oruviax.launcher.launcherController
 import com.mi.oruviax.launcher.layout.DockCorners
 import com.mi.oruviax.launcher.layout.LayoutSettings
 import com.mi.oruviax.launcher.layout.SearchProvider
+import com.mi.oruviax.launcher.motion.MotionAmount
+import com.mi.oruviax.launcher.motion.MotionSwitch
 import com.mi.oruviax.launcher.pages.LeftScreen
 import com.mi.oruviax.launcher.recents.RecentSettings
 import com.mi.oruviax.scopes.Option
+import com.mi.oruviax.scopes.TextOption
 import com.mi.oruviax.scopes.appSettingsStore
 import com.mi.oruviax.scopes.clearLaunchRecords
 import com.mi.oruviax.scopes.densityStatus
@@ -22,6 +26,9 @@ import com.mi.oruviax.ui.ONextBoxFeature
 import com.mi.oruviax.ui.OptionRow
 import com.mi.oruviax.ui.gameSkinLabels
 import com.mi.oruviax.ui.iconOptionGroups
+import com.mi.oruviax.ui.installerApps
+import com.mi.oruviax.ui.installerName
+import com.mi.oruviax.ui.installerPackages
 import com.mi.oruviax.ui.keyLabels
 import com.mi.oruviax.ui.launcherRadius
 import com.mi.oruviax.ui.operatorCatalog
@@ -108,6 +115,26 @@ private suspend fun SettingsAddonPage.option(row: OptionRow) {
                     choice(status.key, label, labels, options[status], enabled = apps.editable(status)) { store.change(status, it) }
             }
         }
+        Option.Installer -> {
+            toggle()
+            if (options.on(key)) {
+                val apps = withContext(Dispatchers.IO) { installerApps(app) }
+                val packages = installerPackages(apps, options[TextOption.Installer])
+                choice(TextOption.Installer.key, s(R.string.installer_target), packages.map { name -> installerName(app, apps, name) },
+                    packages.indexOf(options[TextOption.Installer]), enabled = editable) {
+                    store.changeText(TextOption.Installer, packages[it])
+                }
+            }
+        }
+        Option.SettingsUpdateCard -> {
+            // Cutting the picture needs the app's own editor.
+            link(s(R.string.ota_art_choose), "", SettingsAddonMain.appIntent())
+            if (options[TextOption.UpdatePicture].isNotEmpty()) action(TextOption.UpdatePicture.key, s(R.string.ota_art_restore), enabled = editable) {
+                store.changeText(TextOption.UpdatePicture, "")
+                null
+            }
+            toggle()
+        }
         else -> toggle()
     }
 }
@@ -193,6 +220,7 @@ internal fun SettingsAddonPage.launcherMain() {
     page(C.PAGE_LAUNCHER_LAYOUT, s(R.string.desktop_category_layout))
     page(C.PAGE_LAUNCHER_ICONS, s(R.string.desktop_category_icons))
     page(C.PAGE_LAUNCHER_RECENTS, s(R.string.feature_group_recent_tasks))
+    if (FeatureAvailability.launcherMotion) page(C.PAGE_LAUNCHER_MOTION, s(R.string.launcher_ios_motion_title))
     page(C.PAGE_SERAPHIM_LAUNCHER, s(R.string.seraphim_launcher_title), s(R.string.seraphim_launcher_summary))
 }
 
@@ -317,6 +345,33 @@ internal suspend fun SettingsAddonPage.launcherRecents() {
             update { it.copy(radiusDp = if (n == original) -1 else n) }
         }
     }
+}
+
+internal fun SettingsAddonPage.launcherMotion() {
+    val prefs = launcher.motion
+    fun flag(key: MotionSwitch, title: Int, summary: Int? = null) =
+        toggle(title, prefs[key], summary) { on -> controller.updateMotion { it.with(key, on) } }
+    fun percent(key: MotionAmount, title: Int) =
+        amount(title, prefs[key], key.range, 100, "%") { n -> controller.updateMotion { it.with(key, n) } }
+    flag(MotionSwitch.Enabled, R.string.launcher_ios_motion_enable, R.string.launcher_ios_motion_summary)
+    if (!prefs.enabled) return
+    flag(MotionSwitch.Wallpaper, R.string.launcher_ios_static_wallpaper, R.string.launcher_ios_static_wallpaper_summary)
+    section(R.string.launcher_ios_shape_group)
+    flag(MotionSwitch.Bend, R.string.launcher_ios_genie, R.string.launcher_ios_genie_summary)
+    if (prefs[MotionSwitch.Bend]) {
+        flag(MotionSwitch.Open, R.string.launcher_ios_opening_apps)
+        flag(MotionSwitch.Close, R.string.launcher_ios_closing_apps)
+        if (prefs[MotionSwitch.Open] || prefs[MotionSwitch.Close]) percent(MotionAmount.Bend, R.string.launcher_ios_bend)
+    }
+    flag(MotionSwitch.Corners, R.string.launcher_ios_droplet_corners, R.string.launcher_ios_droplet_corners_summary)
+    flag(MotionSwitch.Widgets, R.string.launcher_ios_widgets, R.string.launcher_ios_widgets_summary)
+    section(R.string.launcher_ios_motion_apps)
+    percent(MotionAmount.Open, R.string.launcher_ios_open_speed)
+    percent(MotionAmount.Close, R.string.launcher_ios_close_speed)
+    flag(MotionSwitch.Bounce, R.string.launcher_ios_bounce, R.string.launcher_ios_bounce_summary)
+    if (prefs[MotionSwitch.Bounce]) percent(MotionAmount.Bounce, R.string.launcher_ios_bounce_strength)
+    section(R.string.launcher_ios_timing_group)
+    percent(MotionAmount.Time, R.string.launcher_ios_slow_motion)
 }
 
 internal suspend fun SettingsAddonPage.launcherHidden() {

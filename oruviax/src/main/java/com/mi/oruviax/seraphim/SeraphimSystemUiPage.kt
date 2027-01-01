@@ -22,6 +22,7 @@ import com.mi.oruviax.ui.FeatureDropdown
 import com.mi.oruviax.ui.FeatureSwitch
 import com.mi.oruviax.ui.LauncherSlider
 import com.mi.oruviax.ui.ONextBoxFeature
+import com.mi.oruviax.ui.OptionGroups
 import com.mi.oruviax.ui.PageColumn
 import com.mi.oruviax.ui.SearchAnchor
 import com.mi.oruviax.ui.Slot
@@ -111,6 +112,7 @@ internal fun SeraphimSystemUiPage(kit: UiKit, open: (Page) -> Unit, back: () -> 
                             onClick = { open(Page.SeraphimOledBlack) }, trailing = { kit.Chevron() })
                     }
                 }))
+                OptionGroups(kit, ONextBoxFeature.SystemUi, open)
                 // They need no glass, so they are here and not on the glass page.
                 kit.Group(stringResource(R.string.cg_light_effects), listOf<Slot>(
                     { rows.Switch(SeraphimKeys.GlassLightSpread, R.string.cg_light_spread) },

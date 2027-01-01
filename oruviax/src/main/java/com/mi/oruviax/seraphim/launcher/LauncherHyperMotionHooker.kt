@@ -1,5 +1,8 @@
 package com.mi.oruviax.seraphim.launcher
 
+import com.mi.oruviax.FeatureAvailability
+import com.mi.oruviax.launcher.LAUNCHER_GROUP
+import com.mi.oruviax.launcher.motion.MotionSwitch
 import com.mi.oruviax.seraphim.HookLog
 import com.mi.oruviax.seraphim.SystemUiHookActivation
 import android.animation.ValueAnimator
@@ -47,6 +50,11 @@ internal object LauncherHyperMotionHooker {
             .onFailure { HookLog.w(TAG, "Deoptimization unavailable: ${method.name}", it) }
     }
 
+    /** Both would set the spring of the same window. OruviaX's own motion goes first. */
+    private fun iosMotion() = FeatureAvailability.launcherMotion && runCatching {
+        ModernHookRuntime.remotePreferences(LAUNCHER_GROUP)?.getBoolean(MotionSwitch.Enabled.key, false) == true
+    }.getOrDefault(false)
+
     /** The spring setter takes (channel, stiffness, damping ratio) once per channel before each animation. */
     private fun hookWindow(loader: ClassLoader) {
         val type = loader.loadClass(TYPE)
@@ -66,7 +74,7 @@ internal object LauncherHyperMotionHooker {
         if (reversed == null || target == null) HookLog.w(TAG, "Spring details changed; using the screen centre")
 
         ModernHookRegistry.installFast("$TAG:window", setter) { chain ->
-            if (!Settings.active(Settings.WINDOW)) return@installFast chain.proceed()
+            if (!Settings.active(Settings.WINDOW) || iosMotion()) return@installFast chain.proceed()
             val owner = chain.thisObject
             var direction = direction(kind.get(owner)) ?: return@installFast chain.proceed()
             if (reversed?.getBoolean(owner) == true) direction = Direction.Opening

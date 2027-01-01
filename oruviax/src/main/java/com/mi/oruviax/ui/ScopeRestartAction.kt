@@ -73,7 +73,11 @@ internal enum class RestartTarget(val feature: ONextBoxFeature, val host: Target
     Pictorial(ONextBoxFeature.Pictorial, Target.Pictorial),
     QuickApp(ONextBoxFeature.QuickAppServices, Target.QuickApp),
     Translation(ONextBoxFeature.Translation, Target.Translation),
-    FileManager(ONextBoxFeature.FileManager, Target.FileManager);
+    FileManager(ONextBoxFeature.FileManager, Target.FileManager),
+    Gallery(ONextBoxFeature.Gallery, Target.Gallery),
+    Market(ONextBoxFeature.AppMarket, Target.Market),
+    AppDetail(ONextBoxFeature.AppInstaller, Target.AppDetail),
+    Google(ONextBoxFeature.Assistant, Target.Google);
 
     fun available(state: AppSettingsState) = state.connected && !state.saving && host.available(state.packages)
 }

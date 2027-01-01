@@ -2,6 +2,8 @@ package com.mi.oruviax.diagnostics
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
@@ -80,6 +82,7 @@ private fun configFailure(error: Throwable) = when (error) {
     is ConfigChanged -> R.string.config_changed
     is ConfigRollbackFailed -> R.string.config_rollback_error
     is ConfigScopeMissing -> R.string.config_scope_error
+    is BackupUnreadable -> R.string.config_import_error
     is ConfigCopyFailed -> R.string.config_copy_error
     else -> R.string.config_error
 }
@@ -133,6 +136,14 @@ internal fun ConfigToolsPage(kit: UiKit, snapshots: Boolean, back: () -> Unit) {
         }
     }
 
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) refresh(R.string.config_import_done) {
+            val text = checkNotNull(app.contentResolver.openInputStream(uri)).use { it.readNBytes(ONextBoxBackup.MAX_BYTES + 1) }
+            check(text.size <= ONextBoxBackup.MAX_BYTES)
+            ConfigTools.import(app, text.decodeToString())
+        }
+    }
+
     LaunchedEffect(snapshots) { refresh() }
     val data = report
     val chosen = data?.snapshots?.find { it.id == selected }
@@ -182,7 +193,7 @@ internal fun ConfigToolsPage(kit: UiKit, snapshots: Boolean, back: () -> Unit) {
                         !snapshots -> ConfigSync(kit, current, busy) { dialog = it }
                         shown.chosen == null -> ConfigList(kit, current, busy, select = { selected = it }, save = {
                             refresh(R.string.config_saved) { ConfigTools.save(app) }
-                        })
+                        }, import = { picker.launch(arrayOf("application/json", "text/*", "application/octet-stream")) })
                         else -> ConfigDetails(kit, current, shown.chosen, busy) { dialog = it }
                     }
                 }
@@ -211,10 +222,14 @@ internal fun ConfigToolsPage(kit: UiKit, snapshots: Boolean, back: () -> Unit) {
 }
 
 @Composable
-private fun ConfigList(kit: UiKit, data: ConfigReport, busy: Boolean, select: (Long) -> Unit, save: () -> Unit) {
+private fun ConfigList(kit: UiKit, data: ConfigReport, busy: Boolean, select: (Long) -> Unit, save: () -> Unit,
+    import: () -> Unit) {
     kit.Group(null, listOf<Slot>({
         kit.Item(stringResource(R.string.config_save), summary = stringResource(R.string.config_save_note),
             enabled = data.remote != null, onClick = { if (!busy) save() })
+    }, {
+        kit.Item(stringResource(R.string.config_import), summary = stringResource(R.string.config_import_note),
+            enabled = data.remote != null, onClick = { if (!busy) import() })
     }))
     kit.Group(stringResource(R.string.config_history), buildList<Slot> {
         if (data.snapshots.isEmpty()) add { kit.Item(stringResource(R.string.config_empty)) }

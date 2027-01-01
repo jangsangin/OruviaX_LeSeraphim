@@ -48,11 +48,13 @@ internal class AppSettingsStore(private val context: Context) {
         val value: Int,
         val operator: OperatorConfig? = null,
         val sideKey: SideKeyConfig? = null,
+        val texts: Map<TextOption, String> = emptyMap(),
     ) {
         fun matches(options: Options, key: Option) =
             options[key] == value &&
                 (operator == null || operator == options.operator) &&
-                (sideKey == null || sideKey == options.sideKey)
+                (sideKey == null || sideKey == options.sideKey) &&
+                texts.all { (text, chosen) -> options[text] == chosen }
     }
     private val pending = linkedMapOf<Option, Change>()
     private var recheck = false
@@ -79,7 +81,7 @@ internal class AppSettingsStore(private val context: Context) {
             pending.remove(Option.DensityValue)
             pending.remove(Option.DensityKeep)
         }
-        pending[key] = Change(key.normalize(value))
+        pending[key] = Change(key.normalize(value), texts = pending[key]?.texts.orEmpty())
         publish()
         drain()
     }
@@ -105,12 +107,22 @@ internal class AppSettingsStore(private val context: Context) {
         drain()
     }
 
+    /** The text is saved together with the switch it belongs to. */
+    @MainThread fun changeText(text: TextOption, value: String) {
+        val state = current.value
+        val key = text.owner
+        if (!state.editable(key) || !text.accepts(value) || state.options[text] == value) return
+        pending[key] = Change(state.options[key], texts = pending[key]?.texts.orEmpty() + (text to value))
+        publish()
+        drain()
+    }
+
     private fun publish() {
         var options = confirmed.options
         for ((key, change) in pending) options = when {
             change.operator != null -> options.withOperator(change.operator)
             change.sideKey != null -> options.withSideKey(change.sideKey)
-            else -> options.change(key, change.value)
+            else -> change.texts.entries.fold(options.change(key, change.value)) { now, (text, value) -> now.change(text, value) }
         }
         current.value = confirmed.copy(options = options, saving = pending.isNotEmpty())
     }
@@ -157,6 +169,7 @@ internal class AppSettingsStore(private val context: Context) {
         val sideKey = change.sideKey
         if (operator != null && old.options.operator != now.options.operator) return now
         if (sideKey != null && old.options.sideKey != now.options.sideKey) return now
+        if (change.texts.keys.any { old.options[it] != now.options[it] }) return now
         val desired = change.value
         val edit = file.edit()
         if (operator != null) {
@@ -177,6 +190,7 @@ internal class AppSettingsStore(private val context: Context) {
                 }
             }
         }
+        for ((text, value) in change.texts) if (value.isEmpty()) edit.remove(text.key) else edit.putString(text.key, value)
         densityRequest(context, key)?.let { edit.putString(DENSITY_REQUEST, it) }
         if (key == Option.Density) {
             edit.remove(Option.DensityValue.key)

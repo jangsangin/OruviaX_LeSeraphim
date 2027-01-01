@@ -49,6 +49,88 @@ private val sections = mapOf(
             Setting(Option.GameDeveloper, R.string.game_assistant_developer_title, R.string.game_assistant_developer_summary),
             Setting(Option.GameSkins, R.string.game_assistant_skins_title),
             Setting(Option.GameSkin, R.string.game_assistant_skin_title))),
+    ONextBoxFeature.Gallery to listOf(
+        Section(R.string.gallery_tools_group,
+            Setting(Option.GalleryRetouch, R.string.gallery_ai_retouch_title, R.string.gallery_ai_retouch_summary),
+            Setting(Option.GalleryCountdown, R.string.gallery_skip_delete_countdown, R.string.gallery_skip_delete_countdown_summary)),
+        Section(R.string.media_unlock_group_ai,
+            Setting(Option.GalleryAiEliminate, R.string.gallery_unlock_ai_eliminate),
+            Setting(Option.GalleryAiEliminateLocal, R.string.gallery_unlock_ai_eliminate_local),
+            Setting(Option.GalleryAiMatting, R.string.gallery_unlock_ai_matting),
+            Setting(Option.GalleryAiDeblur, R.string.gallery_unlock_ai_deblur),
+            Setting(Option.GalleryAiDereflection, R.string.gallery_unlock_ai_dereflection),
+            Setting(Option.GalleryAiLighting, R.string.gallery_unlock_ai_lighting),
+            Setting(Option.GalleryAiLightingLocal, R.string.gallery_unlock_ai_lighting_local),
+            Setting(Option.GalleryAiBestTake, R.string.gallery_unlock_ai_best_take),
+            Setting(Option.GalleryAiComposition, R.string.gallery_unlock_ai_composition),
+            Setting(Option.GalleryAiQuality, R.string.gallery_unlock_ai_quality),
+            Setting(Option.GalleryAiIdPhoto, R.string.gallery_unlock_ai_id_photo),
+            Setting(Option.GalleryPortraitBlur, R.string.gallery_unlock_portrait_blur),
+            Setting(Option.GalleryAiRealmeEliminate, R.string.gallery_unlock_ai_realme_eliminate),
+            Setting(Option.GalleryAiRealmeDeblur, R.string.gallery_unlock_ai_realme_deblur)),
+        Section(R.string.media_unlock_group_editing,
+            Setting(Option.GalleryCreationTab, R.string.gallery_unlock_creation_tab),
+            Setting(Option.GalleryGradientBlur, R.string.gallery_unlock_gradient_blur),
+            Setting(Option.GalleryGradientStroke, R.string.gallery_unlock_gradient_stroke),
+            Setting(Option.GalleryBeverageSticker, R.string.gallery_unlock_beverage_sticker),
+            Setting(Option.GalleryBlur, R.string.gallery_unlock_blur),
+            Setting(Option.GalleryCaption, R.string.gallery_unlock_caption),
+            Setting(Option.GalleryCollageLive, R.string.gallery_unlock_collage_live),
+            Setting(Option.GalleryCollageLiveSticker, R.string.gallery_unlock_collage_live_sticker),
+            Setting(Option.GalleryCollageMultilayer, R.string.gallery_unlock_collage_multilayer),
+            Setting(Option.GalleryCollagePopout, R.string.gallery_unlock_collage_popout),
+            Setting(Option.GalleryCollageDirection, R.string.gallery_unlock_collage_direction),
+            Setting(Option.GalleryCollageVideo, R.string.gallery_unlock_collage_video),
+            Setting(Option.GalleryLiveSticker, R.string.gallery_unlock_live_sticker),
+            Setting(Option.GalleryPalette, R.string.gallery_unlock_palette),
+            Setting(Option.GalleryProjectSave, R.string.gallery_unlock_project_save),
+            Setting(Option.GallerySidePane, R.string.gallery_unlock_side_pane),
+            Setting(Option.GalleryLightTheme, R.string.gallery_unlock_light_theme),
+            Setting(Option.GalleryThumbLine, R.string.gallery_unlock_thumb_line),
+            Setting(Option.GalleryMultiView, R.string.gallery_unlock_multi_view),
+            Setting(Option.GalleryVideoWallpaper, R.string.gallery_unlock_video_wallpaper),
+            Setting(Option.GalleryPlaybackSpeed, R.string.gallery_unlock_playback_speed),
+            Setting(Option.GalleryGif, R.string.gallery_unlock_gif)),
+        Section(R.string.media_unlock_group_live,
+            Setting(Option.GalleryLiveCreation, R.string.gallery_unlock_live_creation),
+            Setting(Option.GalleryLiveEdit, R.string.gallery_unlock_live_edit),
+            Setting(Option.GalleryLiveSlow, R.string.gallery_unlock_live_slow),
+            Setting(Option.GalleryLive4k, R.string.gallery_unlock_live_4k),
+            Setting(Option.GalleryLiveCover, R.string.gallery_unlock_live_cover),
+            Setting(Option.GalleryLiveDuration, R.string.gallery_unlock_live_duration),
+            Setting(Option.GalleryVideoToLive, R.string.gallery_unlock_video_to_live),
+            Setting(Option.GalleryRawEdit, R.string.gallery_unlock_raw_edit),
+            Setting(Option.GalleryLiveHeif, R.string.gallery_unlock_live_heif))),
+    ONextBoxFeature.AppMarket to listOf(
+        Section(R.string.feature_group_app_market_recommendations,
+            Setting(Option.MarketClean, R.string.feature_app_market_simplify_recommendations_title, R.string.feature_app_market_simplify_recommendations_summary)),
+        Section(R.string.feature_group_app_market_region,
+            Setting(Option.MarketRegion, R.string.feature_app_market_region_bypass_title, R.string.feature_app_market_region_bypass_summary))),
+    ONextBoxFeature.AppInstaller to listOf(Section(R.string.installer_cleanup_group,
+        Setting(Option.DetailScan, R.string.installer_skip_detection_title, R.string.installer_skip_detection_summary),
+        Setting(Option.DetailAds, R.string.installer_remove_ads_title, R.string.installer_remove_ads_summary),
+        Setting(Option.DetailNotice, R.string.installer_hide_collection_notice_title, R.string.installer_hide_collection_notice_summary),
+        Setting(Option.DetailNetwork, R.string.installer_block_network_title, R.string.installer_block_network_summary),
+        Setting(Option.VerifierAllow, R.string.stdsp_allow_install_title, R.string.stdsp_allow_install_summary))),
+    ONextBoxFeature.PackageInstaller to listOf(Section(R.string.installer_targets,
+        Setting(Option.Installer, R.string.installer_enable, R.string.installer_enable_summary),
+        Setting(Option.InstallerUninstall, R.string.installer_uninstall, R.string.installer_shared_uninstall_summary),
+        Setting(Option.InstallerSession, R.string.installer_session, R.string.installer_session_summary),
+        Setting(Option.InstallerSystem, R.string.installer_intercept_system, R.string.installer_intercept_system_summary),
+        Setting(Option.InstallerPolicy, R.string.installer_remove_default_policy, R.string.installer_remove_default_policy_summary))),
+    ONextBoxFeature.Assistant to group(
+        Setting(Option.AssistantPower, R.string.assistant_power_title, R.string.assistant_power_summary),
+        Setting(Option.AssistantChord, R.string.feature_assistant_international_power_chord_title, R.string.feature_assistant_international_power_chord_summary),
+        Setting(Option.AssistantCircle, R.string.assistant_circle_title, R.string.assistant_circle_summary),
+        Setting(Option.Hotword, R.string.feature_assistant_ok_google_compatibility_title, R.string.feature_assistant_ok_google_compatibility_summary)),
+    ONextBoxFeature.Settings to listOf(
+        Section(R.string.settings_home_group,
+            Setting(Option.SettingsGoogle, R.string.feature_settings_force_google_title, R.string.feature_settings_force_google_summary)),
+        Section(R.string.ota_art_section,
+            Setting(Option.SettingsUpdateCard, R.string.ota_art_hide))),
+    ONextBoxFeature.SystemUi to listOf(Section(R.string.feature_fluid_cloud_title,
+        Setting(Option.CloudMaterial, R.string.feature_fluid_cloud_material_title),
+        Setting(Option.CloudRecents, R.string.fluid_recents_title, R.string.fluid_recents_summary))),
     ONextBoxFeature.Wallpapers to listOf(
         Section(R.string.wallpaper_motion_group,
             Setting(Option.Wallpaper3D, R.string.wallpaper_3d_force_title, R.string.wallpaper_3d_force_summary),
@@ -239,17 +321,32 @@ private val Setting.parent get() = when (key) {
     Option.PermissionClear -> Option.PermissionAlways
     Option.GameSkin -> Option.GameSkins
     Option.WallpaperPercent -> Option.WallpaperMotion
+    Option.InstallerUninstall, Option.InstallerSession, Option.InstallerSystem, Option.InstallerPolicy -> Option.Installer
+    Option.AssistantChord -> Option.AssistantPower
     Option.DensityKeep, Option.DensityValue -> Option.Density
     else -> null
 }
 
 @Composable
 internal fun ScopedAppPage(kit: UiKit, feature: ONextBoxFeature, back: () -> Unit, open: (Page) -> Unit) {
+    val state by LocalContext.current.appSettingsStore.state.collectAsStateWithLifecycle()
+    val target = RestartTarget.entries.firstOrNull { it.feature == feature }
+    kit.Frame(stringResource(feature.title), back, action = {
+        if (target != null) ScopeRestartAction(kit, target, target.available(state))
+    }, bottom = {}) { padding ->
+        kit.PageColumn(padding) {
+            Column(Modifier.testTag("featurePreview-${feature.name}")) { OptionGroups(kit, feature, open) }
+        }
+    }
+}
+
+/** Every option of a feature in its groups, also for a page that has more than these. */
+@Composable
+internal fun OptionGroups(kit: UiKit, feature: ONextBoxFeature, open: (Page) -> Unit) {
     val context = LocalContext.current
     val store = context.appSettingsStore
     val state by store.state.collectAsStateWithLifecycle()
     val page = sections.getValue(feature)
-    val target = RestartTarget.entries.firstOrNull { it.feature == feature }
     val baseline = remember(store) { store.state.value.failures }
     LaunchedEffect(store) { if (!state.loaded) store.refresh() }
     LaunchedEffect(state.failures) {
@@ -305,6 +402,10 @@ internal fun ScopedAppPage(kit: UiKit, feature: ONextBoxFeature, back: () -> Uni
             return
         }
         val title = section.heading?.let { stringResource(it) }
+        if (section.items.first().key == Option.SettingsUpdateCard) {
+            CardPictureSettings(kit, title, state, store) { control(section.items.first()) }
+            return
+        }
         val rows = section.items.filter { it.parent == null }.map<Setting, Slot> { item ->
             {
                 val children = section.items.filter { it.parent == item.key }
@@ -316,7 +417,8 @@ internal fun ScopedAppPage(kit: UiKit, feature: ONextBoxFeature, back: () -> Uni
                     val expanded = state.options.on(item.key) &&
                         (item.key != Option.PermissionAlways || !state.options.on(Option.PermissionOld))
                     kit.ExpandableRow(expanded, header = { control(item) }, body = {
-                        kit.JoinedRows(children.map<Setting, Slot> { row -> { control(row) } })
+                        val choice = if (item.key == Option.Installer) listOf<Slot>({ InstallerChoice(kit, state, store) }) else emptyList()
+                        kit.JoinedRows(choice + children.map<Setting, Slot> { row -> { control(row) } })
                     })
                 }
             }
@@ -324,17 +426,8 @@ internal fun ScopedAppPage(kit: UiKit, feature: ONextBoxFeature, back: () -> Uni
         kit.Group(title, rows)
     }
 
-    kit.Frame(stringResource(feature.title), back, action = {
-        if (target != null) ScopeRestartAction(kit, target, target.available(state))
-    }, bottom = {}) { padding ->
-        kit.PageColumn(padding) {
-            Column(Modifier.testTag("featurePreview-${feature.name}")) {
-                if (feature == ONextBoxFeature.Esim) {
-                    EsimContent(kit, open) { page.forEach { section(it) } }
-                } else page.forEach { section(it) }
-            }
-        }
-    }
+    if (feature == ONextBoxFeature.Esim) EsimContent(kit, open) { page.forEach { section(it) } }
+    else page.forEach { section(it) }
 }
 
 internal val gameSkinLabels = listOf(

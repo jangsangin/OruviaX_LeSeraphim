@@ -33,6 +33,10 @@ internal class AppHost(api: XposedInterface, loader: ClassLoader, val name: Stri
     private var index: LayoutSymbols? = null
     val symbols: LayoutSymbols get() = index ?: LayoutSymbols(loader, checkNotNull(apk)).also { index = it }
     fun enabled(key: Option) = prefs.on(key)
+    /** A line in the module log of LSPosed, which is the only log the phone's owner can export. */
+    fun note(message: String, failure: Throwable? = null) {
+        runCatching { api.log(if (failure == null) Log.INFO else Log.WARN, "OruviaX-Scope", "$name · $message", failure) }
+    }
     fun deoptimize(method: Method) = bind("caller ${method.name}") { api.deoptimize(method) }
 
     private val initialized = mutableSetOf<Option>()
@@ -48,7 +52,7 @@ internal class AppHost(api: XposedInterface, loader: ClassLoader, val name: Stri
         bindFeature(label, *switches) {
             install()
             groups += label
-            Log.i("OruviaX-Scope", "$name · $label")
+            note(label)
         }
     }
     private val observers = mutableMapOf<Option, (Boolean) -> Unit>()
@@ -79,13 +83,26 @@ internal class AppHost(api: XposedInterface, loader: ClassLoader, val name: Stri
                 appLockDelaySystem()
                 systemRootDetection()
                 screenCaptureUnrestricted()
+                installerRouting()
+                assistantSystem()
                 if (FeatureAvailability.sideKey) sideKeySystem()
                 return
             }
             if (name == Hosts.Telephony) operatorPresentation()
             if (starting(Option.Night)) bindFeature("theme resources", Option.Night) { installNightTheme() }
+            installerCalls()
             when (name) {
-                Hosts.Controller, Hosts.ControllerAlt, Hosts.Settings, Hosts.Permission -> permissionOptions()
+                Hosts.Gallery -> galleryOptions()
+                Hosts.Market -> marketOptions()
+                Hosts.AppDetail -> appDetailOptions()
+                Hosts.Verifier -> verifierOptions()
+                Hosts.Google -> hotwordApp()
+                Hosts.Settings -> {
+                    permissionOptions()
+                    assistantSettings()
+                    settingsPages()
+                }
+                Hosts.Controller, Hosts.ControllerAlt, Hosts.Permission -> permissionOptions()
                 Hosts.SafeCenter -> appLockDelayMenu()
                 Hosts.Game -> gameOptions()
                 Hosts.Engineer -> engineerOptions()
@@ -97,6 +114,7 @@ internal class AppHost(api: XposedInterface, loader: ClassLoader, val name: Stri
                 com.mi.oruviax.launcher.LAUNCHER_PACKAGE -> {
                     quickAppOptions()
                     wallpaperOptions()
+                    assistantLauncher()
                 }
                 Hosts.Telephony -> {
                     mobileNetworkOptions()
@@ -125,6 +143,8 @@ internal class AppHost(api: XposedInterface, loader: ClassLoader, val name: Stri
                     bindFeature("recorder screen-off events", Option.Recording) { recorderEvents() }
                 Hosts.Aod -> if (starting(Option.AllDay)) bindFeature("panoramic setting", Option.AllDay) { aodSetting() }
                 Hosts.Ui -> {
+                    assistantUi()
+                    cloudOptions()
                     pictorialOptions()
                     wallpaperOptions()
                     if (FeatureAvailability.sideKey) sideKeySystemUi()

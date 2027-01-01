@@ -18,7 +18,8 @@ import kotlinx.coroutines.withContext
 internal val scopedAppPackages = setOf(Target.Desktop, Target.Phone, Target.Payment, Target.Theme, Target.Share,
     Target.Clones, Target.Battery, Target.Updater, Target.Traffic, Target.Weather,
     Target.Picker, Target.Shot, Target.Recorder, Target.Sidebar, Target.Aod,
-    Target.Game, Target.Wallpapers, Target.Engineer, Target.Pictorial, Target.QuickApp, Target.Translation, Target.FileManager).flatMap { it.names.toList() }.toSet()
+    Target.Game, Target.Wallpapers, Target.Engineer, Target.Pictorial, Target.QuickApp, Target.Translation, Target.FileManager,
+    Target.Gallery, Target.Market, Target.AppDetail, Target.Google).flatMap { it.names.toList() }.toSet()
 
 internal fun restartProcess(pkg: String, declared: String?, healthActivity: String?): String? = when {
     pkg !in scopedAppPackages -> null

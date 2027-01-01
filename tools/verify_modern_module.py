@@ -95,6 +95,11 @@ def verify(apk):
             b"com.coloros.filemanager",
             b"com.oplus.euicc",
             b"com.google.android.euicc",
+            b"com.coloros.gallery3d",
+            b"com.heytap.market",
+            b"com.oplus.appdetail",
+            b"com.oplus.stdsp",
+            b"com.google.android.googlequicksearchbox",
             # Added by the features in com.mi.oruviax.seraphim.
             b"com.oplus.safecenter",
             b"com.oplus.notificationmanager",

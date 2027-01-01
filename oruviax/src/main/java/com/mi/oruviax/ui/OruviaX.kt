@@ -124,7 +124,7 @@ internal fun OruviaX(
                     Page.EsimDiagnostics -> EsimDiagnosticsPage(kit, pop)
                     Page.SideKey -> SideKeyPage(kit, pop)
                     Page.PreviewSystemUi -> SeraphimSystemUiPage(kit, open, pop)
-                    Page.PreviewSettings -> SeraphimSettingsPage(kit, pop)
+                    Page.PreviewSettings -> SeraphimSettingsPage(kit, open, pop)
                     Page.SeraphimNotiPanel -> SeraphimNotiPanelPage(kit, pop)
                     Page.SeraphimLauncher -> SeraphimLauncherPage(kit, pop)
                     Page.SeraphimOledBlack -> OledBlackPage(kit, pop)

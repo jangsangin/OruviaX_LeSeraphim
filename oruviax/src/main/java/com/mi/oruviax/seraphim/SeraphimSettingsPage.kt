@@ -12,6 +12,7 @@ import com.mi.oruviax.R
 import com.mi.oruviax.scopes.Hosts
 import com.mi.oruviax.seraphim.refresh.SettingsRefreshRateSelectionRules as Selection
 import com.mi.oruviax.ui.ONextBoxFeature
+import com.mi.oruviax.ui.OptionGroups
 import com.mi.oruviax.ui.PageColumn
 import com.mi.oruviax.ui.Slot
 import com.mi.oruviax.ui.SmartTarget
@@ -20,7 +21,7 @@ import com.mi.oruviax.ui.navigation.Page
 
 /** Features of this fork inside the system Settings app. */
 @Composable
-internal fun SeraphimSettingsPage(kit: UiKit, back: () -> Unit) {
+internal fun SeraphimSettingsPage(kit: UiKit, open: (Page) -> Unit, back: () -> Unit) {
     val rows = rememberSeraphimRows(kit, Hosts.Settings)
     val context = LocalContext.current.applicationContext
     kit.Frame(stringResource(ONextBoxFeature.Settings.title), back, action = {}, bottom = {}) { padding ->
@@ -33,6 +34,7 @@ internal fun SeraphimSettingsPage(kit: UiKit, back: () -> Unit) {
                     rows.Switch(SeraphimKeys.Refresh165, R.string.feature_refresh_165_unlock_title,
                         R.string.feature_refresh_165_unlock_summary) { context.changeRefreshRate(SeraphimKeys.Refresh165, it) }
                 }))
+                OptionGroups(kit, ONextBoxFeature.Settings, open)
             }
         }
     }

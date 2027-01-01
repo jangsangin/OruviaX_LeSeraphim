@@ -16,6 +16,7 @@ import com.mi.oruviax.scopes.LEGACY_SETTINGS_ENTRY
 import com.mi.oruviax.scopes.Option
 import com.mi.oruviax.scopes.OperatorConfig
 import com.mi.oruviax.scopes.SideKeyConfig
+import com.mi.oruviax.scopes.TextOption
 import com.mi.oruviax.seraphim.SERAPHIM_GROUP
 import com.mi.oruviax.seraphim.SeraphimKeys
 import java.io.File
@@ -111,6 +112,7 @@ internal object ConfigTools {
                     change.key == LEGACY_SETTINGS_ENTRY -> Option.SettingsPosition
                     OperatorConfig.owns(change.key) -> Option.OperatorIdentity
                     SideKeyConfig.owns(change.key) -> Option.SideKey
+                    TextOption.owning(change.key) != null -> TextOption.entries.first { it.key == change.key }.owner
                     else -> Option.entries.first { it.key == change.key }
                 }
                 if (!key.needs.all { it.available(granted) }) throw ConfigScopeMissing()
@@ -158,6 +160,14 @@ internal object ConfigTools {
         verifyScope(current, desired)
         if (current != desired) files.save(current, backup = true)
         commit(context, current, desired, republish = false)
+    }
+
+    /** Adds the settings of an ONextBox backup to the current ones, which stay available as a snapshot. */
+    fun import(context: Context, text: String) = locked {
+        val current = readAll(context)
+        val found = ONextBoxBackup.read(text)
+        archive(context).save(current, backup = true)
+        commit(context, current, configGroups.associateWith { (current.getValue(it) + found.getValue(it)).toSortedMap() }, republish = false)
     }
 
     fun resync(context: Context, expected: ConfigReport) = locked {

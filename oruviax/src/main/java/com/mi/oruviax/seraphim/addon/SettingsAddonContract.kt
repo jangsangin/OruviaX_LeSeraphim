@@ -27,6 +27,7 @@ internal object SettingsAddonContract {
     const val PAGE_LAUNCHER_LAYOUT = "launcher:layout"
     const val PAGE_LAUNCHER_ICONS = "launcher:icons"
     const val PAGE_LAUNCHER_RECENTS = "launcher:recents"
+    const val PAGE_LAUNCHER_MOTION = "launcher:motion"
     const val PAGE_LAUNCHER_HIDDEN = "launcher:hidden"
     const val PAGE_SERAPHIM_LAUNCHER = "seraphim:launcher"
     const val PAGE_NOTI_PANEL = "seraphim:notipanel"

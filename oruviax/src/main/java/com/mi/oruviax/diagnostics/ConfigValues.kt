@@ -15,6 +15,7 @@ import com.mi.oruviax.scopes.LEGACY_SETTINGS_ENTRY
 import com.mi.oruviax.scopes.Option
 import com.mi.oruviax.scopes.OperatorConfig
 import com.mi.oruviax.scopes.SideKeyConfig
+import com.mi.oruviax.scopes.TextOption
 import com.mi.oruviax.scopes.gameSkins
 import com.mi.oruviax.seraphim.SERAPHIM_GROUP
 import com.mi.oruviax.seraphim.SeraphimKeys
@@ -65,6 +66,7 @@ internal object ConfigValuesPolicy {
         }
         APP_GROUP -> if (OperatorConfig.owns(key)) OperatorConfig.accepts(key, value)
         else if (SideKeyConfig.owns(key)) SideKeyConfig.accepts(key, value)
+        else if (TextOption.owning(key) != null) TextOption.owning(key)?.accepts(value)
         else if (key == LEGACY_SETTINGS_ENTRY) value is Boolean else options[key]?.let {
             if (it.isInteger) value is Int && (value in it.range || value == it.default) else value is Boolean
         }

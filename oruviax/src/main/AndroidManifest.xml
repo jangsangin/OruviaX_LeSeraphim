@@ -102,6 +102,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/update_paths" />
         </provider>
+        <!-- The picture of the update card, which the system Settings app draws. The provider checks its caller. -->
+        <provider
+            android:name=".scopes.CardPictureProvider"
+            android:authorities="${applicationId}.cardpicture"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
         <!-- Rows and writes of the pages drawn inside the system Settings app. The provider checks its caller. -->
         <provider
             android:name=".seraphim.addon.SettingsAddonProvider"

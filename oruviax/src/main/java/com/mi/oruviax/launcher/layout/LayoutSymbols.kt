@@ -45,10 +45,36 @@ internal class LayoutSymbols(private val loader: ClassLoader, private val apk: S
         }
     }
 
+    private fun session() = cache?.takeIf { it.generation == DiagnosticData.cacheGeneration }
+        ?: GuardDexCache.open(apk).also { cache = it }
+
+    /** Same cache for a search that is more than its anchors, such as callers or invocations. */
+    fun remember(label: String, search: () -> List<MethodData>): List<MethodData> {
+        val active = dex
+        val index = session().index
+        // One entry holds 64 descriptors. The last one is never full, so a lost entry reads as a miss.
+        val known = mutableListOf<MethodData>()
+        for (part in 0 until 8) {
+            val rows = index.resolve("@$label#$part") { signature ->
+                active.getMethodData(signature)?.takeIf { it.descriptor == signature }
+            } ?: break
+            known += rows
+            if (rows.size < 64) {
+                hits++
+                return known
+            }
+        }
+        misses++
+        val methods = search()
+        if (methods.isNotEmpty() && methods.size % 64 != 0 && methods.size < 512) methods.chunked(64).forEachIndexed { part, rows ->
+            runCatching { index.remember("@$label#$part", rows.map { it.descriptor }) }
+        }
+        return methods
+    }
+
     fun find(vararg anchors: String): List<MethodData> {
         val active = dex
-        val session = cache?.takeIf { it.generation == DiagnosticData.cacheGeneration }
-            ?: GuardDexCache.open(apk).also { cache = it }
+        val session = session()
         val key = anchors.joinToString("") { "${it.length}:$it" }
         DiagnosticData.trace("DexKit", "Resolving ${anchors.size} anchors · $hits cached · $misses scans")
         session.index.resolve(key) { signature ->
