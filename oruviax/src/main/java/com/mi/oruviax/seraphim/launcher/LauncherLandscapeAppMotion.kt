@@ -1,17 +1,16 @@
 package com.mi.oruviax.seraphim.launcher
 
+import com.mi.oruviax.launcher.icons.Call
+import com.mi.oruviax.seraphim.FeatureHost
+import com.mi.oruviax.seraphim.SeraphimHost
+import com.mi.oruviax.seraphim.SeraphimKeys
 import com.mi.oruviax.seraphim.HookLog
-import com.mi.oruviax.seraphim.SystemUiHookActivation
 import android.content.SharedPreferences
 import android.content.res.Resources
 import android.graphics.Matrix
 import android.graphics.Point
 import android.graphics.Rect
-import com.mi.oruviax.seraphim.launcher.LspConfig.LauncherFeature
-import com.mi.oruviax.seraphim.compat.ModernHookRegistry
-import com.mi.oruviax.seraphim.compat.ModernHookRuntime
-import com.mi.oruviax.seraphim.compat.ModernReflect
-import io.github.libxposed.api.XposedInterface
+import com.mi.oruviax.scopes.HostReflect
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.util.Collections
@@ -32,15 +31,9 @@ internal object LauncherLandscapeAppMotion {
     /** Only animations between an app and its icon. Recents has its own turned layout and keeps the stock conversion. */
     private val animation = ThreadLocal<Boolean>()
 
-    fun hook(loader: ClassLoader) {
-        SystemUiHookActivation.installReversible(
-            "launcher:landscape-app-motion", setOf(LauncherFeature.HomeRotation.key),
-            enabled = { LspConfig.isLauncherFeatureEnabledXposed(LauncherFeature.HomeRotation) },
-            legacyTarget = { false },
-        ) { install(loader) }
-    }
+    fun follow(app: SeraphimHost) = app.group("Landscape app motion", SeraphimKeys.HomeRotation) { install() }
 
-    private fun install(loader: ClassLoader) = runCatching {
+    private fun FeatureHost.install() = runCatching {
         val convert = LauncherDexResolver.method(loader, "landscape-window-to-home") { dex ->
             dex.findMethod { matcher {
                 usingStrings("applyWindowToHomeRotation: mDp is null, skip")
@@ -49,15 +42,15 @@ internal object LauncherLandscapeAppMotion {
             } }.single()
         }
         val scopes = buildList {
-            ModernReflect.findClass(HELPER, loader).declaredMethods
+            HostReflect.findClass(HELPER, loader).declaredMethods
                 .filterTo(this) { it.name == "startAppLaunchWindowAnim" || it.name == "startAppCloseWindowAnim" }
             for (name in listOf("SwipeToHomeAnimCreator", "SwipeToClientHomeAnimCreator", "SwipeBreakLaunchAnimCreator"))
-                ModernReflect.findClassIfExists("$CREATORS.$name\$Companion", loader)?.declaredMethods
+                HostReflect.findClassIfExists("$CREATORS.$name\$Companion", loader)?.declaredMethods
                     ?.filterTo(this) { it.name.startsWith("buildSpringAnimation") || it.name == "buildBreakOpenAnimation" }
         }.filterNot { it.isSynthetic || Modifier.isAbstract(it.modifiers) }
         check(scopes.isNotEmpty()) { "No app animation found" }
         scopes.forEachIndexed { index, method ->
-            install("scope:$index", method) { chain ->
+            replace(method) { chain ->
                 val previous = animation.get()
                 animation.set(true)
                 try { chain.proceed() } finally {
@@ -69,7 +62,7 @@ internal object LauncherLandscapeAppMotion {
         val own = convert.declaringClass.declaredFields
             .filter { it.type == Matrix::class.java && !Modifier.isStatic(it.modifiers) }
             .onEach { it.isAccessible = true }
-        install("convert", convert) { chain ->
+        replace(convert) { chain ->
             val matrix = chain.getArg(0) as? Matrix
             val turn = sideways[chain.thisObject]
             if (matrix != null && turn != null) {
@@ -81,10 +74,10 @@ internal object LauncherLandscapeAppMotion {
                     matrix.postConcat(Matrix().apply { setValues(turn) })
                     HookLog.i(TAG, "Portrait app turns to its icon in landscape")
                 }
-                return@install result
+                return@replace result
             }
             if (animation.get() != true || matrix == null || !LauncherLandscapeLayout.launcherLandscape() ||
-                own.any { it.get(chain.thisObject) === matrix }) return@install chain.proceed()
+                own.any { it.get(chain.thisObject) === matrix }) return@replace chain.proceed()
             val before = Matrix(matrix)
             val result = chain.proceed()
             if (turned(FloatArray(9).also(matrix::getValues))) {
@@ -93,7 +86,7 @@ internal object LauncherLandscapeAppMotion {
             }
             result
         }
-        runCatching { followFinger(loader, convert.declaringClass) }
+        runCatching { followFinger(convert.declaringClass) }
             .onFailure { HookLog.w(TAG, "App window does not follow the finger in landscape", it) }
         HookLog.i(TAG, "Landscape app motion ready: ${scopes.joinToString { "${it.declaringClass.simpleName}.${it.name}" }}")
     }.onFailure { HookLog.w(TAG, "Landscape app motion unavailable", it) }.let { }
@@ -108,8 +101,8 @@ internal object LauncherLandscapeAppMotion {
      * in front of the landscape home, so the drag has to work like on a portrait home (stock settings and profile) and
      * the turn to the home belongs to the animation to the icon.
      */
-    private fun followFinger(loader: ClassLoader, simulator: Class<*>) {
-        val profile = ModernReflect.findClass("com.android.launcher3.DeviceProfile", loader)
+    private fun FeatureHost.followFinger(simulator: Class<*>) {
+        val profile = HostReflect.findClass("com.android.launcher3.DeviceProfile", loader)
         val endpoints = LauncherDexResolver.method(loader, "landscape-swipe-endpoints") { dex ->
             dex.findMethod { matcher {
                 usingStrings("initTransitionEndpoints: scaleRangeDiff is 0")
@@ -151,12 +144,12 @@ internal object LauncherLandscapeAppMotion {
             field.type.isArray && fields(field.type.componentType!!).any { it.type == simulator }
         }
         val inHandle = fields(handles.type.componentType!!).single { it.type == simulator }
-        val handler = ModernReflect.findClass("com.android.launcher3.touch.PagedOrientationHandler", loader)
+        val handler = HostReflect.findClass("com.android.launcher3.touch.PagedOrientationHandler", loader)
         val portrait = handler.getField("PORTRAIT")
         val distance = handler.getMethod("getDistanceToBottomOfRect", profile, Rect::class.java)
         // The distance from an empty rectangle at the top is the height of the home.
         fun height(home: Any?) = distance.invoke(portrait.get(null), home, Rect()) as Int
-        install("endpoints", endpoints) { chain ->
+        replace(endpoints) { chain ->
             var upright: Any? = null
             runCatching {
                 val home = chain.getArg(0)
@@ -205,7 +198,7 @@ internal object LauncherLandscapeAppMotion {
             val replaced = upright
             if (replaced == null) chain.proceed() else chain.proceed(arrayOf(replaced))
         }
-        runCatching { separateTaskSizes(loader, profile) }
+        runCatching { separateTaskSizes(profile) }
             .onFailure { HookLog.w(TAG, "Task size of the swipe may be the one of recents", it) }
         HookLog.i(TAG, "Landscape swipe ready: ${endpoints.declaringClass.name}.${endpoints.name}, ${uncut.name}")
     }
@@ -214,7 +207,7 @@ internal object LauncherLandscapeAppMotion {
      * The launcher reuses the last task size for 16 ms, whatever profile it is asked for. Recents lays itself out in
      * landscape at the moment the swipe needs the portrait size, so neither may get the size of the other.
      */
-    private fun separateTaskSizes(loader: ClassLoader, profile: Class<*>) {
+    private fun FeatureHost.separateTaskSizes(profile: Class<*>) {
         val calculate = LauncherDexResolver.method(loader, "landscape-swipe-task-size") { dex ->
             dex.findMethod { matcher {
                 usingStrings("OplusBaseActivityInterface#calculateTaskSize")
@@ -225,7 +218,7 @@ internal object LauncherLandscapeAppMotion {
         val last = calculate.declaringClass.declaredFields
             .single { it.type == Rect::class.java && !Modifier.isStatic(it.modifiers) }.apply { isAccessible = true }
         val lastUpright = Collections.synchronizedMap(WeakHashMap<Any, Boolean>())
-        install("task-size", calculate) { chain ->
+        replace(calculate) { chain ->
             val asked = chain.getArg(1)
             val upright = asked != null && synchronized(uprights) { uprights.values.any { it === asked } }
             val owner = chain.thisObject
@@ -237,9 +230,9 @@ internal object LauncherLandscapeAppMotion {
     /** The profile of the same launcher on a portrait screen, made the way the launcher copies its profiles. */
     private fun uprightProfile(home: Any, homeRotation: Int): Any {
         val context = checkNotNull(LauncherLandscapeLayout.launcherContext()) { "No launcher" }
-        val builder = checkNotNull(ModernReflect.callMethod(home, "toBuilder", context))
+        val builder = checkNotNull(HostReflect.callMethod(home, "toBuilder", context))
         // A fresh copy of the bounds: screen and insets, usable size, rotation.
-        val bounds = checkNotNull(ModernReflect.getObjectField(builder, "mWindowBounds"))
+        val bounds = checkNotNull(HostReflect.getObjectField(builder, "mWindowBounds"))
         val parts = fields(bounds.javaClass).toList()
         val (first, second) = parts.filter { it.type == Rect::class.java }.map { it.get(bounds) as Rect }
         val (whole, insets) = if (first.width() >= second.width()) first to second else second to first
@@ -251,8 +244,8 @@ internal object LauncherLandscapeAppMotion {
         (parts.single { it.type == Point::class.java }.get(bounds) as Point)
             .set(width - insets.left - insets.right, height - insets.top - insets.bottom)
         parts.single { it.type == Int::class.javaPrimitiveType }.setInt(bounds, 0)
-        ModernReflect.callMethod(builder, "setTransposeLayoutWithOrientation")
-        return checkNotNull(ModernReflect.callMethod(builder, "build"))
+        HostReflect.callMethod(builder, "setTransposeLayoutWithOrientation")
+        return checkNotNull(HostReflect.callMethod(builder, "build"))
     }
 
     /** Insets (left, top, right, bottom) of a landscape home as they lie on the portrait display. */
@@ -303,9 +296,9 @@ internal object LauncherLandscapeAppMotion {
     internal fun turned(values: FloatArray): Boolean =
         values[Matrix.MSKEW_X] != 0f || values[Matrix.MSKEW_Y] != 0f || values[Matrix.MSCALE_X] < 0f
 
-    private fun install(name: String, method: Method, body: (XposedInterface.Chain) -> Any?) {
-        method.isAccessible = true
-        ModernHookRegistry.installFast("$TAG:$name", method, XposedInterface.Hooker { body(it) })
-        ModernHookRuntime.requireModule().deoptimize(method)
+    /** These methods also run from compiled callers, which have to go through the hook. */
+    private fun FeatureHost.replace(method: Method, body: (Call) -> Any?) {
+        around(method, body)
+        deoptimize(method)
     }
 }

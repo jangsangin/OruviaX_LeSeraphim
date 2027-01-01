@@ -18,6 +18,7 @@ import com.mi.oruviax.scopes.SideKeyConfig
 import com.mi.oruviax.scopes.SideKeyGesture
 import com.mi.oruviax.scopes.SideKeyRules
 import com.mi.oruviax.scopes.appSettingsStore
+import com.mi.oruviax.scopes.unavailable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.Collator
@@ -88,10 +89,8 @@ internal fun SideKeyPage(kit: UiKit, back: () -> Unit) {
                 kit.FeatureSwitch(
                     R.string.side_key_enable,
                     config.enabled,
-                    stringResource(
-                        if (!state.loaded || available) R.string.side_key_enable_summary
-                        else R.string.launcher_framework_unavailable,
-                    ),
+                    if (!state.loaded || available) stringResource(R.string.side_key_enable_summary)
+                    else state.unavailable(context, Option.SideKey),
                     available,
                 ) { checked -> update { it.copy(enabled = checked) } }
             }))

@@ -32,6 +32,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.view.animation.DecelerateInterpolator;
+import com.mi.oruviax.seraphim.HookLog;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -181,11 +182,11 @@ final class TileGrid extends ViewGroup {
     private boolean stockPressTried;
 
     private static void moduleLog(int priority, String message) {
-        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(priority, ControlCentreModule.TAG, message, null);
+        HookLog.write(priority, ControlCentreModule.TAG, message, null);
     }
 
     private static void moduleLog(int priority, String message, Throwable error) {
-        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(priority, ControlCentreModule.TAG, message, error);
+        HookLog.write(priority, ControlCentreModule.TAG, message, error);
     }
 
     /**
@@ -1535,7 +1536,7 @@ final class TileGrid extends ViewGroup {
     }
 
     private static void diag(String text) {
-        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(android.util.Log.INFO, ControlCentreModule.TAG,
+        HookLog.write(android.util.Log.INFO, ControlCentreModule.TAG,
                 text, null);
     }
 
@@ -2057,7 +2058,7 @@ final class TileGrid extends ViewGroup {
             anchor.set(left, top, left + anchorView.getWidth(), top + anchorView.getHeight());
             if (!previous.isEmpty() && (Math.abs(previous.left - anchor.left) > .5f
                     || Math.abs(previous.top - anchor.top) > .5f)) {
-                com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(android.util.Log.INFO,
+                HookLog.write(android.util.Log.INFO,
                         ControlCentreModule.TAG, "Folder close: closed spot moved by "
                         + Math.round(anchor.left - previous.left) + ", " + Math.round(anchor.top - previous.top)
                         + " px since it opened", null);
@@ -4888,7 +4889,7 @@ final class TileGrid extends ViewGroup {
         /** LSPosed log, once per tile size, when the stock radius would have put the resize grip inside the tile. */
         private void logGripCorner(TileLayout.Span span, float reported, float shape) {
             if (!editing || !gripCornerLogged.add(String.valueOf(span))) return;
-            com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(android.util.Log.INFO, ControlCentreModule.TAG,
+            HookLog.write(android.util.Log.INFO, ControlCentreModule.TAG,
                     "Resize grip: " + span + " stock radius " + Math.round(reported) + " px is past the tile outline ("
                     + Math.round(shape) + " px); grip follows the outline", null);
         }

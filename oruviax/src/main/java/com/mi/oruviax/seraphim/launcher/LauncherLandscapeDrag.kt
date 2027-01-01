@@ -1,5 +1,9 @@
 package com.mi.oruviax.seraphim.launcher
 
+import com.mi.oruviax.launcher.icons.Call
+import com.mi.oruviax.seraphim.FeatureHost
+import com.mi.oruviax.seraphim.argOrNull
+import com.mi.oruviax.seraphim.proceedCancelled
 import com.mi.oruviax.seraphim.HookLog
 import android.app.Activity
 import android.content.Context
@@ -9,10 +13,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import com.mi.oruviax.seraphim.launcher.LauncherRotationRules.Cell
-import com.mi.oruviax.seraphim.compat.HookCall
-import com.mi.oruviax.seraphim.compat.HookInterceptor
-import com.mi.oruviax.seraphim.compat.ModernHookBridge
-import com.mi.oruviax.seraphim.compat.ModernReflect
+import com.mi.oruviax.scopes.HostReflect
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -62,20 +63,19 @@ internal object LauncherLandscapeDrag {
     /** 페이지 → 저장된 글자. 배치할 때마다 설정 파일을 읽지 않게 함. */
     private val cache = HashMap<Int, String>()
 
-    fun install(loader: ClassLoader): Int {
+    fun install(host: FeatureHost): Int {
         // 홈 항목의 길게 누르기 처리. 이름이 바뀌는 클래스라 필드의 선언 형식으로 찾음 (값은 읽지 않음).
-        val listener = ModernReflect.findClass("com.android.launcher3.touch.ItemLongClickListener", loader)
+        val listener = HostReflect.findClass("com.android.launcher3.touch.ItemLongClickListener", host.loader)
             .getDeclaredField("INSTANCE_WORKSPACE").type
-        val longClick = ModernHookBridge.hookAllMethods(listener, "onLongClick", HookInterceptor(before = { call ->
+        val longClick = host.around(listener, "onLongClick") { call ->
             val view = call.argOrNull(0) as? View
-            if (view != null && LauncherLandscapeLayout.landscape(view) && begin(view)) call.result = true
-        }))
-        val touch = ModernHookBridge.hookAllMethods(ModernReflect.findClass("com.android.launcher3.OplusDragLayer", loader),
-            "dispatchTouchEvent", HookInterceptor(before = { call -> onTouch(call) }))
-        if (longClick.isEmpty() || touch.isEmpty()) {
-            HookLog.w(TAG, "Landscape drag: long press=${longClick.size}, touch=${touch.size}; icons cannot be moved in landscape")
+            if (view != null && LauncherLandscapeLayout.landscape(view) && begin(view)) true else call.proceed()
         }
-        return longClick.size + touch.size
+        val touch = host.around(host.require("com.android.launcher3.OplusDragLayer"), "dispatchTouchEvent", ::onTouch)
+        if (longClick == 0 || touch == 0) {
+            HookLog.w(TAG, "Landscape drag: long press=$longClick, touch=$touch; icons cannot be moved in landscape")
+        }
+        return longClick + touch
     }
 
     fun active() = drag != null
@@ -86,10 +86,10 @@ internal object LauncherLandscapeDrag {
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    private fun id(view: View): Int? = view.tag?.let { tag -> runCatching { ModernReflect.getIntField(tag, "id") }.getOrNull() }
+    private fun id(view: View): Int? = view.tag?.let { tag -> runCatching { HostReflect.getIntField(tag, "id") }.getOrNull() }
 
     private fun screenId(views: List<View>): Int? = views.firstNotNullOfOrNull { view ->
-        view.tag?.let { tag -> runCatching { ModernReflect.getIntField(tag, "screenId") }.getOrNull() }
+        view.tag?.let { tag -> runCatching { HostReflect.getIntField(tag, "screenId") }.getOrNull() }
     }
 
     /** 순정 순서 [slots] 에 옮기는 중이거나 저장된 자리를 입힘. [columns]×[rows] 는 가로 칸 수. */
@@ -197,19 +197,18 @@ internal object LauncherLandscapeDrag {
         return origin[0] + view.left + view.width / 2f to origin[1] + view.top + view.height / 2f
     }
 
-    private fun onTouch(call: HookCall) {
-        val current = drag ?: return
-        val event = call.argOrNull(0) as? MotionEvent ?: return
+    private fun onTouch(call: Call): Any? {
+        val current = drag ?: return call.proceed()
+        val event = call.argOrNull(0) as? MotionEvent ?: return call.proceed()
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 // 앞의 끝나는 신호를 받지 못한 경우.
                 finish(current, keep = false)
-                return
+                return call.proceed()
             }
             MotionEvent.ACTION_CANCEL -> {
                 finish(current, keep = false)
-                if (current.claimed) call.result = true
-                return
+                return if (current.claimed) true else call.proceed()
             }
         }
         if (current.grabX.isNaN()) {
@@ -221,15 +220,10 @@ internal object LauncherLandscapeDrag {
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP ->
                 if (event.actionMasked == MotionEvent.ACTION_UP || event.actionIndex == 0) finish(current, keep = true)
         }
-        if (current.claimed) {
-            call.result = true
-        } else {
-            // 눌린 아이콘과 페이지 넘기기에는 취소로 보여 앱이 열리거나 화면이 넘어가지 않음.
-            current.claimed = true
-            val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
-            call[0] = cancel
-            call.onExit { cancel.recycle() }
-        }
+        if (current.claimed) return true
+        // 눌린 아이콘과 페이지 넘기기에는 취소로 보여 앱이 열리거나 화면이 넘어가지 않음.
+        current.claimed = true
+        return call.proceedCancelled(event)
     }
 
     private fun follow(current: Drag, event: MotionEvent) {

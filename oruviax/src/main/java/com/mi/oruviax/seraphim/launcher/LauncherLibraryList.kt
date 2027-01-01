@@ -4,7 +4,7 @@ import com.mi.oruviax.seraphim.HookLog
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
-import com.mi.oruviax.seraphim.compat.ModernReflect
+import com.mi.oruviax.scopes.HostReflect
 
 /**
  * 세로 iOS 앱 보관함의 분류 목록이 스크롤 중 한 줄 순간이동하는 문제 (런처 17.6.5).
@@ -26,8 +26,8 @@ internal class LauncherLibraryList(private val recycler: ViewGroup) {
     /** 위치는 줄의 첫 항목 기준. top 은 여백을 포함한 화면 안 위치. */
     data class Row(val position: Int, val top: Int, val bottom: Int)
 
-    private val manager: Any? get() = ModernReflect.callMethod(recycler, "getLayoutManager")
-    private val scrollState: Int get() = ModernReflect.callMethod(recycler, "getScrollState") as Int
+    private val manager: Any? get() = HostReflect.callMethod(recycler, "getLayoutManager")
+    private val scrollState: Int get() = HostReflect.callMethod(recycler, "getScrollState") as Int
 
     fun owns(view: Any?): Boolean = view === recycler
     fun ownsManager(value: Any?): Boolean = value != null && value === manager
@@ -85,13 +85,13 @@ internal class LauncherLibraryList(private val recycler: ViewGroup) {
     }
 
     private fun removed(view: View): Boolean =
-        ModernReflect.callMethod(ModernReflect.callMethod(recycler, "getChildViewHolder", view), "isRemoved") == true
+        HostReflect.callMethod(HostReflect.callMethod(recycler, "getChildViewHolder", view), "isRemoved") == true
 
     private fun row(manager: Any, view: View): Row {
         val margins = view.layoutParams as? ViewGroup.MarginLayoutParams
-        return Row(ModernReflect.callMethod(manager, "getPosition", view) as Int,
-            ModernReflect.callMethod(manager, "getDecoratedTop", view) as Int - (margins?.topMargin ?: 0),
-            ModernReflect.callMethod(manager, "getDecoratedBottom", view) as Int + (margins?.bottomMargin ?: 0))
+        return Row(HostReflect.callMethod(manager, "getPosition", view) as Int,
+            HostReflect.callMethod(manager, "getDecoratedTop", view) as Int - (margins?.topMargin ?: 0),
+            HostReflect.callMethod(manager, "getDecoratedBottom", view) as Int + (margins?.bottomMargin ?: 0))
     }
 
     // ── 로그 ──
@@ -123,7 +123,7 @@ internal class LauncherLibraryList(private val recycler: ViewGroup) {
         val before = runCatching { firstRow(manager) }.getOrNull()
         val result = native()
         runCatching {
-            val same = before?.let { ModernReflect.callMethod(manager, "findViewByPosition", it.position) as? View }
+            val same = before?.let { HostReflect.callMethod(manager, "findViewByPosition", it.position) as? View }
                 ?.let { row(manager, it) }
             val moved = if (before != null && same != null) same.top - before.top else 0
             val now = SystemClock.uptimeMillis()

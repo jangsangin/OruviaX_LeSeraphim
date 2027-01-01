@@ -1,5 +1,11 @@
 package com.mi.oruviax.seraphim.launcher
 
+import com.mi.oruviax.launcher.icons.Call
+import com.mi.oruviax.seraphim.FeatureHost
+import com.mi.oruviax.seraphim.NamedHooks
+import com.mi.oruviax.seraphim.SeraphimKeys
+import com.mi.oruviax.seraphim.argOrNull
+import com.mi.oruviax.seraphim.proceedReplacing
 import com.mi.oruviax.seraphim.HookLog
 import android.app.Activity
 import android.content.Context
@@ -9,11 +15,7 @@ import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
-import com.mi.oruviax.seraphim.launcher.LspConfig.LauncherFeature
-import com.mi.oruviax.seraphim.compat.HookCall
-import com.mi.oruviax.seraphim.compat.HookInterceptor
-import com.mi.oruviax.seraphim.compat.ModernHookBridge
-import com.mi.oruviax.seraphim.compat.ModernReflect
+import com.mi.oruviax.scopes.HostReflect
 import java.lang.ref.WeakReference
 import java.lang.reflect.Field
 import java.lang.reflect.Method
@@ -31,6 +33,8 @@ import kotlin.math.roundToInt
  * - 가로에서는 편집 화면을 막고, 아이콘 옮기기는 순정 대신 [LauncherLandscapeDrag] 가 맡음 (세로 배치는 그대로).
  */
 internal object LauncherLandscapeLayout {
+    private const val LONG_CLICK = "com.android.launcher3.touch.ItemLongClickListener"
+    private const val STATE_MANAGER = "com.android.launcher3.statemanager.StateManager"
     private const val TAG = "OruviaX-Launcher"
     private const val SEARCH_WIDTH = 167
     private const val SEARCH_GAP = 32
@@ -63,7 +67,7 @@ internal object LauncherLandscapeLayout {
     private val savedPadding = Collections.synchronizedMap(WeakHashMap<View, IntArray>())
     /** 잘림을 막으려고 겹침 처리를 끈 뷰 → 원래 값. 세로로 돌아오면 되돌림. */
     private val unclipped = Collections.synchronizedMap(WeakHashMap<View, Boolean>())
-    @Volatile private var installedFor: ClassLoader? = null
+    @Volatile private var app: FeatureHost? = null
     @Volatile private var portrait: Portrait? = null
     @Volatile private var launcherRef: WeakReference<Activity>? = null
 
@@ -87,7 +91,9 @@ internal object LauncherLandscapeLayout {
     private var insetsField: Field? = null
     private val pinchClasses = Collections.synchronizedSet(HashSet<String>())
 
-    fun enabled() = LspConfig.isLauncherFeatureEnabledXposed(LauncherFeature.HomeRotation)
+    fun follow(host: FeatureHost) { app = host }
+
+    fun enabled() = app?.enabled(SeraphimKeys.HomeRotation) == true
 
     fun landscape(context: Context): Boolean =
         enabled() && context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -101,20 +107,18 @@ internal object LauncherLandscapeLayout {
     private fun isWorkspacePage(cellLayout: Any?): Boolean =
         cellLayout is View && workspaceClass?.isInstance(cellLayout.parent) == true
 
-    @Synchronized
-    fun install(loader: ClassLoader) {
-        if (installedFor === loader) return
+    fun install(host: FeatureHost) = with(host) {
         runCatching {
-            val lp = ModernReflect.findClass(LAYOUT_PARAMS, loader)
+            val lp = HostReflect.findClass(LAYOUT_PARAMS, loader)
             cellX = lp.getField("cellX"); cellY = lp.getField("cellY")
             spanX = lp.getField("cellHSpan"); spanY = lp.getField("cellVSpan")
             lpX = lp.getField("x"); lpY = lp.getField("y")
-            val workspace = ModernReflect.findClass(WORKSPACE, loader).also { workspaceClass = it }
-            val hotseat = ModernReflect.findClass(HOTSEAT, loader).also { hotseatClass = it }
-            val container = ModernReflect.findClass(CONTAINER, loader)
-            val cellLayout = ModernReflect.findClass(CELL_LAYOUT, loader)
-            val oplusCellLayout = ModernReflect.findClass(OPLUS_CELL_LAYOUT, loader)
-            folderIconClass = ModernReflect.findClassIfExists(FOLDER_ICON, loader)
+            val workspace = HostReflect.findClass(WORKSPACE, loader).also { workspaceClass = it }
+            val hotseat = HostReflect.findClass(HOTSEAT, loader).also { hotseatClass = it }
+            val container = HostReflect.findClass(CONTAINER, loader)
+            val cellLayout = HostReflect.findClass(CELL_LAYOUT, loader)
+            val oplusCellLayout = HostReflect.findClass(OPLUS_CELL_LAYOUT, loader)
+            folderIconClass = HostReflect.findClassIfExists(FOLDER_ICON, loader)
             fun Class<*>.member(name: String) = getDeclaredField(name).apply { isAccessible = true }
             countX = container.member("mCountX"); countY = container.member("mCountY")
             cellWidth = container.member("mCellWidth"); cellHeight = container.member("mCellHeight")
@@ -127,72 +131,62 @@ internal object LauncherLandscapeLayout {
             updateDockerBounds = runCatching {
                 hotseat.getDeclaredMethod("updateDockerBackgroundBounds").apply { isAccessible = true }
             }.getOrNull()
-            var count = 0
-            fun hook(type: Class<*>, name: String, before: ((HookCall) -> Unit)? = null, after: ((HookCall) -> Unit)? = null) {
-                val handles = ModernHookBridge.hookAllMethods(type, name, HookInterceptor(before, after))
-                if (handles.isEmpty()) HookLog.w(TAG, "Landscape layout: ${type.simpleName}.$name not found")
-                count += handles.size
-            }
+            val hooks = NamedHooks(this, TAG, "Landscape layout")
 
             // 홈 페이지
-            hook(oplusCellLayout, "setCellDimensionsInner", before = { usePortraitCell(it) })
-            hook(cellLayout, "onMeasure", before = { ensurePortraitCell(it.thisObject as? ViewGroup) })
-            hook(cellLayout, "onLayout", after = { afterPageLayout(it.thisObject as? ViewGroup) })
-            hook(container, "onLayout", before = { placeChildren(it.thisObject as? ViewGroup) })
+            hooks.around(OPLUS_CELL_LAYOUT, "setCellDimensionsInner") { usePortraitCell(it) }
+            hooks.before(CELL_LAYOUT, "onMeasure") { ensurePortraitCell(it.thisObject as? ViewGroup) }
+            hooks.after(CELL_LAYOUT, "onLayout") { call, _ -> afterPageLayout(call.thisObject as? ViewGroup) }
+            hooks.before(CONTAINER, "onLayout") { placeChildren(it.thisObject as? ViewGroup) }
             // 전환 중에 켜는 하드웨어 레이어는 페이지 크기의 그림판이라 위로 나간 부분이 잘림 → 가로에서는 켜지 않음.
-            count += ModernHookBridge.hookAllMethods(cellLayout, "enableHardwareLayer", HookInterceptor(before = { call ->
+            hooks.add(around(cellLayout, "enableHardwareLayer") { call ->
                 val page = call.thisObject as? View
-                if (page != null && call.argCount == 1 && landscape(page) && isWorkspacePage(page)) call[0] = false
-            })).size
-            hook(workspace, "setInsets", after = { padWorkspace(it.thisObject as? View) })
+                if (page != null && call.args.size == 1 && landscape(page) && isWorkspacePage(page)) call.proceedReplacing(0 to false)
+                else call.proceed()
+            })
+            hooks.after(WORKSPACE, "setInsets") { call, _ -> padWorkspace(call.thisObject as? View) }
             for (name in AREA_WIDGETS) {
-                val type = ModernReflect.findClassIfExists(name, loader) ?: continue
-                count += ModernHookBridge.hookAllMethods(type, "setScaleToFit", HookInterceptor(before = { call ->
+                val widget = type(name) ?: continue
+                hooks.add(around(widget, "setScaleToFit") { call ->
                     val scale = (call.thisObject as? View)?.let { scales[it] }
-                    if (scale != null && call.argCount == 1) call[0] = scale
-                })).size
+                    if (scale != null && call.args.size == 1) call.proceedReplacing(0 to scale) else call.proceed()
+                })
             }
 
             // 하단 바
-            hook(hotseat, "onMeasure", before = { prepareHotseat(it.thisObject as? ViewGroup) },
-                after = { measureHotseat(it.thisObject as? ViewGroup) })
-            hook(hotseat, "onLayout", after = { layoutHotseat(it.thisObject as? ViewGroup) })
-            hook(ModernReflect.findClass(DRAG_LAYER, loader), "onLayout", after = { layoutDragLayer(it.thisObject as? ViewGroup) })
-
-            hook(ModernReflect.findClass(DRAG_LAYER, loader), "dispatchTouchEvent", before = { call ->
+            hooks.before(HOTSEAT, "onMeasure") { prepareHotseat(it.thisObject as? ViewGroup) }
+            hooks.after(HOTSEAT, "onMeasure") { call, _ -> measureHotseat(call.thisObject as? ViewGroup) }
+            hooks.after(HOTSEAT, "onLayout") { call, _ -> layoutHotseat(call.thisObject as? ViewGroup) }
+            hooks.after(DRAG_LAYER, "onLayout") { call, _ -> layoutDragLayer(call.thisObject as? ViewGroup) }
+            hooks.before(DRAG_LAYER, "dispatchTouchEvent") { call ->
                 (call.argOrNull(0) as? android.view.MotionEvent)?.let(LauncherLandscapeSearch::onLayerTouch)
-            })
+            }
 
             // 가로에서는 순정 옮기기·편집 막기 (순정은 옮긴 칸을 세로 배치에 저장함)
-            ModernReflect.findClassIfExists("com.android.launcher3.touch.ItemLongClickListener", loader)?.let { type ->
-                hook(type, "canStartDrag", after = { call ->
-                    if ((call.argOrNull(0) as? Activity)?.let(::landscape) == true) call.result = false
-                })
+            if (type(LONG_CLICK) != null) hooks.around(LONG_CLICK, "canStartDrag") { call ->
+                val allowed = call.proceed()
+                if ((call.argOrNull(0) as? Activity)?.let(::landscape) == true) false else allowed
             }
-            ModernReflect.findClassIfExists("com.android.launcher3.statemanager.StateManager", loader)?.let { type ->
-                hook(type, "goToState", before = { call ->
-                    if (launcherLandscape() && call.argOrNull(0)?.let(::isEditState) == true) {
-                        logOnce("edit", "Landscape layout: home editing is blocked in landscape")
-                        call.result = null
-                    }
-                })
+            if (type(STATE_MANAGER) != null) hooks.around(STATE_MANAGER, "goToState") { call ->
+                if (launcherLandscape() && call.argOrNull(0)?.let(::isEditState) == true) {
+                    logOnce("edit", "Landscape layout: home editing is blocked in landscape")
+                    null
+                } else call.proceed()
             }
-            hook(ModernReflect.findClass("com.android.launcher3.OplusDragLayer", loader), "recreateControllers", after = { call ->
+            hooks.after("com.android.launcher3.OplusDragLayer", "recreateControllers") { call, _ ->
                 call.thisObject?.let { layer -> runCatching { blockPinch(layer) }
                     .onFailure { HookLog.w(TAG, "Landscape layout: pinch could not be blocked", it) } }
-            })
-            runCatching { count += LauncherLandscapeDrag.install(loader) }
+            }
+            runCatching { hooks.add(LauncherLandscapeDrag.install(this)) }
                 .onFailure { HookLog.w(TAG, "Landscape drag: hooks failed; icons cannot be moved in landscape", it) }
-            runCatching { count += LauncherLandscapeStatusBar.install(loader) }
+            runCatching { hooks.add(LauncherLandscapeStatusBar.install(this)) }
                 .onFailure { HookLog.w(TAG, "Landscape status bar: hooks failed", it) }
-            runCatching { count += LauncherLandscapeClock.install(loader) }
+            runCatching { hooks.add(LauncherLandscapeClock.install(this)) }
                 .onFailure { HookLog.w(TAG, "Rotation clock: hooks failed; the clock may flicker while turning", it) }
-            runCatching { count += LauncherLandscapeSwipe.install(loader) }
+            runCatching { hooks.add(LauncherLandscapeSwipe.install(this)) }
                 .onFailure { HookLog.w(TAG, "Landscape swipe: hooks failed; swipe up stays off in landscape", it) }
-                .onFailure { HookLog.w(TAG, "Landscape layout: pinch block could not be carried over", it) }
-            installedFor = loader
-            HookLog.i(TAG, "Landscape layout: hooks ok ($count)")
-            runCatching { LauncherLandscapeFolders.install(loader) }
+            HookLog.i(TAG, "Landscape layout: hooks ok (${hooks.count})")
+            runCatching { LauncherLandscapeFolders.install(this) }
                 .onFailure { HookLog.w(TAG, "Landscape folders: hooks failed; stock folders kept", it) }
         }.onFailure { HookLog.w(TAG, "Landscape layout: hooks failed; stock layout kept", it) }
     }
@@ -360,12 +354,11 @@ internal object LauncherLandscapeLayout {
 
     // ── 홈 페이지 ──
 
-    private fun usePortraitCell(call: HookCall) {
-        val cellLayout = call.thisObject as? View ?: return
-        if (call.argCount != 2 || !landscape(cellLayout) || !isWorkspacePage(cellLayout)) return
+    private fun usePortraitCell(call: Call): Any? {
+        val cellLayout = call.thisObject as? View
+        if (cellLayout == null || call.args.size != 2 || !landscape(cellLayout) || !isWorkspacePage(cellLayout)) return call.proceed()
         val home = portraitFor(cellLayout).home
-        call[0] = home.cellWidth
-        call[1] = home.cellHeight
+        return call.proceedReplacing(0 to home.cellWidth, 1 to home.cellHeight)
     }
 
     /** 칸 크기가 다른 길로 바뀌었어도(페이지 새로 만들기, 격자 변경) 측정 전에 세로 칸으로 맞춤. */
@@ -537,12 +530,12 @@ internal object LauncherLandscapeLayout {
 
     fun launcher(): Activity? = launcherRef?.get()
 
-    fun hotseat(): ViewGroup? = runCatching { ModernReflect.callMethod(launcherRef?.get(), "getHotseat") as? ViewGroup }.getOrNull()
+    fun hotseat(): ViewGroup? = runCatching { HostReflect.callMethod(launcherRef?.get(), "getHotseat") as? ViewGroup }.getOrNull()
 
     /** 지금 보이는 홈 페이지의 항목 묶음. */
     fun currentPage(): ViewGroup? = runCatching {
-        val workspace = ModernReflect.callMethod(launcherRef?.get(), "getWorkspace") as ViewGroup
-        container(workspace.getChildAt(ModernReflect.callMethod(workspace, "getCurrentPage") as Int) as ViewGroup)
+        val workspace = HostReflect.callMethod(launcherRef?.get(), "getWorkspace") as ViewGroup
+        container(workspace.getChildAt(HostReflect.callMethod(workspace, "getCurrentPage") as Int) as ViewGroup)
     }.getOrNull()
 
     /** 하단 바의 항목을 세로의 왼쪽부터. */
@@ -557,7 +550,7 @@ internal object LauncherLandscapeLayout {
      * 이름이 바뀌는 클래스라 런처가 만든 뒤에 모양으로 찾음.
      */
     private fun blockPinch(dragLayer: Any) {
-        val controllers = ModernReflect.getObjectField(dragLayer, "mControllers") as? Array<*> ?: return
+        val controllers = HostReflect.getObjectField(dragLayer, "mControllers") as? Array<*> ?: return
         for (controller in controllers) {
             val type = controller?.javaClass ?: continue
             if (isPinchController(type)) hookPinch(type)
@@ -570,18 +563,18 @@ internal object LauncherLandscapeLayout {
 
     private fun hookPinch(type: Class<*>) {
         if (!pinchClasses.add(type.name)) return
-        val handles = ModernHookBridge.hookAllMethods(type, PINCH_METHOD, HookInterceptor(before = { call ->
+        val count = app?.around(type, PINCH_METHOD) { call ->
             val event = call.argOrNull(0) as? android.view.MotionEvent
-            if (event != null && event.pointerCount >= 2 && launcherLandscape()) call.result = false
-        }))
-        HookLog.i(TAG, "Landscape layout: pinch blocked in landscape (${handles.size})")
+            if (event != null && event.pointerCount >= 2 && launcherLandscape()) false else call.proceed()
+        }
+        HookLog.i(TAG, "Landscape layout: pinch blocked in landscape ($count)")
     }
 
     private fun iconSize(view: View): Int? = runCatching {
         val launcher = launcherRef?.get() ?: return null
-        val profile = ModernReflect.callMethod(launcher, "getDeviceProfile") ?: return null
-        val sizes = ModernReflect.getObjectField(profile, "mWidgetSizeConfig") ?: return null
-        (ModernReflect.callMethod(sizes, "getBubbleIconSize") as? Int)?.takeIf { it in 1..view.resources.displayMetrics.widthPixels }
+        val profile = HostReflect.callMethod(launcher, "getDeviceProfile") ?: return null
+        val sizes = HostReflect.getObjectField(profile, "mWidgetSizeConfig") ?: return null
+        (HostReflect.callMethod(sizes, "getBubbleIconSize") as? Int)?.takeIf { it in 1..view.resources.displayMetrics.widthPixels }
     }.getOrNull()
 
     private fun applyScale(view: View, scale: Float) {
@@ -742,7 +735,7 @@ internal object LauncherLandscapeLayout {
             (SEARCH_WIDTH * LauncherLandscapeSearch.scale() * unit).roundToInt(), box.height)
         LauncherLandscapeFolders.arrangeLibraryFolders(dragLayer)
         val workspace = children.firstOrNull { workspaceClass?.isInstance(it) == true }
-        val indicator = workspace?.let { runCatching { ModernReflect.callMethod(it, "getPageIndicator") as? View }.getOrNull() }
+        val indicator = workspace?.let { runCatching { HostReflect.callMethod(it, "getPageIndicator") as? View }.getOrNull() }
         // 페이지 표시(알약)는 화면 밖으로 보냄. 세로 배치 때 순정이 제자리로 되돌림.
         // 홈 검색창은 LauncherLandscapeSearch 가 세로 모양으로 다시 배치함.
         if (indicator != null && indicator.parent === dragLayer) {

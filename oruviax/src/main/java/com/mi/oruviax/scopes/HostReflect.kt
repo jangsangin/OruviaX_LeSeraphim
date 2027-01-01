@@ -1,15 +1,14 @@
-package com.mi.oruviax.seraphim.compat
+package com.mi.oruviax.scopes
 
 import com.mi.oruviax.seraphim.HostClassLookup
-import io.github.libxposed.api.XposedInterface
 import java.lang.reflect.Constructor
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.util.concurrent.ConcurrentHashMap
 
-/** Reflection helpers required by OruviaX hook targets, with no legacy API dependency. */
-internal object ModernReflect {
+/** Looks up and calls members of the host app by name. Lookups are cached; nothing here installs a hook. */
+internal object HostReflect {
     private data class FieldKey(val targetClass: Class<*>, val fieldName: String)
 
     private data class MethodCandidate(val method: Method, val parameters: Array<Class<*>>, val isStatic: Boolean)
@@ -30,7 +29,7 @@ internal object ModernReflect {
         runCatching { findClass(name, classLoader) }.getOrNull()
 
     fun findClass(name: String, classLoader: ClassLoader?): Class<*> =
-        com.mi.oruviax.seraphim.HostClassLookup.load(name, false, classLoader)
+        HostClassLookup.load(name, false, classLoader)
 
     /** The given loader first, then the boot loader, then the system loader; duplicates are tried once. */
     fun hostLoaders(primary: ClassLoader?): List<ClassLoader?> =
@@ -82,50 +81,6 @@ internal object ModernReflect {
             )
         constructor.isAccessible = true
         return constructor.newInstance(*args)
-    }
-
-    fun findAndHookMethod(
-        targetClass: Class<*>,
-        methodName: String,
-        vararg parameterTypesAndCallback: Any?,
-    ): XposedInterfaceHandle {
-        val request = parseHookRequest(parameterTypesAndCallback, targetClass.classLoader)
-        val method = findMethodExact(targetClass, methodName, request.parameterTypes)
-        return XposedInterfaceHandle(ModernHookBridge.hookMethodFast(method, request.callback))
-    }
-
-    fun findAndHookMethod(
-        className: String,
-        classLoader: ClassLoader?,
-        methodName: String,
-        vararg parameterTypesAndCallback: Any?,
-    ): XposedInterfaceHandle {
-        val targetClass = findClass(className, classLoader)
-        val request = parseHookRequest(parameterTypesAndCallback, classLoader)
-        val method = findMethodExact(targetClass, methodName, request.parameterTypes)
-        return XposedInterfaceHandle(ModernHookBridge.hookMethodFast(method, request.callback))
-    }
-
-    /** Keeps the framework handle opaque to feature code. */
-    internal class XposedInterfaceHandle internal constructor(internal val value: Any)
-
-    private data class HookRequest(
-        val parameterTypes: Array<Class<*>>,
-        val callback: XposedInterface.Hooker,
-    )
-
-    private fun parseHookRequest(values: Array<out Any?>, loader: ClassLoader?): HookRequest {
-        require(values.isNotEmpty()) { "Hook callback is missing" }
-        val callback = values.last() as? XposedInterface.Hooker
-            ?: throw IllegalArgumentException("Last hook argument must be XposedInterface.Hooker")
-        val parameterTypes = values.dropLast(1).map { value ->
-            when (value) {
-                is Class<*> -> value
-                is String -> findClass(value, loader)
-                else -> throw IllegalArgumentException("Unsupported parameter type: $value")
-            }
-        }.toTypedArray()
-        return HookRequest(parameterTypes, callback)
     }
 
     internal fun findMethodExact(

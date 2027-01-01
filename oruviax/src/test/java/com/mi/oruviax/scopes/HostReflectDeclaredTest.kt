@@ -1,10 +1,10 @@
-package com.mi.oruviax.seraphim.compat
+package com.mi.oruviax.scopes
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
-class DeclaredMethodTest {
+class HostReflectDeclaredTest {
     open class Parent {
         fun inherited(): String = "parent"
     }
@@ -15,14 +15,14 @@ class DeclaredMethodTest {
 
     @Test
     fun findsAndOpensDeclaredMethod() {
-        val method = ModernReflect.findDeclaredMethodExact(Child::class.java, "declared")
+        val method = HostReflect.findDeclaredMethodExact(Child::class.java, "declared")
         assertEquals("child", method.invoke(Child()))
     }
 
     @Test
     fun doesNotSilentlyFallBackToParent() {
         assertThrows(NoSuchMethodException::class.java) {
-            ModernReflect.findDeclaredMethodExact(Child::class.java, "inherited")
+            HostReflect.findDeclaredMethodExact(Child::class.java, "inherited")
         }
     }
 }

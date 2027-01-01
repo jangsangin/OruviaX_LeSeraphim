@@ -18,6 +18,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 import android.util.Log;
+import com.mi.oruviax.seraphim.HookLog;
 import io.github.libxposed.api.XposedInterface.HookHandle;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Constructor;
@@ -302,7 +303,7 @@ final class NativeWidgets {
 
         /** Goes to the LSPosed module log (ColorOS drops the module's own logcat lines). */
         private static void diag(String message) {
-            com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG,
+            HookLog.write(Log.INFO, ControlCentreModule.TAG,
                     "Expanded media: " + message, null);
         }
 
@@ -396,7 +397,7 @@ final class NativeWidgets {
                             root.setTranslationY(root.getTranslationY() - shift[1]);
                             if (!mirrorShiftLogged) {
                                 mirrorShiftLogged = true;
-                                com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG,
+                                HookLog.write(Log.INFO, ControlCentreModule.TAG,
                                         "Brightness mirror: took the press shrink out of its place, "
                                                 + Math.round(shift[0]) + "," + Math.round(shift[1]) + " px", null);
                             }
@@ -405,7 +406,7 @@ final class NativeWidgets {
                     return result;
                 }));
             } catch (ReflectiveOperationException | LinkageError unavailable) {
-                com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.WARN, ControlCentreModule.TAG,
+                HookLog.write(Log.WARN, ControlCentreModule.TAG,
                         "Brightness mirror: press shrink fix unavailable", unavailable);
             }
         }

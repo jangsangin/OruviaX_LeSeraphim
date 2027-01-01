@@ -1,5 +1,7 @@
 package com.mi.oruviax.seraphim.launcher
 
+import com.mi.oruviax.seraphim.FeatureHost
+import com.mi.oruviax.seraphim.SeraphimKeys
 import com.mi.oruviax.seraphim.HookLog
 import android.app.WallpaperManager
 import android.graphics.Bitmap
@@ -10,8 +12,6 @@ import android.graphics.RectF
 import android.os.ParcelFileDescriptor
 import android.service.wallpaper.WallpaperService
 import android.view.WindowManager
-import com.mi.oruviax.seraphim.launcher.LspConfig.LauncherFeature
-import com.mi.oruviax.seraphim.compat.ModernHookRegistry
 import java.nio.ByteBuffer
 import java.util.Collections
 import java.util.WeakHashMap
@@ -29,11 +29,11 @@ internal object LandscapeWallpaperHooker {
     private val drawn = Collections.synchronizedMap(WeakHashMap<Any, Boolean>())
     private var last = ""
 
-    fun hook(loader: ClassLoader) {
+    fun install(host: FeatureHost) = with(host) {
         runCatching {
-            if (!LspConfig.isLauncherFeatureEnabledXposed(LauncherFeature.HomeRotation)) {
+            if (!enabled(SeraphimKeys.HomeRotation)) {
                 HookLog.i(TAG, "Landscape wallpaper skipped: home rotation is off")
-                return
+                return@with
             }
             val service = loader.loadClass(SERVICE)
             val engine = loader.loadClass("$SERVICE\$CanvasEngine")
@@ -44,13 +44,13 @@ internal object LandscapeWallpaperHooker {
             val changed = engine.getDeclaredMethod("onDisplayChanged", Int::class.javaPrimitiveType)
                 .apply { isAccessible = true }
 
-            ModernHookRegistry.installFast("$TAG:draw", draw) { chain ->
+            around(draw) { chain ->
                 val wallpaper = chain.thisObject as WallpaperService.Engine
                 val composed = runCatching { compose(wallpaper, chain.getArg(0) as Bitmap?) }
                     .onFailure { HookLog.w(TAG, "Landscape wallpaper not composed", it) }.getOrNull()
                 if (composed == null) chain.proceed() else chain.proceed(arrayOf<Any>(composed))
             }
-            ModernHookRegistry.installFast("$TAG:rotate", changed) { chain ->
+            around(changed) { chain ->
                 val result = chain.proceed()
                 runCatching {
                     val wallpaper = chain.thisObject as WallpaperService.Engine

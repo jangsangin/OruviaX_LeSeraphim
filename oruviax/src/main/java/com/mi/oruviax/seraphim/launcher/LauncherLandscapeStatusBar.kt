@@ -1,5 +1,10 @@
 package com.mi.oruviax.seraphim.launcher
 
+import com.mi.oruviax.launcher.icons.Call
+import com.mi.oruviax.seraphim.FeatureHost
+import com.mi.oruviax.seraphim.argOrNull
+import com.mi.oruviax.seraphim.proceedReplacing
+import com.mi.oruviax.seraphim.proceedCancelled
 import com.mi.oruviax.seraphim.HookLog
 import android.app.Activity
 import android.os.Build
@@ -8,10 +13,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowInsets
 import android.view.WindowInsetsController
-import com.mi.oruviax.seraphim.compat.HookCall
-import com.mi.oruviax.seraphim.compat.HookInterceptor
-import com.mi.oruviax.seraphim.compat.ModernHookBridge
-import com.mi.oruviax.seraphim.compat.ModernReflect
+import com.mi.oruviax.scopes.HostReflect
 import java.lang.ref.WeakReference
 import kotlin.math.abs
 
@@ -33,17 +35,15 @@ internal object LauncherLandscapeStatusBar {
     private class Pull(val down: MotionEvent, val controller: Any) { var claimed = false }
     private var pull: Pull? = null
 
-    fun install(loader: ClassLoader): Int {
+    fun install(host: FeatureHost): Int {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return 0
         // 순정은 화면 상태가 바뀔 때마다 여러 곳에서 상태 표시줄을 다시 보이게 하므로, 보이게 하는 함수 하나를 막음.
-        val show = ModernHookBridge.hookAllMethods(ModernReflect.findClass("android.view.InsetsController", loader), "show",
-            HookInterceptor(before = { call -> keepHidden(call) }))
-        val touch = ModernHookBridge.hookAllMethods(ModernReflect.findClass("com.android.launcher3.OplusDragLayer", loader),
-            "dispatchTouchEvent", HookInterceptor(before = { call -> onTouch(call) }))
-        if (show.isEmpty() || touch.isEmpty()) {
-            HookLog.w(TAG, "Landscape status bar: show=${show.size}, touch=${touch.size}")
+        val show = host.around(HostReflect.findClass("android.view.InsetsController", host.loader), "show", ::keepHidden)
+        val touch = host.around(host.require("com.android.launcher3.OplusDragLayer"), "dispatchTouchEvent", ::onTouch)
+        if (show == 0 || touch == 0) {
+            HookLog.w(TAG, "Landscape status bar: show=$show, touch=$touch")
         }
-        return show.size + touch.size
+        return show + touch
     }
 
     private fun wanted(launcher: Activity) =
@@ -74,32 +74,31 @@ internal object LauncherLandscapeStatusBar {
         if (hide != was) HookLog.i(TAG, "Landscape status bar: ${if (hide) "hidden" else "shown again"}")
     }
 
-    private fun keepHidden(call: HookCall) {
-        val launcher = hiddenFor?.get() ?: return
-        val types = call.argOrNull(0) as? Int ?: return
+    private fun keepHidden(call: Call): Any? {
+        val launcher = hiddenFor?.get() ?: return call.proceed()
+        val types = call.argOrNull(0) as? Int ?: return call.proceed()
         val status = WindowInsets.Type.statusBars()
-        if (types and status == 0 || !wanted(launcher) || launcher.window?.insetsController !== call.thisObject) return
+        if (types and status == 0 || !wanted(launcher) || launcher.window?.insetsController !== call.thisObject) return call.proceed()
         val rest = types and status.inv()
-        if (rest == 0) call.result = null else call[0] = rest
+        return if (rest == 0) null else call.proceedReplacing(0 to rest)
     }
 
     // ── 위쪽 끝에서 아래로 쓸기 ──
 
-    private fun onTouch(call: HookCall) {
-        val event = call.argOrNull(0) as? MotionEvent ?: return
+    private fun onTouch(call: Call): Any? {
+        val event = call.argOrNull(0) as? MotionEvent ?: return call.proceed()
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             drop()
-            val layer = call.thisObject as? View ?: return
+            val layer = call.thisObject as? View ?: return call.proceed()
             if (hidden() && event.y <= edge(layer)) controller(layer)?.let { pull = Pull(MotionEvent.obtain(event), it) }
-            return
+            return call.proceed()
         }
-        val current = pull ?: return
+        val current = pull ?: return call.proceed()
         val ended = event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL
         if (current.claimed) {
             send(current, event)
             if (ended) drop()
-            call.result = true
-            return
+            return true
         }
         val dx = event.x - current.down.x
         val dy = event.y - current.down.y
@@ -112,11 +111,10 @@ internal object LauncherLandscapeStatusBar {
                 send(current, current.down)
                 send(current, event)
                 // 눌린 아이콘과 목록에는 취소로 보임.
-                val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
-                call[0] = cancel
-                call.onExit { cancel.recycle() }
+                return call.proceedCancelled(event)
             }
         }
+        return call.proceed()
     }
 
     private fun drop() {
@@ -133,13 +131,13 @@ internal object LauncherLandscapeStatusBar {
     }
 
     private fun send(current: Pull, event: MotionEvent) {
-        runCatching { ModernReflect.callMethod(current.controller, "dispatchTouchEvent", event) }
+        runCatching { HostReflect.callMethod(current.controller, "dispatchTouchEvent", event) }
             .onFailure { HookLog.w(TAG, "Landscape status bar: pull down could not be passed on", it) }
     }
 
     /** 순정 홈 화면의 아래로 쓸기 처리. 이름이 바뀌는 클래스라 부모 이름으로 찾음. */
     private fun controller(layer: View): Any? = runCatching {
-        (ModernReflect.getObjectField(layer, "mControllers") as? Array<*>)?.firstOrNull { item ->
+        (HostReflect.getObjectField(layer, "mControllers") as? Array<*>)?.firstOrNull { item ->
             item != null && generateSequence<Class<*>>(item.javaClass) { it.superclass }.any { it.name == PULL_CONTROLLER }
         }
     }.getOrNull().also {

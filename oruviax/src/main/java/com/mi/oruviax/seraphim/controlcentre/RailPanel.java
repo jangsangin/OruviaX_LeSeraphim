@@ -9,6 +9,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+import com.mi.oruviax.seraphim.HookLog;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -255,7 +256,7 @@ final class RailPanel extends FrameLayout {
             where.append(" < ").append(stack[i].getClassName().replaceAll(".*\\.", "")).append('.')
                     .append(stack[i].getMethodName()).append(':').append(stack[i].getLineNumber());
         }
-        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(android.util.Log.INFO, ControlCentreModule.TAG,
+        HookLog.write(android.util.Log.INFO, ControlCentreModule.TAG,
                 message + where, null);
     }
 

@@ -15,7 +15,7 @@ import android.widget.RelativeLayout
 import android.widget.FrameLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import com.mi.oruviax.seraphim.compat.ModernReflect
+import com.mi.oruviax.scopes.HostReflect
 import java.lang.reflect.Modifier
 import org.json.JSONArray
 
@@ -39,7 +39,7 @@ internal class LauncherCategoryPanel(
         private set
     lateinit var store: Any
         private set
-    val drawerStore = requireNotNull(ModernReflect.callMethod(drawer, "getAppsStore"))
+    val drawerStore = requireNotNull(HostReflect.callMethod(drawer, "getAppsStore"))
     var active = false
         private set
     /** Fixed for the life of the panel: rotating closes this panel and opens a new one. */
@@ -79,7 +79,7 @@ internal class LauncherCategoryPanel(
     private var savedOrder: List<String>? = null
     private var orderChanged = false
     private var finishingFolders = false
-    private val bubbleClass = ModernReflect.findClass("com.android.launcher3.BubbleTextView", drawer.javaClass.classLoader)
+    private val bubbleClass = HostReflect.findClass("com.android.launcher3.BubbleTextView", drawer.javaClass.classLoader)
     private val globalLayoutListener = ViewTreeObserver.OnGlobalLayoutListener { layoutDirty = true }
     private val layoutListener = ViewTreeObserver.OnPreDrawListener {
         runCatching(beforeFrame).onFailure { HookLog.w("LauncherCategoryPage", "Home behind the library unavailable", it) }
@@ -93,7 +93,7 @@ internal class LauncherCategoryPanel(
                 (insets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0) != lastIme
             ) applyLayout()
             if (landscape) {
-                (ModernReflect.callMethod(apps, "getCategoryRecyclerView") as? ViewGroup)?.let(::pinLandscapeStart)
+                (HostReflect.callMethod(apps, "getCategoryRecyclerView") as? ViewGroup)?.let(::pinLandscapeStart)
                 syncLandscapeSearch()
                 scaleLandscapeCards()
             }
@@ -123,31 +123,31 @@ internal class LauncherCategoryPanel(
                 topBlur = LauncherCategoryTopBlur(activity)
                 contentParent.addView(topBlur, RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0))
             }
-            store = requireNotNull(ModernReflect.callMethod(apps, "getAppsStore"))
+            store = requireNotNull(HostReflect.callMethod(apps, "getAppsStore"))
             registerStore(store)
-            controller = ModernReflect.newInstance(drawerController.javaClass, activity)
-            val nativeTranslate = ModernReflect.getObjectField(drawerController, "mTranslateAppsView") as View
-            ModernReflect.setObjectField(controller, "mTranslateAppsView", requireNotNull(apps.findViewById<View>(nativeTranslate.id)))
-            val scrim = requireNotNull(ModernReflect.getObjectField(drawerController, "mScrimView"))
+            controller = HostReflect.newInstance(drawerController.javaClass, activity)
+            val nativeTranslate = HostReflect.getObjectField(drawerController, "mTranslateAppsView") as View
+            HostReflect.setObjectField(controller, "mTranslateAppsView", requireNotNull(apps.findViewById<View>(nativeTranslate.id)))
+            val scrim = requireNotNull(HostReflect.getObjectField(drawerController, "mScrimView"))
             val scrimVisibility = (scrim as View).visibility
-            try { ModernReflect.callMethod(controller, "setupViews", scrim, apps) }
+            try { HostReflect.callMethod(controller, "setupViews", scrim, apps) }
             finally { scrim.visibility = scrimVisibility }
             // Search attachment callbacks register their own data listener through the launcher entry.
-            ModernReflect.setObjectField(activity, "mAppsView", apps)
-            ModernReflect.setObjectField(activity, "mAllAppsController", controller)
+            HostReflect.setObjectField(activity, "mAppsView", apps)
+            HostReflect.setObjectField(activity, "mAllAppsController", controller)
             try { parent.addView(apps, parent.indexOfChild(drawer) + 1) }
             finally {
-                ModernReflect.setObjectField(activity, "mAppsView", drawer)
-                ModernReflect.setObjectField(activity, "mAllAppsController", drawerController)
+                HostReflect.setObjectField(activity, "mAppsView", drawer)
+                HostReflect.setObjectField(activity, "mAllAppsController", drawerController)
             }
-            val insets = Rect(ModernReflect.getObjectField(drawer, "mInsets") as Rect)
-            ModernReflect.callMethod(apps, "setInsets", insets)
+            val insets = Rect(HostReflect.getObjectField(drawer, "mInsets") as Rect)
+            HostReflect.callMethod(apps, "setInsets", insets)
             panelListeners.addAll(listeners().filter { listener -> before.none { it === listener } })
             panelListeners.forEach { listeners().remove(it) }
-            if (!landscape) list = (ModernReflect.callMethod(apps, "getCategoryRecyclerView") as? ViewGroup)?.let(::LauncherLibraryList)
+            if (!landscape) list = (HostReflect.callMethod(apps, "getCategoryRecyclerView") as? ViewGroup)?.let(::LauncherLibraryList)
             syncStore(drawerStore)
-            ModernReflect.callMethod(apps, "updateCategoryTabVisibility", true, false)
-            ModernReflect.callMethod(apps, "switchToTab", 1)
+            HostReflect.callMethod(apps, "updateCategoryTabVisibility", true, false)
+            HostReflect.callMethod(apps, "switchToTab", 1)
             applyLayout()
             apps.viewTreeObserver.addOnPreDrawListener(layoutListener)
             apps.viewTreeObserver.addOnGlobalLayoutListener(globalLayoutListener)
@@ -178,8 +178,8 @@ internal class LauncherCategoryPanel(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             activity.window.isNavigationBarContrastEnforced = false
         }
-        ModernReflect.setObjectField(activity, "mAppsView", apps)
-        ModernReflect.setObjectField(activity, "mAllAppsController", controller)
+        HostReflect.setObjectField(activity, "mAppsView", apps)
+        HostReflect.setObjectField(activity, "mAllAppsController", controller)
         drawerListeners.forEach { listeners().remove(it) }
         panelListeners.forEach { if (listeners().none { listener -> listener === it }) listeners().add(it) }
         drawer.visibility = View.INVISIBLE
@@ -190,8 +190,8 @@ internal class LauncherCategoryPanel(
         if (!active) return
         finishClosingFolders(force = true)
         // Restore the entry first so subsequent state handling uses the normal drawer.
-        ModernReflect.setObjectField(activity, "mAppsView", drawer)
-        ModernReflect.setObjectField(activity, "mAllAppsController", drawerController)
+        HostReflect.setObjectField(activity, "mAppsView", drawer)
+        HostReflect.setObjectField(activity, "mAllAppsController", drawerController)
         active = false
         activity.window.navigationBarColor = navigationColor
         activity.window.navigationBarDividerColor = navigationDividerColor
@@ -204,12 +204,12 @@ internal class LauncherCategoryPanel(
         apps.translationX = 0f
         apps.translationY = 0f
         drawer.visibility = drawerVisibility
-        remapHandlers(ModernReflect.getObjectField(manager, "mStateHandlers"))
+        remapHandlers(HostReflect.getObjectField(manager, "mStateHandlers"))
     }
 
     fun ownsFolder(folder: ViewGroup): Boolean {
         if (!active) return false
-        var icon = ModernReflect.getObjectField(folder, "mFolderIcon") as? View
+        var icon = HostReflect.getObjectField(folder, "mFolderIcon") as? View
         while (icon != null && icon !== apps) icon = icon.parent as? View
         return icon === apps
     }
@@ -221,10 +221,10 @@ internal class LauncherCategoryPanel(
             if (view is ViewGroup) for (index in 0 until view.childCount) collect(view.getChildAt(index))
         }
         collect(folder)
-        val extension = ModernReflect.getObjectField(folder, "sOPlusFolderExtV2")
-        val animation = extension?.let { ModernReflect.getObjectField(it, "mFolderAninatorManager") }
+        val extension = HostReflect.getObjectField(folder, "sOPlusFolderExtV2")
+        val animation = extension?.let { HostReflect.getObjectField(it, "mFolderAninatorManager") }
         if (animation != null) {
-            nodes.addAll((ModernReflect.getObjectField(animation, "mAllAnimIconBubbleTextView") as? List<*>)
+            nodes.addAll((HostReflect.getObjectField(animation, "mAllAnimIconBubbleTextView") as? List<*>)
                 .orEmpty().filterIsInstance<View>())
         }
         return nodes.distinct()
@@ -234,21 +234,21 @@ internal class LauncherCategoryPanel(
         stopLanding(folder)
         // Folder render nodes do not hide with their parent; detach them before exit.
         for (node in nodes) {
-            ModernReflect.callMethod(node, "setMultiNodeEnable", false, false, false)
-            ModernReflect.callMethod(node, "setOriginFancyDrawable", null)
+            HostReflect.callMethod(node, "setMultiNodeEnable", false, false, false)
+            HostReflect.callMethod(node, "setOriginFancyDrawable", null)
         }
         (folder.parent as? ViewGroup)?.removeView(folder)
-        val background = ModernReflect.getObjectField(apps, "mBackgroundAnimationManager")
+        val background = HostReflect.getObjectField(apps, "mBackgroundAnimationManager")
         if (background != null) {
-            ModernReflect.callMethod(background, "resetFolderAnimState")
-            ModernReflect.callMethod(background, "cancelFolderCloseSearchRelatedAnimAndResetToClosedState")
-            ModernReflect.setObjectField(background, "mBlur", 0f)
+            HostReflect.callMethod(background, "resetFolderAnimState")
+            HostReflect.callMethod(background, "cancelFolderCloseSearchRelatedAnimAndResetToClosedState")
+            HostReflect.setObjectField(background, "mBlur", 0f)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             view("apps_view_translate")?.setRenderEffect(null)
         }
         verticalParents.forEach { it.alpha = 1f }
-        val categories = ModernReflect.callMethod(apps, "getCategoryRecyclerView") as? ViewGroup
+        val categories = HostReflect.callMethod(apps, "getCategoryRecyclerView") as? ViewGroup
         // The cleanup above stops the zoom of the cards behind the folder; finish it instead of leaving a size step.
         val page = view("all_apps_content")
         val cards = categories?.let { list -> (0 until list.childCount).count { list.getChildAt(it).scaleX != 1f } } ?: 0
@@ -291,7 +291,7 @@ internal class LauncherCategoryPanel(
     fun animateFolder(folder: ViewGroup, animation: Any, closing: Boolean, native: () -> Any?): Any? {
         stopLanding()
         view("all_apps_content")?.animate()?.cancel()
-        val icons = ModernReflect.getObjectField(folder, "mFolderIcon") as? ViewGroup
+        val icons = HostReflect.getObjectField(folder, "mFolderIcon") as? ViewGroup
         val card = generateSequence(icons as? View) { it.parent as? View }.takeWhile { it !== apps }.firstOrNull(::isCard)
         val scale = card?.scaleX ?: 1f
         val shrink = closing && landscape && icons != null && card != null && scale > 0f && scale < 1f
@@ -305,24 +305,24 @@ internal class LauncherCategoryPanel(
             }
         } else native()
         // The edge fade is baked into the last drawing of the list.
-        (ModernReflect.getObjectField(animation, "mCategoryRecyclerView") as? View)?.invalidate()
+        (HostReflect.getObjectField(animation, "mCategoryRecyclerView") as? View)?.invalidate()
         if (shrink) runCatching { land(folder, animation, card, icons, scale) }
             .onFailure { HookLog.w("LauncherCategoryPage", "Folder landing size unavailable", it) }
         return result
     }
 
     private fun land(folder: ViewGroup, animation: Any, card: View, icons: ViewGroup, scale: Float) {
-        if (folder.parent == null || ModernReflect.getObjectField(folder, "mIsAnimatingClosed") != true) return
+        if (folder.parent == null || HostReflect.getObjectField(folder, "mIsAnimatingClosed") != true) return
         // The reduced animation scales the folder itself.
-        if ((ModernReflect.getObjectField(animation, "mLowAnimationForFolder") as? List<*>)?.isNotEmpty() == true) return
-        val contents = ModernReflect.getObjectField(ModernReflect.getObjectField(folder, "mInfo")!!, "contents") as List<*>
-        val stacked = contents.size > ModernReflect.callMethod(icons, "getMaxChildCount") as Int
+        if ((HostReflect.getObjectField(animation, "mLowAnimationForFolder") as? List<*>)?.isNotEmpty() == true) return
+        val contents = HostReflect.getObjectField(HostReflect.getObjectField(folder, "mInfo")!!, "contents") as List<*>
+        val stacked = contents.size > HostReflect.callMethod(icons, "getMaxChildCount") as Int
         val screen = IntArray(2)
         val x: Float
         val y: Float
         if (stacked) {
-            x = ModernReflect.callMethod(folder, "getCategoryIconLocationX") as Float
-            y = ModernReflect.callMethod(folder, "getCategoryIconLocationY") as Float
+            x = HostReflect.callMethod(folder, "getCategoryIconLocationX") as Float
+            y = HostReflect.callMethod(folder, "getCategoryIconLocationY") as Float
         } else {
             card.getLocationOnScreen(screen)
             x = screen[0] + card.pivotX * scale
@@ -344,7 +344,7 @@ internal class LauncherCategoryPanel(
     }
 
     private fun hasOpenFolder(): Boolean {
-        val dragLayer = ModernReflect.callMethod(activity, "getDragLayer") as ViewGroup
+        val dragLayer = HostReflect.callMethod(activity, "getDragLayer") as ViewGroup
         return (0 until dragLayer.childCount).map(dragLayer::getChildAt).any {
             it.javaClass.name == "com.android.launcher3.allapps.categoryfolder.CategoryFolder" && folderOpen(it)
         }
@@ -366,13 +366,13 @@ internal class LauncherCategoryPanel(
 
     /** 런처 17.5.4 의 CategoryFolder 에는 isOpen() 이 없음 → 필드를 먼저 보고, 없어도 보관함은 열리게 함. */
     private fun folderOpen(folder: View): Boolean =
-        runCatching { ModernReflect.getObjectField(folder, "mIsOpen") as? Boolean }.getOrNull()
-            ?: runCatching { ModernReflect.callMethod(folder, "isOpen") as? Boolean }.getOrNull()
+        runCatching { HostReflect.getObjectField(folder, "mIsOpen") as? Boolean }.getOrNull()
+            ?: runCatching { HostReflect.callMethod(folder, "isOpen") as? Boolean }.getOrNull()
             ?: false
 
     fun finishClosingFolders(force: Boolean = false) {
         if (!active || finishingFolders) return
-        val dragLayer = ModernReflect.callMethod(activity, "getDragLayer") as ViewGroup
+        val dragLayer = HostReflect.callMethod(activity, "getDragLayer") as ViewGroup
         val folders = (0 until dragLayer.childCount).map { dragLayer.getChildAt(it) }
             .filterIsInstance<ViewGroup>().filter {
                 it.javaClass.name == "com.android.launcher3.allapps.categoryfolder.CategoryFolder" && ownsFolder(it) &&
@@ -383,8 +383,8 @@ internal class LauncherCategoryPanel(
             modeScope.withDrawer {
                 for (folder in folders) {
                     val nodes = folderAnimationNodes(folder)
-                    ModernReflect.callMethod(folder, "resetFolderAnimator")
-                    if (folder.parent != null) ModernReflect.callMethod(folder, "close", false)
+                    HostReflect.callMethod(folder, "resetFolderAnimator")
+                    if (folder.parent != null) HostReflect.callMethod(folder, "close", false)
                     releaseClosedFolder(folder, nodes)
                 }
             }
@@ -409,15 +409,15 @@ internal class LauncherCategoryPanel(
         synchronizing = true
         try {
             // Use the original bound list when the normal drawer has no index.
-            val apps = ModernReflect.callMethod(source, if (source === drawerStore) "getAllApps" else "getApps") as Array<*>
-            val targetApps = ModernReflect.callMethod(target, "getAllApps") as Array<*>
+            val apps = HostReflect.callMethod(source, if (source === drawerStore) "getAllApps" else "getApps") as Array<*>
+            val targetApps = HostReflect.callMethod(target, "getAllApps") as Array<*>
             val count = apps.size
-            val flags = ModernReflect.getObjectField(source, "mModelFlags") as Int
-            val targetFlags = ModernReflect.getObjectField(target, "mModelFlags") as Int
+            val flags = HostReflect.getObjectField(source, "mModelFlags") as Int
+            val targetFlags = HostReflect.getObjectField(target, "mModelFlags") as Int
             if (LauncherCategoryPageRules.sameAppSnapshot(apps, targetApps, flags, targetFlags)) return
             // Sync installed apps only, not suggestions, queries, scroll position, or filter state.
-            if (target === store) modeScope.withDrawer { ModernReflect.callMethod(target, "setApps", apps, 0, count, flags) }
-            else ModernReflect.callMethod(target, "setApps", apps, 0, count, flags)
+            if (target === store) modeScope.withDrawer { HostReflect.callMethod(target, "setApps", apps, 0, count, flags) }
+            else HostReflect.callMethod(target, "setApps", apps, 0, count, flags)
         } finally {
             synchronizing = false
         }
@@ -425,14 +425,14 @@ internal class LauncherCategoryPanel(
 
     fun ensureCategories() {
         if (!::store.isInitialized || disposed) return
-        val list = requireNotNull(ModernReflect.callMethod(apps, "getAppsForCategory"))
-        val items = ModernReflect.callMethod(list, "getCategoryAdapterItems") as List<*>
-        val installed = ModernReflect.callMethod(store, "getApps") as Array<*>
+        val list = requireNotNull(HostReflect.callMethod(apps, "getAppsForCategory"))
+        val items = HostReflect.callMethod(list, "getCategoryAdapterItems") as List<*>
+        val installed = HostReflect.callMethod(store, "getApps") as Array<*>
         if (items.isEmpty() && installed.isNotEmpty()) {
             // Bind on first entry without waiting for delayed normal drawer notifications.
-            ModernReflect.callMethod(list, "invalidateCategoryDataFingerprint")
-            ModernReflect.setObjectField(list, "isNeedAnimation", false)
-            modeScope.withDrawer { ModernReflect.callMethod(list, "onAppsUpdated") }
+            HostReflect.callMethod(list, "invalidateCategoryDataFingerprint")
+            HostReflect.setObjectField(list, "isNeedAnimation", false)
+            modeScope.withDrawer { HostReflect.callMethod(list, "onAppsUpdated") }
         }
         HookLog.d("LauncherCategoryPage", "Category content: apps=${installed.size}, groups=${items.size}")
     }
@@ -455,7 +455,7 @@ internal class LauncherCategoryPanel(
     fun prepareHorizontalEntry() {
         applyLayout()
         // Bring the palette in with search instead of waiting for the native vertical drawer to finish.
-        modeScope.withDrawer { ModernReflect.callMethod(controller, "initColorFilter", 0f) }
+        modeScope.withDrawer { HostReflect.callMethod(controller, "initColorFilter", 0f) }
     }
 
     private fun clampVerticalTransforms() {
@@ -507,10 +507,10 @@ internal class LauncherCategoryPanel(
             params.marginStart = 0
             params.marginEnd = 0
             search.layoutParams = params
-            ModernReflect.callMethod(search, "resetColorFilter", false)
+            HostReflect.callMethod(search, "resetColorFilter", false)
         }
         val insets = ViewCompat.getRootWindowInsets(apps)
-        val status = insets?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: (ModernReflect.getObjectField(apps, "mInsets") as Rect).top
+        val status = insets?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: (HostReflect.getObjectField(apps, "mInsets") as Rect).top
         val navigation = insets?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
         val ime = insets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
         val rootTop = windowTop(apps)
@@ -568,11 +568,11 @@ internal class LauncherCategoryPanel(
         }
         // Remove list padding reserved for the old tabs and bottom search bar.
         val recyclers = listOfNotNull(
-            ModernReflect.callMethod(apps, "getCategoryRecyclerView"),
-            ModernReflect.callMethod(apps, "getMainRecyclerView"),
+            HostReflect.callMethod(apps, "getCategoryRecyclerView"),
+            HostReflect.callMethod(apps, "getMainRecyclerView"),
             view("apps_list_view_search"), view("apps_list_view_search_animate"),
         )
-        val category = ModernReflect.callMethod(apps, "getCategoryRecyclerView") as? ViewGroup
+        val category = HostReflect.callMethod(apps, "getCategoryRecyclerView") as? ViewGroup
         if (landscape && category != null) layoutLandscapeCards(category)
         for (recycler in recyclers) {
             val view = recycler as? ViewGroup ?: continue
@@ -628,7 +628,7 @@ internal class LauncherCategoryPanel(
             recycler.clipChildren = true
             // Keep the native color-switch spring and align its pivot with the top palette.
             val pivot = layout.searchTop + rowHeight / 2f - pageTop
-            ModernReflect.setObjectField(colors, "serachContainerCenterHeight", page.height - pivot)
+            HostReflect.setObjectField(colors, "serachContainerCenterHeight", page.height - pivot)
             page.pivotY = pivot
         }
     }
@@ -647,9 +647,9 @@ internal class LauncherCategoryPanel(
         }
         recycler.clipToPadding = false
         recycler.clipChildren = false
-        val manager = ModernReflect.callMethod(recycler, "getLayoutManager") ?: return
+        val manager = HostReflect.callMethod(recycler, "getLayoutManager") ?: return
         // 0 = HORIZONTAL
-        if (ModernReflect.callMethod(manager, "getOrientation") != 0) ModernReflect.callMethod(manager, "setOrientation", 0)
+        if (HostReflect.callMethod(manager, "getOrientation") != 0) HostReflect.callMethod(manager, "setOrientation", 0)
         if (cards == next) return
         cards = next
         pinStart = 8
@@ -660,7 +660,7 @@ internal class LauncherCategoryPanel(
     }
 
     fun ownsLayoutManager(manager: Any?): Boolean = landscape && ::apps.isInitialized && cards != null &&
-        manager === ModernReflect.callMethod(ModernReflect.callMethod(apps, "getCategoryRecyclerView"), "getLayoutManager")
+        manager === HostReflect.callMethod(HostReflect.callMethod(apps, "getCategoryRecyclerView"), "getLayoutManager")
 
     /** Top of a card in the sideways list, or null for the empty header and footer. */
     fun landscapeCardTop(card: View, top: Int): Int? {
@@ -721,7 +721,7 @@ internal class LauncherCategoryPanel(
         val cards = cards ?: return
         val scale = LauncherCategoryPageRules.landscapeCardScale(cards, cardHeight)
         if (scale == 1f) return
-        val recycler = ModernReflect.callMethod(apps, "getCategoryRecyclerView") as? ViewGroup ?: return
+        val recycler = HostReflect.callMethod(apps, "getCategoryRecyclerView") as? ViewGroup ?: return
         for (index in 0 until recycler.childCount) {
             val card = recycler.getChildAt(index)
             // Any other value belongs to a running native animation.
@@ -739,22 +739,22 @@ internal class LauncherCategoryPanel(
      */
     private fun pinLandscapeStart(recycler: ViewGroup) {
         if (pinStart <= 0 || recycler.childCount == 0) return
-        if (ModernReflect.callMethod(recycler, "getScrollState") != 0) {
+        if (HostReflect.callMethod(recycler, "getScrollState") != 0) {
             pinStart = 0
             return
         }
         if (!recycler.canScrollHorizontally(-1)) return
         pinStart--
         HookLog.i("LauncherCategoryPage", "Landscape library: moved to its start, first=${recycler.getChildAt(0).left}, padding=${recycler.paddingLeft}")
-        ModernReflect.callMethod(recycler, "scrollToPosition", 0)
+        HostReflect.callMethod(recycler, "scrollToPosition", 0)
     }
 
     /** How far the list has moved from its start, as far as it matters for the button (then the button is off screen). */
     private fun landscapeScroll(): Int {
-        val recycler = ModernReflect.callMethod(apps, "getCategoryRecyclerView") as? ViewGroup ?: return 0
+        val recycler = HostReflect.callMethod(apps, "getCategoryRecyclerView") as? ViewGroup ?: return 0
         if (recycler.childCount == 0 || !recycler.canScrollHorizontally(-1)) return 0
         val first = (0 until recycler.childCount).map(recycler::getChildAt)
-            .firstOrNull { ModernReflect.callMethod(recycler, "getChildAdapterPosition", it) == 0 } ?: return recycler.paddingLeft
+            .firstOrNull { HostReflect.callMethod(recycler, "getChildAdapterPosition", it) == 0 } ?: return recycler.paddingLeft
         return (recycler.paddingLeft - first.left).coerceIn(0, recycler.paddingLeft)
     }
 
@@ -764,8 +764,8 @@ internal class LauncherCategoryPanel(
         val bar = view("drawer_search_container_bg") ?: return
         val button = view("color_filter_container_view") ?: return
         if (row.width <= 0) return
-        val hasButton = ModernReflect.callMethod(button, "getColorFilterEnabled") == true
-        val searching = !hasButton || ModernReflect.callMethod(apps, "hasEnterSearchMode") == true
+        val hasButton = HostReflect.callMethod(button, "getColorFilterEnabled") == true
+        val searching = !hasButton || HostReflect.callMethod(apps, "hasEnterSearchMode") == true
         if (searching != searchOpen) {
             val opened = searchOpen == false && searching
             searchOpen = searching
@@ -774,7 +774,7 @@ internal class LauncherCategoryPanel(
             if (opened) row.animate().alpha(1f).setDuration(200).start()
             HookLog.i("LauncherCategoryPage", "Landscape search open=$searching, button=$hasButton")
         }
-        val size = ModernReflect.callMethod(button, "getMainBtnWidth") as Int
+        val size = HostReflect.callMethod(button, "getMainBtnWidth") as Int
         val rest = (cards?.buttonLeft ?: return) - (row.left + button.right - button.paddingRight - size)
         // The button belongs to the strip before the first card and moves away with it, so it never covers a card.
         val rowX = if (searching) 0f else (rest - landscapeScroll()).toFloat()
@@ -797,32 +797,32 @@ internal class LauncherCategoryPanel(
         if (!landscape) return
         val width = row.layoutParams?.width?.takeIf { it > 0 } ?: return
         val button = view("color_filter_container_view") ?: return
-        if (ModernReflect.callMethod(button, "getColorFilterEnabled") != true) {
-            ModernReflect.callMethod(row, "setSearchViewWidth", width)
+        if (HostReflect.callMethod(button, "getColorFilterEnabled") != true) {
+            HostReflect.callMethod(row, "setSearchViewWidth", width)
             return
         }
-        val size = ModernReflect.callMethod(button, "getColorFilterHeight") as Int
-        val gap = ModernReflect.callMethod(button, "getColorFilterSearchBoxGapWidth") as Int
-        val margin = ModernReflect.getObjectField(row, "mCurColorFilterMarginHorizontal") as Float
+        val size = HostReflect.callMethod(button, "getColorFilterHeight") as Int
+        val gap = HostReflect.callMethod(button, "getColorFilterSearchBoxGapWidth") as Int
+        val margin = HostReflect.getObjectField(row, "mCurColorFilterMarginHorizontal") as Float
         val palette = width - 2 * margin
-        ModernReflect.setObjectField(row, "mCurColorFilterTotalWidth", palette)
-        ModernReflect.callMethod(button, "setColorFilterTotalWidthAndInvalidate", palette)
-        ModernReflect.setObjectField(row, "mSearchBoxOrginalWidthInColorMode", width)
-        ModernReflect.setObjectField(row, "mSearchBoxExpandedWidthInColorMode", (width - size - gap).coerceAtLeast(0))
-        ModernReflect.setObjectField(row, "mSearchBoxCollapsedWidthInColorMode", (width - palette.toInt() - gap).coerceAtLeast(0))
-        ModernReflect.callMethod(row, "resetSearchBoxToExpandState", true)
+        HostReflect.setObjectField(row, "mCurColorFilterTotalWidth", palette)
+        HostReflect.callMethod(button, "setColorFilterTotalWidthAndInvalidate", palette)
+        HostReflect.setObjectField(row, "mSearchBoxOrginalWidthInColorMode", width)
+        HostReflect.setObjectField(row, "mSearchBoxExpandedWidthInColorMode", (width - size - gap).coerceAtLeast(0))
+        HostReflect.setObjectField(row, "mSearchBoxCollapsedWidthInColorMode", (width - palette.toInt() - gap).coerceAtLeast(0))
+        HostReflect.callMethod(row, "resetSearchBoxToExpandState", true)
     }
 
     fun openLandscapeSearch() {
         val row = view("search_container_all_apps") ?: return
-        val bar = ModernReflect.getObjectField(row, "mSearchViewAnimate")
-        val input = bar?.let { ModernReflect.callMethod(it, "getSearchEditText") } as? android.widget.EditText
+        val bar = HostReflect.getObjectField(row, "mSearchViewAnimate")
+        val input = bar?.let { HostReflect.callMethod(it, "getSearchEditText") } as? android.widget.EditText
         // Keep the page visible: no full-screen keyboard editor in landscape.
         input?.let {
             it.imeOptions = it.imeOptions or android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI or
                 android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN
         }
-        ModernReflect.callMethod(row, "onSearchBarClick")
+        HostReflect.callMethod(row, "onSearchBarClick")
     }
 
     fun syncSearchBackground(searchBar: View, bounds: Rect) {
@@ -830,10 +830,10 @@ internal class LauncherCategoryPanel(
         val background = view("drawer_search_container_bg") ?: return
         // COUI width changes do not update background bounds; update the native blur clipping too.
         searchBackgroundBounds.set(bounds)
-        (ModernReflect.getObjectField(searchBar, "mBackgroundRect") as Rect).set(bounds)
+        (HostReflect.getObjectField(searchBar, "mBackgroundRect") as Rect).set(bounds)
         // Launcher 17.6.3 moved the background view first: setSearchbgBounds(View, int, int, int, int).
-        runCatching { ModernReflect.callMethod(apps, "setSearchbgBounds", background, bounds.left, bounds.top, bounds.right, bounds.bottom) }
-            .recoverCatching { ModernReflect.callMethod(apps, "setSearchbgBounds", bounds.left, bounds.top, bounds.right, bounds.bottom, background) }
+        runCatching { HostReflect.callMethod(apps, "setSearchbgBounds", background, bounds.left, bounds.top, bounds.right, bounds.bottom) }
+            .recoverCatching { HostReflect.callMethod(apps, "setSearchbgBounds", bounds.left, bounds.top, bounds.right, bounds.bottom, background) }
             .getOrThrow()
         background.invalidateOutline()
     }
@@ -852,7 +852,7 @@ internal class LauncherCategoryPanel(
 
     fun fadeBounds(view: View): LauncherCategoryPageRules.Fade =
         // Sideways cards never pass under the status bar.
-        if (landscape && view === ModernReflect.callMethod(apps, "getCategoryRecyclerView")) LauncherCategoryPageRules.Fade(0, 0)
+        if (landscape && view === HostReflect.callMethod(apps, "getCategoryRecyclerView")) LauncherCategoryPageRules.Fade(0, 0)
         else LauncherCategoryPageRules.topFade(statusTop, contentTop, layoutTop(view), view.height)
 
     fun ownsStore(value: Any?): Boolean = ::store.isInitialized && store === value
@@ -863,8 +863,8 @@ internal class LauncherCategoryPanel(
     }.getOrDefault(emptyList()).also { savedOrder = it }
 
     fun saveCategoryOrder(items: List<*>) {
-        savedOrder = items.filterNotNull().filter { ModernReflect.getObjectField(it, "viewType") == 1 }
-            .map { ModernReflect.getObjectField(it, "enumType") as String }
+        savedOrder = items.filterNotNull().filter { HostReflect.getObjectField(it, "viewType") == 1 }
+            .map { HostReflect.getObjectField(it, "enumType") as String }
         orderChanged = true
     }
 
@@ -879,15 +879,15 @@ internal class LauncherCategoryPanel(
         val order = categoryOrder()
         if (order.isEmpty()) return
         val items = value as? MutableList<Any> ?: return
-        val slots = items.indices.filter { ModernReflect.getObjectField(items[it], "viewType") == 1 }
+        val slots = items.indices.filter { HostReflect.getObjectField(items[it], "viewType") == 1 }
         val folders = slots.map { items[it] }
-        val aliases = folders.map { ModernReflect.getObjectField(it, "enumType") as String }
+        val aliases = folders.map { HostReflect.getObjectField(it, "enumType") as String }
         val sorted = LauncherCategoryPageRules.categoryOrder(aliases, order)
         val byAlias = aliases.zip(folders).toMap()
         if (sorted.size != slots.size) return
         for (index in slots.indices) {
             val folder = byAlias.getValue(sorted[index])
-            ModernReflect.setObjectField(folder, "categoryFolderOrder", index + 1)
+            HostReflect.setObjectField(folder, "categoryFolderOrder", index + 1)
             items[slots[index]] = folder
         }
     }
@@ -931,17 +931,17 @@ internal class LauncherCategoryPanel(
                 apps.viewTreeObserver.removeOnGlobalLayoutListener(globalLayoutListener)
             }
             // Use this page during both attachment and removal to preserve the normal drawer search listener.
-            ModernReflect.setObjectField(activity, "mAppsView", apps)
-            ModernReflect.setObjectField(activity, "mAllAppsController", if (::controller.isInitialized) controller else drawerController)
+            HostReflect.setObjectField(activity, "mAppsView", apps)
+            HostReflect.setObjectField(activity, "mAllAppsController", if (::controller.isInitialized) controller else drawerController)
             try { (apps.parent as? ViewGroup)?.removeView(apps) }
             finally {
-                ModernReflect.setObjectField(activity, "mAppsView", drawer)
-                ModernReflect.setObjectField(activity, "mAllAppsController", drawerController)
+                HostReflect.setObjectField(activity, "mAppsView", drawer)
+                HostReflect.setObjectField(activity, "mAllAppsController", drawerController)
             }
-            runCatching { ModernReflect.callMethod(activity, "removeOnDeviceProfileChangeListener", apps) }
+            runCatching { HostReflect.callMethod(activity, "removeOnDeviceProfileChangeListener", apps) }
         }
         panelListeners.forEach { listeners().remove(it) }
-        if (::controller.isInitialized) runCatching { ModernReflect.callMethod(activity, "removeOnDeviceProfileChangeListener", controller) }
+        if (::controller.isInitialized) runCatching { HostReflect.callMethod(activity, "removeOnDeviceProfileChangeListener", controller) }
         if (::store.isInitialized) unregisterStore(store)
     }
 
@@ -959,7 +959,7 @@ internal class LauncherCategoryPanel(
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun listeners(): MutableList<Any> = ModernReflect.getObjectField(manager, "mListeners") as MutableList<Any>
+    private fun listeners(): MutableList<Any> = HostReflect.getObjectField(manager, "mListeners") as MutableList<Any>
 
     private fun ownsView(listener: Any, root: View): Boolean = listener.javaClass.declaredFields.any { field ->
         if (Modifier.isStatic(field.modifiers) || !View::class.java.isAssignableFrom(field.type)) false

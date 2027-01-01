@@ -14,18 +14,18 @@ class LauncherLandscapeHookContractTest {
      */
     @Test fun installingNeverInitializesLauncherClasses() {
         val installers = listOf(
-            source("LauncherLandscapeLayout").substringAfter("fun install(loader").substringBefore("\n    }\n"),
-            source("LauncherLandscapeFolders").substringAfter("fun install(loader").substringBefore("\n    }\n"),
-            source("LauncherLandscapeDrag").substringAfter("fun install(loader").substringBefore("\n    }\n"),
-            source("LauncherLandscapeCategories").substringAfter("fun install(loader").substringBefore("\n    }\n"),
-            source("LauncherLandscapeLetters").substringAfter("fun install(loader").substringBefore("\n    }\n"),
-            source("LauncherLandscapeSwipe").substringAfter("fun install(loader").substringBefore("\n    }\n"),
-            source("LauncherLandscapeClock").substringAfter("fun install(loader").substringBefore("\n    }\n"),
-            source("LauncherLandscapeStatusBar").substringAfter("fun install(loader").substringBefore("\n    }\n"),
-            source("LauncherHomeRotation").substringAfter("fun install(loader").substringBefore("\n    }\n"),
+            source("LauncherLandscapeLayout").substringAfter("fun install(host").substringBefore("\n    }\n"),
+            source("LauncherLandscapeFolders").substringAfter("fun install(host").substringBefore("\n    }\n"),
+            source("LauncherLandscapeDrag").substringAfter("fun install(host").substringBefore("\n    }\n"),
+            source("LauncherLandscapeCategories").substringAfter("fun install(host").substringBefore("\n    }\n"),
+            source("LauncherLandscapeLetters").substringAfter("fun install(host").substringBefore("\n    }\n"),
+            source("LauncherLandscapeSwipe").substringAfter("fun install(host").substringBefore("\n    }\n"),
+            source("LauncherLandscapeClock").substringAfter("fun install(host").substringBefore("\n    }\n"),
+            source("LauncherLandscapeStatusBar").substringAfter("fun install(host").substringBefore("\n    }\n"),
+            source("LauncherHomeRotation").substringAfter("fun install(host").substringBefore("\n    }\n"),
         )
         for (text in installers) {
-            assertTrue(text.contains("hook"))
+            assertTrue(text.contains("hook") || text.contains("host.around(") || text.contains("after("))
             for (read in listOf(".get(null)", ".invoke(null", "getStatic", "callStatic", "Class.forName", "newInstance")) {
                 assertFalse(read, text.contains(read))
             }
@@ -56,7 +56,7 @@ class LauncherLandscapeHookContractTest {
     /** 리노, 12-26: eight suggestions a row and folders sized for four icons in the native drawer; the file was once left uninstalled. */
     @Test fun nativeCategoriesAreInstalledAndLeaveTheLibraryPageAlone() {
         val folders = source("LauncherLandscapeFolders")
-        assertTrue(folders.contains("LauncherLandscapeCategories.install(loader)"))
+        assertTrue(folders.contains("LauncherLandscapeCategories.install(this)"))
         assertTrue(folders.contains("LauncherLandscapeCategories.watch(dragLayer)"))
         val categories = source("LauncherLandscapeCategories")
         assertTrue(categories.contains("!LauncherCategoryPageHooker.isLibraryStore("))
@@ -86,7 +86,7 @@ class LauncherLandscapeHookContractTest {
     @Test fun libraryFolderIsArrangedBeforeItsOpeningIsMeasured() {
         val folders = source("LauncherLandscapeFolders")
         assertTrue(folders.contains(
-            "hook(LIBRARY_ANIMATION, \"showCategoryAnimation\", before = { call -> arrangeBeforeOpening(call.thisObject) })"))
+            "before(LIBRARY_ANIMATION, \"showCategoryAnimation\") { call -> arrangeBeforeOpening(call.thisObject) }"))
         val opening = folders.substringAfter("private fun arrangeBeforeOpening").substringBefore("\n    }\n")
         assertTrue(opening.contains("!landscape()"))
         assertTrue(opening.contains("\"mIsOpening\""))
@@ -107,7 +107,7 @@ class LauncherLandscapeHookContractTest {
 
     /** 리노, 12-26: scrubbing the letters in landscape showed no icons; the native sizes follow the long side there. */
     @Test fun lettersKeepTheirIconsOnTheLandscapeScreen() {
-        assertTrue(source("LauncherLandscapeFolders").contains("LauncherLandscapeLetters.install(loader)"))
+        assertTrue(source("LauncherLandscapeFolders").contains("LauncherLandscapeLetters.install(this)"))
         val scale = 1272 / 360f
         val row = 84 * scale
         for (letter in 100..1150 step 10) for (rows in 1..3) {

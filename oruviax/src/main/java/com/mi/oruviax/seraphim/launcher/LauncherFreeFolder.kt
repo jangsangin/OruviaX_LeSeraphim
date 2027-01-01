@@ -1,16 +1,13 @@
 package com.mi.oruviax.seraphim.launcher
 
+import com.mi.oruviax.seraphim.FeatureHost
+import com.mi.oruviax.seraphim.SeraphimHost
+import com.mi.oruviax.seraphim.SeraphimKeys
 import com.mi.oruviax.seraphim.HookLog
-import com.mi.oruviax.seraphim.SystemUiHookActivation
 import android.graphics.Point
 import android.os.Handler
 import android.os.Looper
 import android.view.View
-import com.mi.oruviax.seraphim.launcher.LspConfig.LauncherFeature
-import com.mi.oruviax.seraphim.compat.HookConfigSnapshot
-import com.mi.oruviax.seraphim.compat.HotReloadLifecycle
-import com.mi.oruviax.seraphim.compat.ModernHookRegistry
-import com.mi.oruviax.seraphim.compat.ModernHookRuntime
 import java.lang.reflect.AccessibleObject
 import java.lang.reflect.Method
 import java.util.WeakHashMap
@@ -47,47 +44,26 @@ internal object LauncherFreeFolder {
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private val previews = mutableMapOf<View, Runnable>()
 
-    fun hook(loader: ClassLoader) {
-        SystemUiHookActivation.installReversible(
-            TAG, setOf(LauncherFeature.FreeFolder.key), ::enabled,
-            legacyTarget = { (it.name == "visualizeResizeForDelta" && it.declaringClass.name == "com.android.launcher.layout.ItemResizeFrame") ||
-                (it.name == "getPreviewColumn" && it.declaringClass.name == "com.android.launcher3.model.data.FolderInfo") },
-            canDeactivate = ::idle,
-        ) {
-            // A sizing gesture must finish on the same generation. Do not lose the
-            // deferred preview rebuild or allow an old callback to update a new folder.
-            HotReloadLifecycle.register(TAG,
-                canReload = ::idle, waitForGesture = true,
-                capture = { synchronized(desiredSpan) { LinkedHashMap(desiredSpan) } },
-                restore = { saved ->
-                    synchronized(desiredSpan) {
-                        (saved as? Map<*, *>)?.forEach { (owner, span) ->
-                            if (owner != null && span is IntArray && span.size == 2) desiredSpan[owner] = span.copyOf()
-                        }
-                    }
-                },
-                detach = {
-                    dragStart.clear()
-                    applied.clear()
-                    changed.clear()
-                    previews.values.forEach(main::removeCallbacks)
-                    previews.clear()
-                    synchronized(desiredSpan) { desiredSpan.clear() }
-                },
-            )
-            hookResize(loader)
-            hookPreviewGrid(loader)
+    /** A sizing gesture must finish on the hooks it started with, or the folder keeps a half-drawn preview. */
+    fun follow(app: SeraphimHost) = app.group("Free folder", SeraphimKeys.FreeFolder, idle = ::idle) {
+        own {
+            dragStart.clear()
+            applied.clear()
+            changed.clear()
+            previews.values.forEach(main::removeCallbacks)
+            previews.clear()
+            synchronized(desiredSpan) { desiredSpan.clear() }
         }
+        resize()
+        previewGrid()
     }
 
     private fun idle() = dragStart.keys.none { (it as? View)?.isAttachedToWindow == true } && previews.isEmpty()
 
-    private fun enabled() = HookConfigSnapshot.boolean(LauncherFeature.FreeFolder.key, false)
-        ?: LspConfig.isLauncherFeatureEnabledXposed(LauncherFeature.FreeFolder)
-
     private fun <T : AccessibleObject> T.open(): T = apply { isAccessible = true }
 
-    private fun hookResize(loader: ClassLoader) {
+    private fun FeatureHost.resize() {
+        fun enabled() = enabled(SeraphimKeys.FreeFolder)
         val frame = loader.loadClass("com.android.launcher.layout.ItemResizeFrame")
         val folderIcon = loader.loadClass("com.android.launcher3.folder.FolderIcon")
         // The resize manager is obfuscated; FolderIcon.getResizeAnimManager() names its type.
@@ -120,14 +96,14 @@ internal object LauncherFreeFolder {
         val border = runCatching { cellLayout.getDeclaredField("mBorderSpace").open() }.getOrNull()
 
         val visualize = frame.getDeclaredMethod("visualizeResizeForDelta", INT, INT)
-        ModernHookRegistry.installFast("$TAG:visualize", visualize) { chain ->
-            val host = chain.thisObject ?: return@installFast chain.proceed()
-            if (!enabled() && host !in dragStart) return@installFast chain.proceed()
+        around(visualize) { chain ->
+            val host = chain.thisObject ?: return@around chain.proceed()
+            if (!enabled() && host !in dragStart) return@around chain.proceed()
             val item = itemView.invoke(host)
-            if (!folderIcon.isInstance(item)) return@installFast chain.proceed()
-            val mgr = managerField.get(host) ?: return@installFast chain.proceed()
-            val cs = spanField.get(mgr) ?: return@installFast chain.proceed()
-            val layout = layoutField.get(mgr) as? View ?: return@installFast chain.proceed()
+            if (!folderIcon.isInstance(item)) return@around chain.proceed()
+            val mgr = managerField.get(host) ?: return@around chain.proceed()
+            val cs = spanField.get(mgr) ?: return@around chain.proceed()
+            val layout = layoutField.get(mgr) as? View ?: return@around chain.proceed()
 
             var dx = chain.getArg(0) as Int
             val dy = chain.getArg(1) as Int
@@ -140,7 +116,7 @@ internal object LauncherFreeFolder {
                     commitSpan(host, item!!)
                     rebuildPreviewLater(item as View)
                 }
-                return@installFast null
+                return@around null
             }
             val x = cellX.getInt(cs)
             val y = cellY.getInt(cs)
@@ -154,9 +130,9 @@ internal object LauncherFreeFolder {
             val wantX = maxOf(1, Math.round(start[0] + dx / maxOf(1f, pitchX.toFloat())))
             val wantY = maxOf(1, Math.round(start[1] + dy / maxOf(1f, pitchY.toFloat())))
             val target = nearest(wantX, wantY, (countX.invoke(layout) as Int) - x, (countY.invoke(layout) as Int) - y)
-                ?: return@installFast null
-            if (target.contentEquals(current)) return@installFast null
-            if (check.invoke(mgr, x, y, target[0], target[1]) != true) return@installFast null
+                ?: return@around null
+            if (target.contentEquals(current)) return@around null
+            if (check.invoke(mgr, x, y, target[0], target[1]) != true) return@around null
             runCatching {
                 // Same flag the stock path raises before applying a new span.
                 val params = item!!.javaClass.getMethod("getParams").invoke(item)
@@ -171,14 +147,14 @@ internal object LauncherFreeFolder {
         }
         // Stock puts the folder back to its own 1×1/2×2 span when the resize ends; keep the free-folder span.
         val itemInfo = loader.loadClass("com.android.launcher3.model.data.ItemInfo")
-        ModernHookRegistry.installFast("$TAG:keepSpan", itemInfo.getDeclaredMethod("setSpanXY", INT, INT)) { chain ->
+        around(itemInfo.getDeclaredMethod("setSpanXY", INT, INT)) { chain ->
             val want = chain.thisObject?.let { synchronized(desiredSpan) { desiredSpan[it] } }
-            if (!enabled() || want == null) return@installFast chain.proceed()
-            if (chain.getArg(0) == want[0] && chain.getArg(1) == want[1]) return@installFast chain.proceed()
+            if (!enabled() || want == null) return@around chain.proceed()
+            if (chain.getArg(0) == want[0] && chain.getArg(1) == want[1]) return@around chain.proceed()
             chain.proceed(arrayOf(want[0], want[1]))
         }
         runCatching {
-            ModernHookRegistry.installFast("$TAG:attach", frame.getDeclaredMethod("onAttachedToWindow")) { chain ->
+            around(frame.getDeclaredMethod("onAttachedToWindow")) { chain ->
                 chain.thisObject?.let { dragStart.remove(it); applied.remove(it); changed.remove(it) }
                 chain.proceed()
             }
@@ -214,7 +190,7 @@ internal object LauncherFreeFolder {
         previews.remove(icon)?.let(main::removeCallbacks)
         val task = Runnable {
             previews.remove(icon)
-            if (HotReloadLifecycle.isRetiring || !icon.isAttachedToWindow) return@Runnable
+            if (!icon.isAttachedToWindow) return@Runnable
             runCatching {
                 call(icon, "onItemSizeChanged")
                 icon.invalidate()
@@ -323,17 +299,18 @@ internal object LauncherFreeFolder {
         params.javaClass.getMethod("update", FLOAT, FLOAT, FLOAT, INT).invoke(params, x, y, scale, index)
     }
 
-    private fun hookPreviewGrid(loader: ClassLoader) {
+    private fun FeatureHost.previewGrid() {
+        fun enabled() = enabled(SeraphimKeys.FreeFolder)
         val folderInfo = loader.loadClass("com.android.launcher3.model.data.FolderInfo")
         val sizeConfig = loader.loadClass("com.android.launcher3.folder.big.SizeSpacingConfig")
         val getSpanX = folderInfo.getMethod("getSpanX")
         val getSpanY = folderInfo.getMethod("getSpanY")
 
         for ((name, column) in listOf("getPreviewColumn" to true, "getPreviewRow" to false)) {
-            ModernHookRegistry.installFast("$TAG:$name", folderInfo.getDeclaredMethod(name)) { chain ->
+            around(folderInfo.getDeclaredMethod(name)) { chain ->
                 val result = chain.proceed()
-                if (!enabled() || result !is Int || result == 2) return@installFast result // 2 = four-grid display mode
-                val info = chain.thisObject ?: return@installFast result
+                if (!enabled() || result !is Int || result == 2) return@around result // 2 = four-grid display mode
+                val info = chain.thisObject ?: return@around result
                 val sx = getSpanX.invoke(info) as Int
                 val sy = getSpanY.invoke(info) as Int
                 val value = if (column) previewColumns(sx, sy) else previewRows(sx, sy)
@@ -341,9 +318,9 @@ internal object LauncherFreeFolder {
             }
         }
         for ((name, column) in listOf("getItemColumnBySpan" to true, "getItemRowBySpan" to false)) {
-            ModernHookRegistry.installFast("$TAG:$name", sizeConfig.getDeclaredMethod(name, INT, INT, BOOL)) { chain ->
+            around(sizeConfig.getDeclaredMethod(name, INT, INT, BOOL)) { chain ->
                 val result = chain.proceed()
-                if (!enabled() || chain.getArg(2) == true) return@installFast result
+                if (!enabled() || chain.getArg(2) == true) return@around result
                 val sx = chain.getArg(0) as Int
                 val sy = chain.getArg(1) as Int
                 val value = if (column) previewColumns(sx, sy) else previewRows(sx, sy)
@@ -359,7 +336,7 @@ internal object LauncherFreeFolder {
         // Place icons ourselves too: stock re-reads getPreviewColumn here, and on optimised paths
         // that read skips the hook and wraps the icons after the stock 3 columns.
         val place = rule.declaredMethods.first { it.name == "computePreviewItemDrawingParams" }
-        ModernHookRegistry.installFast("$TAG:place", place) { chain ->
+        around(place) { chain ->
             val result = chain.proceed()
             if (enabled()) {
                 runCatching { placePreviewItem(chain.thisObject ?: return@runCatching, chain.getArg(0) as Int, result) }
@@ -367,7 +344,7 @@ internal object LauncherFreeFolder {
             }
             result
         }
-        ModernHookRegistry.installFast("$TAG:layout", init) { chain ->
+        around(init) { chain ->
             val result = chain.proceed()
             if (enabled()) {
                 runCatching { relayoutPreview(chain.thisObject ?: return@runCatching) }
@@ -377,24 +354,13 @@ internal object LauncherFreeFolder {
         }
 
         // The getters are tiny and may be inlined into their callers.
-        deoptimize(sizeConfig, "getContentPadding", "getContentPaddingFactor", "getContentPaddingFactorInGrid",
+        deopt(sizeConfig.name, "getContentPadding", "getContentPaddingFactor", "getContentPaddingFactorInGrid",
             "getFactor", "getItemIconSize", "getPreviewIconSize", "getBigContainerRemoveIconScale")
-        deoptimize(folderInfo, "getAllTypeMaxPreviewIconWithStacked", "getMaxPreviewChildWithStacked",
+        deopt(folderInfo.name, "getAllTypeMaxPreviewIconWithStacked", "getMaxPreviewChildWithStacked",
             "getMaxPreviewIconWithStacked", "getMaxPreviewIconWithoutStacked")
-        deoptimize(loader, "com.android.launcher3.folder.OplusClippedFolderIconLayoutRule", "init", "computePreviewItemDrawingParams")
-        deoptimize(loader, "com.android.launcher3.folder.FolderGridOrganizer", "calculateGridSize")
-        deoptimize(loader, "com.android.launcher3.folder.FolderIcon", "updatePreviewWithTouch")
-        deoptimize(loader, "com.android.launcher3.folder.FlexibleFolderIcon", "inFallenIconsRectArea")
-    }
-
-    private fun deoptimize(loader: ClassLoader, className: String, vararg names: String) {
-        runCatching { deoptimize(loader.loadClass(className), *names) }
-    }
-
-    private fun deoptimize(type: Class<*>, vararg names: String) {
-        val module = runCatching { ModernHookRuntime.requireModule() }.getOrNull() ?: return
-        type.declaredMethods.filter { it.name in names }.forEach { method: Method ->
-            runCatching { module.deoptimize(method) }
-        }
+        deopt("com.android.launcher3.folder.OplusClippedFolderIconLayoutRule", "init", "computePreviewItemDrawingParams")
+        deopt("com.android.launcher3.folder.FolderGridOrganizer", "calculateGridSize")
+        deopt("com.android.launcher3.folder.FolderIcon", "updatePreviewWithTouch")
+        deopt("com.android.launcher3.folder.FlexibleFolderIcon", "inFallenIconsRectArea")
     }
 }

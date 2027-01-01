@@ -4,4 +4,8 @@
     <string name="launcher_framework_unavailable">Эта функция временно недоступна</string>
     <string name="launcher_unsupported">Эта версия системного лаунчера не поддерживается.</string>
     <string name="launcher_sync_failed">Не удалось сохранить настройки. Откройте страницу заново и повторите попытку.</string>
+    <string name="scope_not_connected">Нет связи с LSPosed. Проверьте, включён ли модуль OruviaX</string>
+    <string name="scope_not_ticked">Отметьте %1$s в области действия OruviaX в LSPosed</string>
+    <string name="scope_not_installed">Нужное приложение не установлено: %1$s</string>
+    <string name="scope_system_framework">Системный фреймворк</string>
 </resources>

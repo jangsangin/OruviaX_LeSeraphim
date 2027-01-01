@@ -3,8 +3,8 @@ package dev.glass.soundbar
 import android.content.Context
 import android.content.res.Configuration
 import android.util.Log
-import com.mi.oruviax.seraphim.compat.HookConfigSnapshot
-import com.mi.oruviax.seraphim.compat.SafeModeRuntime
+import com.mi.oruviax.diagnostics.DiagnosticData
+import com.mi.oruviax.seraphim.SeraphimHost
 
 internal enum class MaterialStyle(val key: String, val title: String) {
     COLOR_OS_17("coloros17", "ColorOS 17"),
@@ -383,10 +383,12 @@ internal data class PanelSettings(
         const val LIGHT_SPREAD_KEY = PREFIX + "glass_light_spread"
         const val SPARKLES_KEY = PREFIX + "slider_sparkles"
         const val PLANE_KEY = PREFIX + "plane_flight"
-        val LIGHT_KEYS = setOf(LIGHT_SPREAD_KEY, SPARKLES_KEY, PLANE_KEY)
 
-        private class Snapshot(val identity: Any, val value: PanelSettings)
+        private class Snapshot(val identity: Map<String, *>, val value: PanelSettings)
         @Volatile private var snapshot: Snapshot? = null
+        @Volatile private var host: SeraphimHost? = null
+
+        fun follow(app: SeraphimHost) { host = app }
 
         /**
          * Hook side. The configuration map is replaced as a whole when a setting changes, so its
@@ -394,10 +396,10 @@ internal data class PanelSettings(
          */
         @Suppress("UNUSED_PARAMETER")
         fun read(context: Context? = null): PanelSettings {
-            if (SafeModeRuntime.blocked) return DISABLED
-            val identity = HookConfigSnapshot.identity ?: return snapshot?.value ?: DISABLED
+            if (DiagnosticData.paused) return DISABLED
+            val identity = host?.values ?: return DISABLED
             snapshot?.let { if (it.identity === identity) return it.value }
-            val value = runCatching { fromPreferences(identity as Map<String, *>) }
+            val value = runCatching { fromPreferences(identity) }
                 .onFailure { ModuleDebugLog.e("GlassSoundbar", "Panel settings are unreadable", it) }
                 .getOrDefault(DISABLED)
                 // An unrelated setting changed: keep the same object for callers that compare it.

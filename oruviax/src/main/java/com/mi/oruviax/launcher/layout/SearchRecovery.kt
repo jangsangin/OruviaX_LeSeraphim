@@ -22,7 +22,9 @@ internal fun LayoutHost.installSearchRecovery(search: SearchBinding) {
     val tablet = features?.method("isTablet") ?: if (search.direct) type("zy")?.method("B1") else null
     val form by lazy { Form(fold?.invoke(null) == true, tablet?.invoke(null) == true) }
     fun active() = search.active && settings.repair && form.relevant && search.instance() != null
-    val layout = checkNotNull(search.base.method(if (search.legacy) "n" else "k", search.home))
+    val named = search.legacy || search.direct
+    val layout = checkNotNull(if (named) search.base.method(if (search.legacy) "n" else "k", search.home)
+        else search.base.shaped(BOOL, search.home, static = true))
     val manager = type(LAUNCH + "mode.LauncherModeManager") ?: if (search.direct) require("gr5")
         else symbols.owner("change but idp is null")
     val getMode = manager.declaredMethods.single { it.returnType == manager && it.parameterCount == 0 &&
@@ -42,7 +44,8 @@ internal fun LayoutHost.installSearchRecovery(search: SearchBinding) {
     val reference = if (search.legacy) null else search.base.declaredFields.single { it.type == container }.apply { isAccessible = true }
     val getter = if (search.legacy) search.selected.method("l") else null
     val reset = if (search.legacy) search.selected.method("p", container) else null
-    val size = search.selected.method(if (search.legacy) "d" else "b", Context::class.java)
+    val size = if (named) search.selected.method(if (search.legacy) "d" else "b", Context::class.java)
+        else search.selected.shaped(INT, Context::class.java)
     val resize = if (search.legacy) search.manager.method("v", search.home) else null
     val nativeWidth = if (search.direct) search.manager.method("h", search.home, INT) else null
     val screen = type("com.android.common.util.ScreenUtils")

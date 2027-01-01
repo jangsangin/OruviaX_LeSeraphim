@@ -1,13 +1,13 @@
 package com.mi.oruviax.seraphim.launcher
 
+import com.mi.oruviax.launcher.icons.Call
+import com.mi.oruviax.seraphim.FeatureHost
+import com.mi.oruviax.seraphim.NamedHooks
+import com.mi.oruviax.seraphim.proceedReplacing
 import com.mi.oruviax.seraphim.HookLog
 import android.graphics.Rect
 import android.view.View
-import com.mi.oruviax.seraphim.compat.HookCall
-import com.mi.oruviax.seraphim.compat.HookInterceptor
-import com.mi.oruviax.seraphim.compat.ModernHookBridge
-import com.mi.oruviax.seraphim.compat.ModernHookRuntime
-import com.mi.oruviax.seraphim.compat.ModernReflect
+import com.mi.oruviax.scopes.HostReflect
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 
@@ -49,31 +49,26 @@ internal object LauncherLandscapeLetters {
 
     private fun landscape() = LauncherLandscapeLayout.launcherLandscape()
 
-    fun install(loader: ClassLoader) {
-        val data = ModernReflect.findClass(CLUSTER + "ClusterLayoutData", loader)
-        val layout = ModernReflect.findClass(CLUSTER + "OplusClusterLayout", loader)
-        val icons = ModernReflect.findClass(CLUSTER + "OplusClusterIconLayout", loader)
+    fun install(host: FeatureHost) {
+        val data = HostReflect.findClass(CLUSTER + "ClusterLayoutData", host.loader)
+        val layout = HostReflect.findClass(CLUSTER + "OplusClusterLayout", host.loader)
+        val icons = HostReflect.findClass(CLUSTER + "OplusClusterIconLayout", host.loader)
         dataClass = data
-        var count = 0
-        fun hook(type: Class<*>, method: String, before: ((HookCall) -> Unit)? = null, after: ((HookCall) -> Unit)? = null) {
-            val handles = ModernHookBridge.hookAllMethods(type, method, HookInterceptor(before, after))
-            if (handles.isEmpty()) HookLog.w(TAG, "Landscape letters: ${type.simpleName}.$method not found")
-            count += handles.size
-        }
+        val hooks = NamedHooks(host, TAG, "Landscape letters")
         // 이 너비는 크기 계산에만 쓰이므로, 짧은 변을 넘기면 모든 크기가 세로와 같아짐.
-        hook(data, "setLayoutParam", before = { call -> usePortraitSizes(call) })
-        hook(layout, "onLayout", before = { call -> place(call) })
+        hooks.around(data.name, "setLayoutParam", ::usePortraitSizes)
+        hooks.before(layout.name, "onLayout") { place(it.thisObject) }
         // 위쪽 흐림과 자동 스크롤 구역은 세로의 글자 자리에 맞춰져 있으므로 같은 만큼 올림.
-        hook(data, "getTopMaskHeight", after = { call -> raiseTop(call) })
-        hook(data, "getTopAutoScrollArea", after = { call -> raiseTop(call) })
+        hooks.around(data.name, "getTopMaskHeight") { raiseTop(it.proceed()) }
+        hooks.around(data.name, "getTopAutoScrollArea") { raiseTop(it.proceed()) }
         // 위 함수들은 짧아서, 부르는 쪽에 합쳐져 있으면 훅이 불리지 않음.
         val callers = layout.declaredMethods.filter { it.name == "onMeasure" } +
             icons.declaredMethods.filter { it.name == "dispatchDraw" || it.name == "requestChildFocus" || isLetterTouch(it, icons) }
         callers.forEach { method ->
-            runCatching { ModernHookRuntime.requireModule().deoptimize(method) }
+            runCatching { host.deoptimize(method) }
                 .onFailure { HookLog.w(TAG, "Landscape letters: ${method.name} not deoptimized", it) }
         }
-        HookLog.i(TAG, "Landscape letters: hooks ok ($count, ${callers.size} callers)")
+        HookLog.i(TAG, "Landscape letters: hooks ok (${hooks.count}, ${callers.size} callers)")
     }
 
     /** 글자 목록에서 손가락이 움직일 때 불리는 함수. 이름이 난독화되어 모양으로 찾음. */
@@ -89,25 +84,25 @@ internal object LauncherLandscapeLetters {
     /** 큰 글자의 왼쪽: 오른쪽 끝에서의 거리를 세로와 같게 함. 아이콘은 이 글자의 오른쪽에 맞춰짐. */
     fun titleLeft(width: Int, scale: Float): Float = width - (DESIGN_WIDTH - TITLE_LEFT) * scale
 
-    private fun usePortraitSizes(call: HookCall) {
-        val width = call[0] as? Float ?: return
-        val height = call[1] as? Float ?: return
-        if (width <= height || !landscape()) return
-        call[0] = height
+    private fun usePortraitSizes(call: Call): Any? {
+        val width = call.getArg(0) as? Float ?: return call.proceed()
+        val height = call.getArg(1) as? Float ?: return call.proceed()
+        if (width <= height || !landscape()) return call.proceed()
         LauncherLandscapeLayout.logOnce("letterSizes:$width:$height", "Landscape letters: sizes from $height instead of $width")
+        return call.proceedReplacing(0 to height)
     }
 
-    private fun place(call: HookCall) {
+    private fun place(target: Any?) {
         if (!landscape()) return
         runCatching {
-            val layout = call.thisObject as? View ?: return
+            val layout = target as? View ?: return
             val section = fields.section.get(null) as? Rect ?: return
             // 이 화면의 크기를 아직 세로 기준으로 정하지 않았으면 순정 그대로 둠.
             val base = fields.width.getFloat(null)
             if (base <= 0f || base >= layout.width) return
             val scale = base / DESIGN_WIDTH
             val rows = fields.rows.getInt(null)
-            val middle = ModernReflect.callMethod(layout, "getSectionMid") as Float
+            val middle = HostReflect.callMethod(layout, "getSectionMid") as Float
             val top = firstRow(middle, rows, fields.rowHeight.getFloat(null), layout.height.toFloat(), scale)
             fields.offset.setFloat(null, top)
             section.top = (top - TITLE_ABOVE * scale).toInt()
@@ -122,11 +117,9 @@ internal object LauncherLandscapeLetters {
         }.onFailure { HookLog.w(TAG, "Landscape letters: left as is", it) }
     }
 
-    private fun raiseTop(call: HookCall) {
-        val value = call.result as? Float ?: return
-        if (!landscape()) return
-        runCatching {
-            call.result = value - (PORTRAIT_TOP - LANDSCAPE_TOP) * fields.width.getFloat(null) / DESIGN_WIDTH
-        }.onFailure { HookLog.w(TAG, "Landscape letters: top edge left as is", it) }
+    private fun raiseTop(stock: Any?): Any? {
+        if (stock !is Float || !landscape()) return stock
+        return runCatching { stock - (PORTRAIT_TOP - LANDSCAPE_TOP) * fields.width.getFloat(null) / DESIGN_WIDTH }
+            .onFailure { HookLog.w(TAG, "Landscape letters: top edge left as is", it) }.getOrDefault(stock)
     }
 }

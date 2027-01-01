@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * Keys and values of the Control Centre grid in OruviaX's LSPosed preferences (written by the OruviaX app,
- * read in SystemUI). The Yamada app's own settings screen, hot-reload requests and reset are not part of
+ * read in SystemUI). The Yamada app's own settings screen, its restart requests and reset are not part of
  * OruviaX, so only the keys and the parsing of the stored values live here. Keys that the OruviaX app does
  * not write fall back to their defaults (stock radii, 100% icons, normal-width folders, names shown).
  */

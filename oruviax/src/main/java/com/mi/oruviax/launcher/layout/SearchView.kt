@@ -56,8 +56,14 @@ internal fun LayoutHost.installSearchSize(binding: SearchBinding) {
             params.leftMargin - params.rightMargin
         if (stock <= 0 || available <= 0) return@around call.proceed()
         // Change the measure input for this pass only. A later rotation must start at stock width.
-        params.width = (stock * (scale / 100f)).roundToInt().coerceIn(1, available)
-        try { call.proceed() } finally { params.width = stock }
+        val width = (stock * (scale / 100f)).roundToInt().coerceIn(1, available)
+        params.width = width
+        try { call.proceed() } finally { params.width = stock }.also {
+            // Since 17.6.3 the hotseat puts its own width back within this pass.
+            val bar = group.bar(container)?.takeIf { it.visibility != View.GONE && it.measuredWidth != width } ?: return@also
+            bar.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(bar.measuredHeight, View.MeasureSpec.EXACTLY))
+        }
     }
     var lastWidth = 100
     val original = WeakHashMap<View, Pair<Float, Float>>()
@@ -186,12 +192,21 @@ internal fun LayoutHost.keepSearchGrid(binding: SearchBinding) {
     val alert = name.declaredMethods.single {
         it.parameterTypes.contentEquals(arrayOf(Context::class.java, BOOL)) && Modifier.isStatic(it.modifiers) && it.returnType == Void.TYPE
     }
-    val warning = name.field("r")?.takeIf { it.type == AtomicBoolean::class.java && Modifier.isStatic(it.modifiers) }
+    val known = name.name in listOf("bu0", "du0", "vt0")
+    val flag = AtomicBoolean::class.java.name
+    val warning = if (known) name.field("r")?.takeIf { it.type == AtomicBoolean::class.java && Modifier.isStatic(it.modifiers) }
+        else symbols.data(alert).usingFields.map { it.field }.distinctBy { it.descriptor }.singleOrNull { it.typeName == flag }
+            ?.getFieldInstance(loader)?.apply { isAccessible = true }
     around(layout) { if (binding.active) null else it.proceed() }
     around(alert) { if (binding.active) null else it.proceed() }
     // On 17.6 o(Context) reports actual search usage. Only older builds used it for the warning.
     if (name.name in listOf("du0", "vt0")) name.method("o", Context::class.java)?.takeIf { it.returnType == BOOL }?.let {
         around(it) { call -> if (binding.active) false else call.proceed() }
     }
+    // Two checks have this shape. Only the one for the warning reads the flags.
+    if (!known) name.declaredMethods.singleOrNull {
+        Modifier.isStatic(it.modifiers) && it.returnType == BOOL && it.parameterTypes.contentEquals(arrayOf(Context::class.java)) &&
+            symbols.data(it).usingFields.any { use -> use.field.typeName == flag }
+    }?.let { needed -> around(needed) { call -> if (binding.active) false else call.proceed() } }
     onRefresh { if (binding.active) (warning?.get(null) as? AtomicBoolean)?.set(false) }
 }

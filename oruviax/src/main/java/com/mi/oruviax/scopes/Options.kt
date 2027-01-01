@@ -17,6 +17,11 @@ internal object Hosts {
     const val AssistantScreen = "com.coloros.assistantscreen"
     const val Translation = "com.coloros.translate"
     const val FileManager = "com.coloros.filemanager"
+    const val Gallery = "com.coloros.gallery3d"
+    const val Market = "com.heytap.market"
+    const val AppDetail = "com.oplus.appdetail"
+    const val Verifier = "com.oplus.stdsp"
+    const val Google = "com.google.android.googlequicksearchbox"
     const val Esim = "com.oplus.euicc"
     const val EsimAlt = "com.google.android.euicc"
     const val Settings = "com.android.settings"
@@ -86,6 +91,11 @@ internal enum class Target(vararg val names: String) {
     AssistantScreen(Hosts.AssistantScreen),
     Translation(Hosts.Translation),
     FileManager(Hosts.FileManager),
+    Gallery(Hosts.Gallery),
+    Market(Hosts.Market),
+    AppDetail(Hosts.AppDetail),
+    Verifier(Hosts.Verifier),
+    Google(Hosts.Google),
     Esim(Hosts.Esim, Hosts.EsimAlt),
     Framework(Hosts.System);
 
@@ -219,7 +229,74 @@ internal enum class Option(val key: String, vararg val needs: Target) {
     StatusRkpWidevineKey("engineer_key_rkp_widevine", Target.Engineer),
     StatusStrongBoxKey("engineer_key_strongbox", Target.Engineer),
     StatusDPHDCPKey("engineer_key_dp_hdcp", Target.Engineer),
-    StatusRkpAvfKey("engineer_key_rkp_avf", Target.Engineer);
+    StatusRkpAvfKey("engineer_key_rkp_avf", Target.Engineer),
+    GalleryRetouch("gallery_ai_retouch_unlock", Target.Gallery),
+    GalleryCountdown("gallery_skip_delete_countdown", Target.Gallery),
+    GalleryCreationTab("gallery_unlock_creation_tab", Target.Gallery),
+    GalleryGradientBlur("gallery_unlock_gradient_blur", Target.Gallery),
+    GalleryGradientStroke("gallery_unlock_gradient_stroke", Target.Gallery),
+    GalleryBeverageSticker("gallery_unlock_beverage_sticker", Target.Gallery),
+    GalleryBlur("gallery_unlock_blur", Target.Gallery),
+    GalleryCaption("gallery_unlock_caption", Target.Gallery),
+    GalleryCollageLive("gallery_unlock_collage_live", Target.Gallery),
+    GalleryCollageLiveSticker("gallery_unlock_collage_live_sticker", Target.Gallery),
+    GalleryCollageMultilayer("gallery_unlock_collage_multilayer", Target.Gallery),
+    GalleryCollagePopout("gallery_unlock_collage_popout", Target.Gallery),
+    GalleryCollageDirection("gallery_unlock_collage_direction", Target.Gallery),
+    GalleryCollageVideo("gallery_unlock_collage_video", Target.Gallery),
+    GalleryLiveSticker("gallery_unlock_live_sticker", Target.Gallery),
+    GalleryPalette("gallery_unlock_palette", Target.Gallery),
+    GalleryProjectSave("gallery_unlock_project_save", Target.Gallery),
+    GallerySidePane("gallery_unlock_side_pane", Target.Gallery),
+    GalleryLightTheme("gallery_unlock_light_theme", Target.Gallery),
+    GalleryThumbLine("gallery_unlock_thumb_line", Target.Gallery),
+    GalleryMultiView("gallery_unlock_multi_view", Target.Gallery),
+    GalleryVideoWallpaper("gallery_unlock_video_wallpaper", Target.Gallery),
+    GalleryPlaybackSpeed("gallery_unlock_playback_speed", Target.Gallery),
+    GalleryGif("gallery_unlock_gif", Target.Gallery),
+    GalleryLiveCreation("gallery_unlock_live_creation", Target.Gallery),
+    GalleryLiveEdit("gallery_unlock_live_edit", Target.Gallery),
+    GalleryLiveSlow("gallery_unlock_live_slow", Target.Gallery),
+    GalleryLive4k("gallery_unlock_live_4k", Target.Gallery),
+    GalleryLiveCover("gallery_unlock_live_cover", Target.Gallery),
+    GalleryLiveDuration("gallery_unlock_live_duration", Target.Gallery),
+    GalleryVideoToLive("gallery_unlock_video_to_live", Target.Gallery),
+    GalleryRawEdit("gallery_unlock_raw_edit", Target.Gallery),
+    GalleryLiveHeif("gallery_unlock_live_heif", Target.Gallery),
+    GalleryAiEliminate("gallery_unlock_ai_eliminate", Target.Gallery),
+    GalleryAiEliminateLocal("gallery_unlock_ai_eliminate_local", Target.Gallery),
+    GalleryAiMatting("gallery_unlock_ai_matting", Target.Gallery),
+    GalleryAiDeblur("gallery_unlock_ai_deblur", Target.Gallery),
+    GalleryAiDereflection("gallery_unlock_ai_dereflection", Target.Gallery),
+    GalleryAiLighting("gallery_unlock_ai_lighting", Target.Gallery),
+    GalleryAiLightingLocal("gallery_unlock_ai_lighting_local", Target.Gallery),
+    GalleryAiBestTake("gallery_unlock_ai_best_take", Target.Gallery),
+    GalleryAiComposition("gallery_unlock_ai_composition", Target.Gallery),
+    GalleryAiQuality("gallery_unlock_ai_quality", Target.Gallery),
+    GalleryAiIdPhoto("gallery_unlock_ai_id_photo", Target.Gallery),
+    GalleryPortraitBlur("gallery_unlock_portrait_blur", Target.Gallery),
+    GalleryAiRealmeEliminate("gallery_unlock_ai_realme_eliminate", Target.Gallery),
+    GalleryAiRealmeDeblur("gallery_unlock_ai_realme_deblur", Target.Gallery),
+    MarketClean("app_market_remove_recommendations", Target.Market),
+    MarketRegion("app_market_region_restriction_bypass", Target.Market),
+    DetailScan("appdetail_skip_detection", Target.AppDetail),
+    DetailAds("appdetail_remove_ads", Target.AppDetail),
+    DetailNotice("appdetail_hide_collection_notice", Target.AppDetail),
+    DetailNetwork("appdetail_block_network", Target.AppDetail),
+    VerifierAllow("stdsp_allow_install", Target.Verifier),
+    Installer("installer_enabled", Target.Framework),
+    InstallerUninstall("installer_intercept_uninstall", Target.Framework),
+    InstallerSession("installer_intercept_session_install", Target.Framework),
+    InstallerSystem("installer_intercept_system", Target.Framework),
+    InstallerPolicy("installer_remove_default_app_policy", Target.Framework),
+    AssistantPower("assistant_native_power_enabled", Target.Framework, Target.Ui, Target.Settings),
+    AssistantChord("assistant_international_power_chord_enabled", Target.Framework),
+    AssistantCircle("assistant_native_circle_enabled", Target.Framework, Target.Ui, Target.Desktop, Target.Settings),
+    Hotword("ok_google_hotword_compatibility_enabled", Target.Framework, Target.Google),
+    SettingsGoogle("settings_force_google_entry", Target.Settings),
+    SettingsUpdateCard("settings_ota_hide_info", Target.Settings),
+    CloudMaterial("systemui_fluid_cloud_unified_material", Target.Ui),
+    CloudRecents("fluid_cloud_keep_in_recents", Target.Ui);
 
     val isLevel get() = this == Dark || this == Bright || this == Gain
     val isKeyLabel get() = key.startsWith("engineer_key_")
@@ -254,25 +331,45 @@ internal enum class Option(val key: String, vararg val needs: Target) {
     }
 }
 
+/** A choice stored as text. It belongs to a switch and is editable when that one is. Empty means the system's own. */
+internal enum class TextOption(val key: String, val owner: Option) {
+    Installer("installer_selected_package", Option.Installer),
+    UpdatePicture("settings_ota_artwork", Option.SettingsUpdateCard);
+
+    fun accepts(value: Any?) = value is String && (value.isEmpty() || when (this) {
+        Installer -> value.length <= 255 && packageName.matches(value)
+        UpdatePicture -> CardPicture.parse(value) != null
+    })
+
+    companion object {
+        private val packageName = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")
+        fun owning(key: String) = entries.firstOrNull { it.key == key }
+    }
+}
+
 /** Sparse immutable snapshot. Gain is stored in tenths to keep resets and comparisons exact. */
 internal class Options(
     private val values: Map<Option, Int> = emptyMap(),
     val operator: OperatorConfig = OperatorConfig(),
     val sideKey: SideKeyConfig = SideKeyConfig(),
+    private val texts: Map<TextOption, String> = emptyMap(),
 ) {
     operator fun get(option: Option) = when (option) {
         Option.OperatorIdentity -> if (operator.enabled) 1 else 0
         Option.SideKey -> if (sideKey.enabled) 1 else 0
         else -> values[option] ?: option.default
     }
-    fun withOperator(config: OperatorConfig) = Options(values, config, sideKey)
-    fun withSideKey(config: SideKeyConfig) = Options(values, operator, config)
+    fun withOperator(config: OperatorConfig) = Options(values, config, sideKey, texts)
+    fun withSideKey(config: SideKeyConfig) = Options(values, operator, config, texts)
+    operator fun get(text: TextOption) = texts[text].orEmpty()
+    fun change(text: TextOption, value: String) =
+        Options(values, operator, sideKey, if (value.isEmpty()) texts - text else texts + (text to value))
     fun on(option: Option) = if (option == Option.SettingsPosition) get(option) > 0 else get(option) == 1
     fun change(option: Option, value: Int): Options {
         val next = option.normalize(value)
         if (option == Option.OperatorIdentity) return withOperator(operator.copy(enabled = next == 1))
         if (option == Option.SideKey) return withSideKey(sideKey.copy(enabled = next == 1))
-        return Options(if (next == option.default) values - option else values + (option to next), operator, sideKey)
+        return Options(if (next == option.default) values - option else values + (option to next), operator, sideKey, texts)
     }
 
     companion object {
@@ -281,6 +378,8 @@ internal class Options(
                 val n = option.read(raw)
                 if (option != Option.OperatorIdentity && option != Option.SideKey && n != option.default) put(option, n)
             }
-        }, OperatorConfig.fromValues(raw), SideKeyConfig.fromValues(raw))
+        }, OperatorConfig.fromValues(raw), SideKeyConfig.fromValues(raw), TextOption.entries.mapNotNull { text ->
+            (raw[text.key] as? String)?.takeIf { it.isNotEmpty() && text.accepts(it) }?.let { text to it }
+        }.toMap())
     }
 }

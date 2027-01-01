@@ -1,13 +1,12 @@
 package com.mi.oruviax.seraphim.launcher
 
+import com.mi.oruviax.seraphim.FeatureHost
+import com.mi.oruviax.seraphim.SeraphimKeys
+import com.mi.oruviax.seraphim.argOrNull
 import com.mi.oruviax.seraphim.HookLog
 import android.app.Activity
 import android.content.Context
-import com.mi.oruviax.seraphim.launcher.LspConfig.LauncherFeature
-import com.mi.oruviax.seraphim.compat.HookCall
-import com.mi.oruviax.seraphim.compat.HookInterceptor
-import com.mi.oruviax.seraphim.compat.ModernHookBridge
-import com.mi.oruviax.seraphim.compat.ModernReflect
+import com.mi.oruviax.scopes.HostReflect
 
 /**
  * 홈 화면 회전 (OruviaX 시스템 런처 > 레이아웃).
@@ -27,56 +26,45 @@ internal object LauncherHomeRotation {
     private const val STOCK_KEY = "pref_allowRotation"
     private const val OWNED_KEY = "oruviax_home_rotation_owned"
 
-    @Volatile private var hookedClass: Class<*>? = null
-
-    @Synchronized
-    fun install(loader: ClassLoader) {
-        val launcher = ModernReflect.findClassIfExists(LAUNCHER, loader) ?: run {
+    fun install(host: FeatureHost) = with(host) {
+        fun enabled() = enabled(SeraphimKeys.HomeRotation)
+        val launcher = type(LAUNCHER) ?: run {
             HookLog.w(TAG, "Home rotation: $LAUNCHER not found")
-            return
+            return@with
         }
-        if (hookedClass == launcher) return
-        val handles = runCatching {
-            ModernHookBridge.hookAllMethods(launcher, "onResume", HookInterceptor(
-                after = fun(param: HookCall) {
-                    val context = param.thisObject as? Activity ?: return
-                    LauncherLandscapeLayout.attach(context)
-                    runCatching { sync(context) }
-                        .onFailure { HookLog.w(TAG, "Home rotation: sync failed", it) }
-                },
-            ))
-        }.onFailure { HookLog.w(TAG, "Home rotation: onResume hook failed", it) }.getOrDefault(emptySet())
-        if (handles.isNotEmpty()) {
-            hookedClass = launcher
-            HookLog.i(TAG, "Home rotation: hook ok, enabled=${enabled()}")
-        }
+        LauncherLandscapeLayout.follow(this)
         runCatching {
-            ModernHookBridge.hookAllMethods(launcher, "initDeviceProfile", HookInterceptor(
-                before = fun(param: HookCall) {
-                    val activity = param.thisObject as? Activity ?: return
-                    LauncherLandscapeLayout.attach(activity)
-                    val grid = param.argOrNull(0) ?: return
-                    LauncherLandscapeFolders.applyGrid(grid, LauncherLandscapeLayout.landscape(activity))
-                },
-            ))
+            after(launcher, "onResume") { call, _ ->
+                val context = call.thisObject as? Activity ?: return@after
+                LauncherLandscapeLayout.attach(context)
+                runCatching { sync(context, enabled()) }
+                    .onFailure { HookLog.w(TAG, "Home rotation: sync failed", it) }
+            }
+        }.onSuccess { if (it > 0) HookLog.i(TAG, "Home rotation: hook ok, enabled=${enabled()}") }
+            .onFailure { HookLog.w(TAG, "Home rotation: onResume hook failed", it) }
+        runCatching {
+            before(launcher, "initDeviceProfile") { call ->
+                val activity = call.thisObject as? Activity ?: return@before
+                LauncherLandscapeLayout.attach(activity)
+                val grid = call.argOrNull(0) ?: return@before
+                LauncherLandscapeFolders.applyGrid(grid, LauncherLandscapeLayout.landscape(activity))
+            }
         }.onFailure { HookLog.w(TAG, "Home rotation: profile hook failed", it) }
-        LauncherLandscapeLayout.install(loader)
+        LauncherLandscapeLayout.install(this)
     }
 
-    private fun enabled() = LspConfig.isLauncherFeatureEnabledXposed(LauncherFeature.HomeRotation)
-
-    private fun sync(context: Context) {
+    private fun sync(context: Context, enabled: Boolean) {
         val prefs = context.applicationContext.getSharedPreferences(STOCK_PREFS, Context.MODE_PRIVATE)
         val current = prefs.getBoolean(STOCK_KEY, false)
         val owned = prefs.getBoolean(OWNED_KEY, false)
         // 처음 켤 때 홈 배치를 복사해 둠. 가로 배치는 저장된 배치를 바꾸지 않지만 만약을 위한 것.
-        if (enabled()) LauncherHomeBackup.runOnce(context)
+        if (enabled) LauncherHomeBackup.runOnce(context)
         when {
-            enabled() && !current -> {
+            enabled && !current -> {
                 prefs.edit().putBoolean(STOCK_KEY, true).putBoolean(OWNED_KEY, true).apply()
                 HookLog.i(TAG, "Home rotation: $STOCK_KEY=true (follows the control centre auto-rotate)")
             }
-            !enabled() && owned -> {
+            !enabled && owned -> {
                 prefs.edit().putBoolean(STOCK_KEY, false).remove(OWNED_KEY).apply()
                 HookLog.i(TAG, "Home rotation: $STOCK_KEY=false (portrait, stock)")
             }

@@ -1,10 +1,8 @@
 package com.mi.oruviax.seraphim.launcher
 
+import com.mi.oruviax.launcher.icons.Call
+import com.mi.oruviax.seraphim.FeatureHost
 import com.mi.oruviax.seraphim.HookLog
-import com.mi.oruviax.seraphim.compat.HookCall
-import com.mi.oruviax.seraphim.compat.HookInterceptor
-import com.mi.oruviax.seraphim.compat.ModernHookBridge
-import com.mi.oruviax.seraphim.compat.ModernReflect
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
 
@@ -21,9 +19,9 @@ internal object LauncherLandscapeSwipe {
     private const val SERVICE = "com.android.quickstep.OplusBaseTouchInteractionService"
     private const val DISPLAY_LISTENER = "com.android.launcher3.util.DisplayController\$DisplayInfoChangeListener"
 
-    fun install(loader: ClassLoader): Int {
-        val controller = ModernReflect.findClass(CONTROLLER, loader)
-        val service = ModernReflect.findClass(SERVICE, loader)
+    fun install(host: FeatureHost): Int {
+        val controller = host.require(CONTROLLER)
+        val service = host.require(SERVICE)
         // 서비스 자신을 담은 정적 필드와, 그 안의 화면 상태 필드. 값은 쓸어 올릴 때만 읽음.
         val holder = service.declaredFields.single { Modifier.isStatic(it.modifiers) && it.type == service }.apply { isAccessible = true }
         val state = service.declaredFields.single { field ->
@@ -33,20 +31,22 @@ internal object LauncherLandscapeSwipe {
             .onEach { it.isAccessible = true }
         val methods = controller.declaredMethods.filter { it.name.startsWith("canInterceptTouch") && it.parameterCount == 1 }
         for (method in methods) {
-            ModernHookBridge.hookMethodFast(method, HookInterceptor(before = { call -> allow(call, holder, state, numbers) }))
+            host.around(method) { call -> allow(call, holder, state, numbers) }
         }
         if (methods.isEmpty()) HookLog.w(TAG, "Landscape swipe: canInterceptTouch not found")
         return methods.size
     }
 
-    private fun allow(call: HookCall, holder: Field, state: Field, numbers: List<Field>) {
-        if (!LauncherLandscapeLayout.launcherLandscape()) return
+    private fun allow(call: Call, holder: Field, state: Field, numbers: List<Field>): Any? {
+        if (!LauncherLandscapeLayout.launcherLandscape()) return call.proceed()
         val rotation = LauncherLandscapeLayout.rotation()
-        if (rotation != 1 && rotation != 3) return
-        val target = holder.get(null)?.let(state::get) ?: return
+        if (rotation != 1 && rotation != 3) return call.proceed()
+        val target = holder.get(null)?.let(state::get) ?: return call.proceed()
         val turned = numbers.filter { it.getInt(target) == rotation }
-        turned.forEach { it.setInt(target, 0) }
-        call.onExit { turned.forEach { it.setInt(target, rotation) } }
         LauncherLandscapeLayout.logOnce("swipe:$rotation", "Landscape swipe: swipe up allowed at rotation $rotation (${turned.size} fields)")
+        return try {
+            turned.forEach { it.setInt(target, 0) }
+            call.proceed()
+        } finally { turned.forEach { it.setInt(target, rotation) } }
     }
 }

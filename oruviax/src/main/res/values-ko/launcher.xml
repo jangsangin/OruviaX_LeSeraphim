@@ -4,4 +4,8 @@
     <string name="launcher_framework_unavailable">이 기능은 일시적으로 사용할 수 없습니다</string>
     <string name="launcher_unsupported">현재 시스템 런처 버전에서는 이 기능을 지원하지 않습니다.</string>
     <string name="launcher_sync_failed">저장하지 못했습니다. 페이지를 다시 열고 시도하세요.</string>
+    <string name="scope_not_connected">LSPosed와 연결되지 않았습니다. OruviaX 모듈이 켜져 있는지 확인해 주세요</string>
+    <string name="scope_not_ticked">LSPosed의 OruviaX 적용 범위에서 %1$s 항목을 체크해 주세요</string>
+    <string name="scope_not_installed">필요한 앱이 설치되어 있지 않습니다: %1$s</string>
+    <string name="scope_system_framework">시스템 프레임워크</string>
 </resources>

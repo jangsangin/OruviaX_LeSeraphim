@@ -10,7 +10,7 @@ import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.Build
 import android.view.View
-import com.mi.oruviax.seraphim.compat.ModernReflect
+import com.mi.oruviax.scopes.HostReflect
 
 // Top background blur for the standalone category page.
 internal class LauncherCategoryTopBlur(context: Context) : View(context) {
@@ -48,13 +48,13 @@ internal class LauncherCategoryTopBlur(context: Context) : View(context) {
             appliedStart == fadeStart && appliedWidth == width && appliedHeight == height
         ) return
         runCatching {
-            val bridge = ModernReflect.findClass("com.oplus.view.OplusViewBackgroundRenderEffect", context.classLoader)
+            val bridge = HostReflect.findClass("com.oplus.view.OplusViewBackgroundRenderEffect", context.classLoader)
             val mask = LinearGradient(0f, fadeStart.coerceAtMost(height - 1).toFloat(), 0f, height.toFloat(),
                 Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP)
             val radius = (24f * resources.displayMetrics.density).coerceAtLeast(1f)
             val blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
             val effect = RenderEffect.createBlendModeEffect(blur, RenderEffect.createShaderEffect(mask), BlendMode.DST_IN)
-            ModernReflect.callStaticMethod(bridge, "setBackgroundRenderEffect", effect, this)
+            HostReflect.callStaticMethod(bridge, "setBackgroundRenderEffect", effect, this)
             appliedStart = fadeStart
             appliedWidth = width
             appliedHeight = height

@@ -3,6 +3,7 @@ package com.mi.oruviax.seraphim.controlcentre;
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.util.Log;
+import com.mi.oruviax.seraphim.HookLog;
 import java.lang.reflect.Method;
 
 /**
@@ -66,6 +67,6 @@ final class StockSurface {
     private static void log(String what) {
         if (logged) return;
         logged = true;
-        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG, "Stock surface: " + what, null);
+        HookLog.write(Log.INFO, ControlCentreModule.TAG, "Stock surface: " + what, null);
     }
 }

@@ -9,6 +9,7 @@ import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
+import com.mi.oruviax.seraphim.HookLog;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -158,7 +159,7 @@ final class TileIconCorners {
         StringBuilder text = new StringBuilder("Tile icon plate: ").append(changed).append(" shaped;");
         describe(icon, glyph, text, 0);
         String message = text.toString();
-        if (LOGGED.add(message)) com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG, message, null);
+        if (LOGGED.add(message)) HookLog.write(Log.INFO, ControlCentreModule.TAG, message, null);
     }
 
     private static void describe(View view, View glyph, StringBuilder text, int depth) {

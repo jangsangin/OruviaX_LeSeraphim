@@ -1,14 +1,14 @@
-package com.mi.oruviax.seraphim.compat
+package com.mi.oruviax.scopes
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class ModernReflectTest {
+class HostReflectTest {
     @Test
     fun resolvesPrivateInheritedMethodAndPrimitiveParameter() {
         val fixture = ChildFixture()
 
-        val result = ModernReflect.callMethod(fixture, "combine", 7, "Hz")
+        val result = HostReflect.callMethod(fixture, "combine", 7, "Hz")
 
         assertEquals("7Hz", result)
     }
@@ -17,7 +17,7 @@ class ModernReflectTest {
     fun resolvesMostSpecificOverload() {
         val fixture = ChildFixture()
 
-        val result = ModernReflect.callMethod(fixture, "describe", "OruviaX")
+        val result = HostReflect.callMethod(fixture, "describe", "OruviaX")
 
         assertEquals("string:OruviaX", result)
     }
@@ -26,31 +26,31 @@ class ModernReflectTest {
     fun readsAndWritesInheritedPrivateField() {
         val fixture = ChildFixture()
 
-        ModernReflect.setObjectField(fixture, "value", "changed")
+        HostReflect.setObjectField(fixture, "value", "changed")
 
-        assertEquals("changed", ModernReflect.getObjectField(fixture, "value"))
+        assertEquals("changed", HostReflect.getObjectField(fixture, "value"))
     }
 
     @Test fun cachedCandidatesKeepNullPrimitiveAndStaticDispatchSemantics() {
         val fixture = Overloads()
         repeat(50) {
-            assertEquals("text", ModernReflect.callMethod(fixture, "pick", "value"))
-            assertEquals("number", ModernReflect.callMethod(fixture, "pick", 4))
-            assertEquals("object", ModernReflect.callMethod(fixture, "pick", Any()))
-            assertEquals("static", ModernReflect.callStaticMethod(Overloads::class.java, "staticOnly", "value"))
-            assertEquals("nullable", ModernReflect.callMethod(fixture, "nullable", null))
+            assertEquals("text", HostReflect.callMethod(fixture, "pick", "value"))
+            assertEquals("number", HostReflect.callMethod(fixture, "pick", 4))
+            assertEquals("object", HostReflect.callMethod(fixture, "pick", Any()))
+            assertEquals("static", HostReflect.callStaticMethod(Overloads::class.java, "staticOnly", "value"))
+            assertEquals("nullable", HostReflect.callMethod(fixture, "nullable", null))
             org.junit.Assert.assertThrows(NoSuchMethodException::class.java) {
-                ModernReflect.callMethod(fixture, "primitive", null)
+                HostReflect.callMethod(fixture, "primitive", null)
             }
             org.junit.Assert.assertThrows(NoSuchMethodException::class.java) {
-                ModernReflect.callStaticMethod(Overloads::class.java, "pick", "value")
+                HostReflect.callStaticMethod(Overloads::class.java, "pick", "value")
             }
         }
     }
 
     @Test fun constructorResolutionRetainsSpecificOverloads() {
-        assertEquals("string", (ModernReflect.newInstance(Constructed::class.java, "value") as Constructed).selected)
-        assertEquals("number", (ModernReflect.newInstance(Constructed::class.java, 1) as Constructed).selected)
+        assertEquals("string", (HostReflect.newInstance(Constructed::class.java, "value") as Constructed).selected)
+        assertEquals("number", (HostReflect.newInstance(Constructed::class.java, 1) as Constructed).selected)
     }
 
     @Suppress("UNUSED_PARAMETER")

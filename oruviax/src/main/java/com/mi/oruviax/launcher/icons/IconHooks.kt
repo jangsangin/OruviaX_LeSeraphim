@@ -52,16 +52,20 @@ internal open class LauncherHost(val api: XposedInterface, val loader: ClassLoad
     fun type(name: String): Class<*>? = runCatching { loader.loadClass(name) }.getOrNull()
     fun require(name: String) = checkNotNull(type(name)) { name }
 
+    /** Told once about each binding that this version of the app does not allow. */
+    protected open fun unavailable(action: String, failure: Throwable) = Unit
+
     fun bind(action: String, block: () -> Unit) {
         runCatching(block).onFailure {
             if (reported.add(action)) {
                 DiagnosticData.failure(action, it)
                 Log.w(TAG, "Native binding unavailable: $action", it)
+                unavailable(action, it)
             }
         }
     }
 
-    fun around(member: Executable, handle: (Call) -> Any?) {
+    open fun around(member: Executable, handle: (Call) -> Any?) {
         if (Modifier.isAbstract(member.modifiers) || !bound.add(member)) return
         bind(member.toString()) {
             try {
@@ -77,7 +81,7 @@ internal open class LauncherHost(val api: XposedInterface, val loader: ClassLoad
 
     fun installed(vararg members: Executable) = members.all { it in bound }
 
-    fun after(member: Executable, inspect: (Call, Any?) -> Unit) = around(member) { call ->
+    open fun after(member: Executable, inspect: (Call, Any?) -> Unit) = around(member) { call ->
         val result = call.proceed()
         runCatching { inspect(call, result) }.onFailure {
             if (reported.add(member.name)) {

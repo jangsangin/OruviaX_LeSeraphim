@@ -10,6 +10,7 @@ import com.mi.oruviax.scopes.AppSettingsState
 import com.mi.oruviax.scopes.Option
 import com.mi.oruviax.scopes.OperatorConfig
 import com.mi.oruviax.scopes.OperatorSlot
+import com.mi.oruviax.scopes.unavailable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -67,9 +68,8 @@ internal fun OperatorSettings(
         title = stringResource(R.string.network_identity_group),
         expanded = state.enabled,
         header = {
-            kit.FeatureSwitch(R.string.network_identity_title, state.enabled, stringResource(
-                if (!settings.loaded || editable) R.string.network_identity_summary else R.string.launcher_framework_unavailable
-            ), editable) { checked ->
+            kit.FeatureSwitch(R.string.network_identity_title, state.enabled, if (!settings.loaded || editable) stringResource(R.string.network_identity_summary)
+                else settings.unavailable(context, Option.OperatorIdentity), editable) { checked ->
                 if (checked) confirming = true else change { it.copy(enabled = false) }
             }
         },

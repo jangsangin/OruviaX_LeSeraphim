@@ -1,11 +1,11 @@
 package com.mi.oruviax.seraphim.launcher
 
 import com.mi.oruviax.seraphim.HostClassLookup
-import com.mi.oruviax.seraphim.compat.ModernReflect
+import com.mi.oruviax.scopes.HostReflect
 import java.lang.reflect.Modifier
 
 internal class LauncherModeApi(private val loader: ClassLoader?) {
-    private val named = ModernReflect.findClassIfExists("com.android.launcher.mode.LauncherModeManager", loader)
+    private val named = HostReflect.findClassIfExists("com.android.launcher.mode.LauncherModeManager", loader)
     private val owner = named ?: LauncherDexResolver.type(requireNotNull(loader), "mode-manager") { dex ->
         dex.findMethod {
             matcher { usingStrings("change but idp is null"); paramTypes(); returnType = "void" }

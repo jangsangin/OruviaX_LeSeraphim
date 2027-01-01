@@ -1,5 +1,10 @@
 package com.mi.oruviax.seraphim.launcher
 
+import com.mi.oruviax.launcher.icons.Call
+import com.mi.oruviax.launcher.icons.slot
+import com.mi.oruviax.seraphim.FeatureHost
+import com.mi.oruviax.seraphim.NamedHooks
+import com.mi.oruviax.seraphim.proceedReplacing
 import com.mi.oruviax.seraphim.HookLog
 import android.content.Context
 import android.graphics.Rect
@@ -7,10 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
-import com.mi.oruviax.seraphim.compat.HookCall
-import com.mi.oruviax.seraphim.compat.HookInterceptor
-import com.mi.oruviax.seraphim.compat.ModernHookBridge
-import com.mi.oruviax.seraphim.compat.ModernReflect
+import com.mi.oruviax.scopes.HostReflect
 import java.util.Collections
 import java.util.WeakHashMap
 
@@ -37,68 +39,52 @@ internal object LauncherLandscapeFolders {
 
     private fun landscape() = LauncherLandscapeLayout.launcherLandscape()
 
-    fun install(loader: ClassLoader) {
-        var count = 0
-        fun hook(name: String, method: String, before: ((HookCall) -> Unit)? = null, after: ((HookCall) -> Unit)? = null) {
-            val type = ModernReflect.findClassIfExists(name, loader)
-            val handles = type?.let { ModernHookBridge.hookAllMethods(it, method, HookInterceptor(before, after)) }.orEmpty()
-            if (handles.isEmpty()) HookLog.w(TAG, "Landscape folders: ${name.substringAfterLast('.')}.$method not found")
-            count += handles.size
-        }
-        hook(PAGED_VIEW, "setupContentDimensions", before = { call -> syncOrganizer(call.thisObject) })
-        ModernReflect.findClassIfExists(DEVICE_PROFILE, loader)?.let { type ->
-            count += ModernHookBridge.hookAllConstructors(type, HookInterceptor(
-                before = { call -> beforeProfile(call) },
-                after = { call ->
-                    if (call.attachment == true) call.thisObject?.let {
-                        tightenFolder(it)
-                        portraitCell(ModernReflect.getObjectField(it, "mCellLayoutParam"))
-                    }
-                },
-            )).size
+    fun install(host: FeatureHost) = with(host) {
+        val hooks = NamedHooks(this, TAG, "Landscape folders")
+        hooks.before(PAGED_VIEW, "setupContentDimensions") { call -> syncOrganizer(call.thisObject) }
+        type(DEVICE_PROFILE)?.let { profile ->
+            profile.declaredConstructors.forEach { around(it, ::createProfile) }
+            hooks.add(profile.declaredConstructors.size)
             // 칸 높이를 화면 높이로 자르는 순정 계산 (이름이 바뀌는 클래스라 인자 모양으로 찾음).
-            type.getDeclaredField("mCellLayoutParam").type.declaredMethods.filter {
+            profile.slot("mCellLayoutParam").type.declaredMethods.filter {
                 it.returnType == Void.TYPE && it.parameterCount == 2 && it.parameterTypes.none { p -> p.isPrimitive || p.name.startsWith("android.") }
             }.forEach { method ->
-                ModernHookBridge.hookMethodFast(method, HookInterceptor(after = { call -> portraitCell(call.thisObject) }))
-                count++
+                after(method) { call, _ -> portraitCell(call.thisObject) }
+                hooks.add(1)
             }
-            hook(DEVICE_PROFILE, "updateAreaWidgetConfigIfNeed", before = { call ->
+            hooks.around(DEVICE_PROFILE, "updateAreaWidgetConfigIfNeed") { call ->
                 // (칸 너비, 칸 높이, 줄, 열, 강제)
-                val home = if (call.argCount == 5) portraitHome() else null
+                val home = (if (call.args.size == 5) portraitHome() else null) ?: return@around call.proceed()
                 // 하단 바나 연 폴더의 칸으로 바뀌지 않게 줄과 열도 홈 화면 값으로 고정.
-                if (home != null) {
-                    call[0] = home.cellWidth
-                    call[1] = home.cellHeight
-                    call[2] = home.rows
-                    call[3] = home.columns
-                }
-            })
-        }
-        ModernReflect.findClassIfExists(SIZE_CONFIG, loader)?.let { type ->
-            count += ModernHookBridge.hookAllConstructors(type, HookInterceptor(before = { call ->
-                // (…, 칸 너비, 칸 높이, 아이콘, 설정, 줄, 열, …)
-                val home = if (call.argCount == 9) portraitHome() else null
-                if (home != null && call[2] is Float && call[3] is Float && call[6] == home.rows && call[7] == home.columns) {
-                    call[2] = home.cellWidth.toFloat()
-                    call[3] = home.cellHeight.toFloat()
-                }
-            })).size
-        }
-        ModernReflect.findClassIfExists(FOLDER, loader)?.let { type ->
-            // r8 이 이름 뒤에 $1 을 붙이므로 앞부분으로 찾음.
-            type.declaredMethods.filter { it.name.startsWith("centerAboutIcon") && it.parameterCount == 0 }.forEach { method ->
-                ModernHookBridge.hookMethodFast(method, HookInterceptor(after = { call -> centerFolder(call.thisObject as? ViewGroup) }))
-                count++
+                call.proceedReplacing(0 to home.cellWidth, 1 to home.cellHeight, 2 to home.rows, 3 to home.columns)
             }
-            hook(FOLDER, "getContentAreaHeight", after = { call -> fitFolder(call) })
         }
-        hook(LIBRARY_ANIMATION, "showCategoryAnimation", before = { call -> arrangeBeforeOpening(call.thisObject) })
-        HookLog.i(TAG, "Landscape folders: hooks ok ($count)")
-        runCatching { LauncherLandscapeCategories.install(loader) }
+        type(SIZE_CONFIG)?.declaredConstructors?.forEach { constructor ->
+            around(constructor) { call ->
+                // (…, 칸 너비, 칸 높이, 아이콘, 설정, 줄, 열, …)
+                val args = call.args
+                val home = if (args.size == 9) portraitHome() else null
+                if (home != null && args[2] is Float && args[3] is Float && args[6] == home.rows && args[7] == home.columns) {
+                    call.proceedReplacing(2 to home.cellWidth.toFloat(), 3 to home.cellHeight.toFloat())
+                } else call.proceed()
+            }
+            hooks.add(1)
+        }
+        type(FOLDER)?.let { folder ->
+            // r8 이 이름 뒤에 $1 을 붙이므로 앞부분으로 찾음.
+            folder.declaredMethods.filter { it.name.startsWith("centerAboutIcon") && it.parameterCount == 0 }.forEach { method ->
+                after(method) { call, _ -> centerFolder(call.thisObject as? ViewGroup) }
+                hooks.add(1)
+            }
+            hooks.around(FOLDER, "getContentAreaHeight") { call -> fitFolder(call.thisObject as? ViewGroup, call.proceed()) }
+        }
+        hooks.before(LIBRARY_ANIMATION, "showCategoryAnimation") { call -> arrangeBeforeOpening(call.thisObject) }
+        HookLog.i(TAG, "Landscape folders: hooks ok (${hooks.count})")
+        runCatching { LauncherLandscapeCategories.install(this) }
             .onFailure { HookLog.w(TAG, "Landscape categories: unavailable", it) }
-        runCatching { LauncherLandscapeLetters.install(loader) }
+        runCatching { LauncherLandscapeLetters.install(this) }
             .onFailure { HookLog.w(TAG, "Landscape letters: unavailable", it) }
+        Unit
     }
 
     // ── 폴더 상자와 속 아이콘을 세로 크기로 ──
@@ -116,17 +102,17 @@ internal object LauncherLandscapeFolders {
         if (cell == null) return
         val home = portraitHome() ?: return
         runCatching {
-            val width = ModernReflect.getIntField(cell, "e")
-            val height = ModernReflect.getIntField(cell, "f")
-            val cap = ModernReflect.getIntField(cell, "g")
+            val width = HostReflect.getIntField(cell, "e")
+            val height = HostReflect.getIntField(cell, "f")
+            val cap = HostReflect.getIntField(cell, "g")
             if (kotlin.math.abs(width - home.cellWidth) > home.cellWidth / 10 || height > cap || height !in 1..home.cellHeight) {
                 LauncherLandscapeLayout.logOnce("cell:$width:$height:$cap",
                     "Landscape folders: cell $width x $height (cap $cap) left as is, portrait ${home.cellWidth}x${home.cellHeight}")
                 return
             }
             if (cap == home.cellHeight && height == home.cellHeight) return
-            ModernReflect.setIntField(cell, "g", home.cellHeight)
-            ModernReflect.setIntField(cell, "f", home.cellHeight)
+            HostReflect.setIntField(cell, "g", home.cellHeight)
+            HostReflect.setIntField(cell, "f", home.cellHeight)
             LauncherLandscapeLayout.logOnce("cell:$width:$height:$cap",
                 "Landscape folders: home cell ${width}x$height -> ${width}x${home.cellHeight} (as in portrait)")
         }.onFailure { HookLog.w(TAG, "Landscape folders: cell size unavailable", it) }
@@ -141,7 +127,7 @@ internal object LauncherLandscapeFolders {
             if (!folderIcon.isInstance(folder) || folder.width <= 0 && !turned) continue
             if (!turned && !refreshed.containsKey(folder)) continue
             val profile = runCatching {
-                ModernReflect.callMethod(ModernReflect.getObjectField(folder, "mActivity"), "getDeviceProfile")
+                HostReflect.callMethod(HostReflect.getObjectField(folder, "mActivity"), "getDeviceProfile")
             }.getOrNull()
             val stamp = System.identityHashCode(profile) * 2 + if (turned) 1 else 0
             if (refreshed[folder] == stamp) continue
@@ -153,14 +139,14 @@ internal object LauncherLandscapeFolders {
     }
 
     private fun recompute(folder: View) {
-        val manager = ModernReflect.getObjectField(folder, "mPreviewItemManager") ?: return
+        val manager = HostReflect.getObjectField(folder, "mPreviewItemManager") ?: return
         // 묶음 칸은 그림 안에 자리를 품고 있으므로 비워야 새로 만들어짐.
-        (ModernReflect.getObjectField(manager, "mCurrentPageParams") as? List<*>)?.filterNotNull()?.forEach { params ->
-            if (ModernReflect.getObjectField(params, "drawable")?.javaClass?.name == STACKED) {
-                ModernReflect.setObjectField(params, "drawable", null)
+        (HostReflect.getObjectField(manager, "mCurrentPageParams") as? List<*>)?.filterNotNull()?.forEach { params ->
+            if (HostReflect.getObjectField(params, "drawable")?.javaClass?.name == STACKED) {
+                HostReflect.setObjectField(params, "drawable", null)
             }
         }
-        ModernReflect.callMethod(manager, "forceRecomputePreviewDrawingParams")
+        HostReflect.callMethod(manager, "forceRecomputePreviewDrawingParams")
         folder.invalidate()
         LauncherLandscapeLayout.logOnce("folder:${folder.width}x${folder.height}:${landscape()}",
             "Landscape folders: preview recomputed ${folder.width}x${folder.height}, landscape=${landscape()}")
@@ -182,8 +168,8 @@ internal object LauncherLandscapeFolders {
     private fun arrangeBeforeOpening(animation: Any?) {
         if (animation == null || !landscape()) return
         runCatching {
-            if (ModernReflect.getObjectField(animation, "mIsOpening") != true) return
-            val folder = ModernReflect.getObjectField(animation, "mFolder") as? ViewGroup ?: return
+            if (HostReflect.getObjectField(animation, "mIsOpening") != true) return
+            val folder = HostReflect.getObjectField(animation, "mFolder") as? ViewGroup ?: return
             val moved = arrange(folder, originalOf(folder))
             HookLog.i(TAG, "Landscape folders: library folder arranged before opening, moved=$moved")
         }.onFailure { HookLog.w(TAG, "Landscape folders: library folder opens from the stock places", it) }
@@ -226,14 +212,14 @@ internal object LauncherLandscapeFolders {
 
     /** 카테고리 목록이 화면에 보이면 한 번 기록하고 true. */
     private fun logCategories(): Boolean {
-        val apps = ModernReflect.callMethod(LauncherLandscapeLayout.launcher(), "getAppsView") as? View ?: return false
-        val list = ModernReflect.callMethod(apps, "getCategoryRecyclerView") as? ViewGroup ?: return false
+        val apps = HostReflect.callMethod(LauncherLandscapeLayout.launcher(), "getAppsView") as? View ?: return false
+        val list = HostReflect.callMethod(apps, "getCategoryRecyclerView") as? ViewGroup ?: return false
         if (!list.isShown || list.childCount < 2 || list.width <= 0) return false
-        val manager = ModernReflect.callMethod(list, "getLayoutManager")
-        val span = runCatching { ModernReflect.callMethod(manager, "getSpanCount") }.getOrNull()
-        val lookup = runCatching { ModernReflect.callMethod(manager, "getSpanSizeLookup") }.getOrNull()
+        val manager = HostReflect.callMethod(list, "getLayoutManager")
+        val span = runCatching { HostReflect.callMethod(manager, "getSpanCount") }.getOrNull()
+        val lookup = runCatching { HostReflect.callMethod(manager, "getSpanSizeLookup") }.getOrNull()
         val items = runCatching {
-            ModernReflect.callMethod(ModernReflect.callMethod(apps, "getAppsForCategory"), "getCategoryAdapterItems") as List<*>
+            HostReflect.callMethod(HostReflect.callMethod(apps, "getAppsForCategory"), "getCategoryAdapterItems") as List<*>
         }.getOrDefault(emptyList<Any>())
         fun tree(view: View, depth: Int): String {
             val own = "${view.javaClass.name.substringAfterLast('.')}[${view.left},${view.top},${view.width}x${view.height}]" +
@@ -311,7 +297,7 @@ internal object LauncherLandscapeFolders {
 
     /** 목록에 든 전체 항목 수. 알 수 없으면 화면에 있는 수. */
     private fun ViewGroup.adapterCount(): Int = runCatching {
-        ModernReflect.callMethod(ModernReflect.callMethod(this, "getAdapter"), "getItemCount") as Int
+        HostReflect.callMethod(HostReflect.callMethod(this, "getAdapter"), "getItemCount") as Int
     }.getOrDefault(childCount)
 
     /** [ancestor] 안에서의 위치. 열기 애니메이션의 확대와 이동은 빼고 배치 값만 더함. */
@@ -391,50 +377,60 @@ internal object LauncherLandscapeFolders {
 
     /** [wide] 에 맞춰 폴더 격자를 4×3 / 3×4 로 맞춤. 세로보다 가로가 이미 넓은 격자는 그대로 둠. */
     fun applyGrid(grid: Any, wide: Boolean) {
-        val columns = ModernReflect.getIntField(grid, "numFolderColumns")
-        val rows = ModernReflect.getIntField(grid, "numFolderRows")
+        val columns = HostReflect.getIntField(grid, "numFolderColumns")
+        val rows = HostReflect.getIntField(grid, "numFolderRows")
         val change = if (wide) columns < rows else swapped.containsKey(grid) && columns > rows
         if (change) {
-            ModernReflect.setIntField(grid, "numFolderColumns", rows)
-            ModernReflect.setIntField(grid, "numFolderRows", columns)
+            HostReflect.setIntField(grid, "numFolderColumns", rows)
+            HostReflect.setIntField(grid, "numFolderRows", columns)
         }
         if (!wide) swapped.remove(grid) else if (change) swapped[grid] = true
     }
 
     private fun syncOrganizer(pagedView: Any?) {
         val view = pagedView as? View ?: return
-        val organizer = ModernReflect.getObjectField(view, "mOrganizer") ?: return
-        val columns = ModernReflect.getIntField(organizer, "mMaxCountX")
-        val rows = ModernReflect.getIntField(organizer, "mMaxCountY")
+        val organizer = HostReflect.getObjectField(view, "mOrganizer") ?: return
+        val columns = HostReflect.getIntField(organizer, "mMaxCountX")
+        val rows = HostReflect.getIntField(organizer, "mMaxCountY")
         val turned = LauncherLandscapeLayout.landscape(view)
         val change = if (turned) columns < rows else swapped.containsKey(organizer) && columns > rows
         if (change) {
-            ModernReflect.setIntField(organizer, "mMaxCountX", rows)
-            ModernReflect.setIntField(organizer, "mMaxCountY", columns)
+            HostReflect.setIntField(organizer, "mMaxCountX", rows)
+            HostReflect.setIntField(organizer, "mMaxCountY", columns)
         }
         if (!turned) swapped.remove(organizer) else if (change) swapped[organizer] = true
     }
 
     /** 프로필 계산은 폴더 줄 수로 폴더 칸 크기를 정하므로, 만드는 동안만 그 방향의 격자를 넣어 줌. */
-    private fun beforeProfile(call: HookCall) {
-        if (!LauncherLandscapeLayout.enabled()) return
-        val grid = call.args.firstOrNull { it != null && hasField(it, "numFolderColumns") } ?: return
-        val bounds = call.args.firstNotNullOfOrNull(::largestRect) ?: return
+    private fun createProfile(call: Call): Any? {
+        if (!LauncherLandscapeLayout.enabled()) return call.proceed()
+        val grid = call.args.firstOrNull { it != null && hasField(it, "numFolderColumns") } ?: return call.proceed()
+        val bounds = call.args.firstNotNullOfOrNull(::largestRect) ?: return call.proceed()
         val wide = bounds.width() > bounds.height()
-        val columns = ModernReflect.getIntField(grid, "numFolderColumns")
-        val rows = ModernReflect.getIntField(grid, "numFolderRows")
+        val columns = HostReflect.getIntField(grid, "numFolderColumns")
+        val rows = HostReflect.getIntField(grid, "numFolderRows")
         val change = if (wide) columns < rows else swapped.containsKey(grid) && columns > rows
-        call.attachment = wide
         // 화면 전체를 쓰는 가로일 때만 세로 칸 크기를 씀 (분할 화면 제외).
+        val whole = wide && LauncherLandscapeLayout.isWholeScreen(bounds.width(), bounds.height())
         val previous = building.get()
-        building.set(wide && LauncherLandscapeLayout.isWholeScreen(bounds.width(), bounds.height()))
-        call.onExit { if (previous == null) building.remove() else building.set(previous) }
-        if (!change) return
-        ModernReflect.setIntField(grid, "numFolderColumns", rows)
-        ModernReflect.setIntField(grid, "numFolderRows", columns)
-        call.onExit {
-            ModernReflect.setIntField(grid, "numFolderColumns", columns)
-            ModernReflect.setIntField(grid, "numFolderRows", rows)
+        try {
+            building.set(whole)
+            if (change) {
+                HostReflect.setIntField(grid, "numFolderColumns", rows)
+                HostReflect.setIntField(grid, "numFolderRows", columns)
+            }
+            val result = call.proceed()
+            if (wide) call.thisObject?.let {
+                tightenFolder(it)
+                portraitCell(HostReflect.getObjectField(it, "mCellLayoutParam"))
+            }
+            return result
+        } finally {
+            if (change) {
+                HostReflect.setIntField(grid, "numFolderColumns", columns)
+                HostReflect.setIntField(grid, "numFolderRows", rows)
+            }
+            if (previous == null) building.remove() else building.set(previous)
         }
     }
 
@@ -451,37 +447,35 @@ internal object LauncherLandscapeFolders {
 
     /** 가로 폴더의 칸 너비는 화면 폭을 다 써서 아이콘 사이가 너무 벌어짐 → 칸 높이에 맞춰 모음. */
     private fun tightenFolder(profile: Any) {
-        val folder = ModernReflect.getObjectField(profile, "mFolderParam") ?: return
-        val width = runCatching { ModernReflect.getIntField(folder, "l") }.getOrNull() ?: return
-        val height = runCatching { ModernReflect.getIntField(folder, "m") }.getOrNull() ?: return
+        val folder = HostReflect.getObjectField(profile, "mFolderParam") ?: return
+        val width = runCatching { HostReflect.getIntField(folder, "l") }.getOrNull() ?: return
+        val height = runCatching { HostReflect.getIntField(folder, "m") }.getOrNull() ?: return
         val wanted = height * 11 / 10
         // 이름이 바뀐 필드라 값으로 한 번 더 확인: 넓은 화면의 칸 너비는 높이보다 확실히 큼.
         if (height !in 100..600 || width !in wanted..1200) return
         // 순정 높이로는 3줄이 화면보다 커서 마지막 줄이 잘림.
         val row = height * 87 / 100
-        ModernReflect.setIntField(folder, "l", wanted)
-        ModernReflect.setIntField(folder, "m", row)
+        HostReflect.setIntField(folder, "l", wanted)
+        HostReflect.setIntField(folder, "m", row)
         LauncherLandscapeLayout.logOnce("folderCell:$width:$height", "Landscape folders: open folder cell ${width}x$height -> ${wanted}x$row")
     }
 
     /** 순정은 상태 표시줄과 이름 높이를 빼고 남은 만큼만 써서 마지막 줄을 자름 → 줄 수만큼 높이를 줌. */
-    private fun fitFolder(call: HookCall) {
-        val folder = call.thisObject as? ViewGroup ?: return
-        val stock = call.result as? Int ?: return
-        if (!LauncherLandscapeLayout.landscape(folder)) return
-        val pages = ModernReflect.getObjectField(folder, "mContent") as? ViewGroup ?: return
-        val page = pages.getChildAt(0) ?: return
-        val rows = ModernReflect.getIntField(pages, "mGridCountY")
-        val cell = ModernReflect.callMethod(page, "getCellHeight") as? Int ?: return
-        if (rows <= 0 || cell <= 0) return
+    private fun fitFolder(folder: ViewGroup?, stock: Any?): Any? {
+        if (folder == null || stock !is Int || !LauncherLandscapeLayout.landscape(folder)) return stock
+        val pages = HostReflect.getObjectField(folder, "mContent") as? ViewGroup ?: return stock
+        val page = pages.getChildAt(0) ?: return stock
+        val rows = HostReflect.getIntField(pages, "mGridCountY")
+        val cell = HostReflect.callMethod(page, "getCellHeight") as? Int ?: return stock
+        if (rows <= 0 || cell <= 0) return stock
         val unit = folder.resources.displayMetrics.density
-        val header = (ModernReflect.getObjectField(folder, "mFolderHeader") as? View)?.measuredHeight ?: 0
+        val header = (HostReflect.getObjectField(folder, "mFolderHeader") as? View)?.measuredHeight ?: 0
         val below = minOf(page.paddingBottom + pages.paddingBottom, (18 * unit).toInt())
         val next = LauncherRotationRules.folderContent(rows, cell, pages.paddingTop + page.paddingTop, below,
             screenHeight(folder) - header - folder.paddingTop - folder.paddingBottom)
         LauncherLandscapeLayout.logOnce("folderFit:$stock:$next:$rows:$header", "Landscape folders: open folder content $stock -> $next, " +
             "$rows rows of $cell, header=$header, padding=${pages.paddingTop}+${page.paddingTop}/${page.paddingBottom}, pages=${pages.childCount}")
-        call.result = next.coerceAtLeast(5)
+        return next.coerceAtLeast(5)
     }
 
     private fun screenHeight(folder: View): Int {
@@ -496,9 +490,9 @@ internal object LauncherLandscapeFolders {
         if (lp.height <= 0) return
         val height = screenHeight(folder)
         val top = LauncherRotationRules.folderTop(lp.height, height, LauncherLandscapeLayout.safeTop(folder))
-        ModernReflect.setIntField(lp, "y", top)
+        HostReflect.setIntField(lp, "y", top)
         // 쪽 표시는 마지막 줄 아래 남은 자리에 둠.
-        (ModernReflect.getObjectField(folder, "mIndicator") as? View)?.let { indicator ->
+        (HostReflect.getObjectField(folder, "mIndicator") as? View)?.let { indicator ->
             val params = indicator.layoutParams as? ViewGroup.MarginLayoutParams ?: return@let
             if (params.bottomMargin != 0) { params.bottomMargin = 0; indicator.layoutParams = params }
         }

@@ -138,6 +138,7 @@ internal object SettingsAddonPages {
             page == C.PAGE_LAUNCHER_LAYOUT -> open(R.string.desktop_category_layout).apply { launcherLayout() }
             page == C.PAGE_LAUNCHER_ICONS -> open(R.string.desktop_category_icons).apply { launcherIcons() }
             page == C.PAGE_LAUNCHER_RECENTS -> open(R.string.feature_group_recent_tasks).apply { launcherRecents() }
+            page == C.PAGE_LAUNCHER_MOTION -> open(R.string.launcher_ios_motion_title).apply { launcherMotion() }
             page == C.PAGE_LAUNCHER_HIDDEN -> open(R.string.hide_recent_apps_title).apply { launcherHidden() }
             page == C.PAGE_SERAPHIM_LAUNCHER -> open(R.string.seraphim_launcher_title).apply { seraphimLauncher() }
             page == C.PAGE_NOTI_PANEL -> open(R.string.np_app_name).apply { notiPanel() }

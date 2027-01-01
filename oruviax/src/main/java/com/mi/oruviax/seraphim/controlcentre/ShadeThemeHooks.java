@@ -8,7 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
-import com.mi.oruviax.seraphim.compat.ModernHookRuntime;
+import com.mi.oruviax.seraphim.HookLog;
 import io.github.libxposed.api.XposedInterface.Chain;
 import io.github.libxposed.api.XposedInterface.HookHandle;
 import java.lang.reflect.Field;
@@ -69,7 +69,7 @@ final class ShadeThemeHooks {
             hooks.addAll(installed);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
             for (HookHandle handle : installed) handle.unhook();
-            ModernHookRuntime.INSTANCE.log(Log.WARN, ControlCentreModule.TAG,
+            HookLog.write(Log.WARN, ControlCentreModule.TAG,
                     "Control centre materials are unavailable", unavailable);
             return null;
         }
@@ -80,7 +80,7 @@ final class ShadeThemeHooks {
             hooks.addAll(installed);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
             for (HookHandle handle : installed) handle.unhook();
-            ModernHookRuntime.INSTANCE.log(Log.WARN, ControlCentreModule.TAG,
+            HookLog.write(Log.WARN, ControlCentreModule.TAG,
                     "Control centre backdrop theme is unavailable", unavailable);
         }
         installTileRefresh(module, loader, state, hooks);
@@ -89,7 +89,7 @@ final class ShadeThemeHooks {
         try {
             return new LivePalette(module, loader, specialModeProvider, settings, state, hooks, refreshBackdrop);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
-            ModernHookRuntime.INSTANCE.log(Log.WARN, ControlCentreModule.TAG,
+            HookLog.write(Log.WARN, ControlCentreModule.TAG,
                     "Live control centre palette is unavailable", unavailable);
             return null;
         }
@@ -114,7 +114,7 @@ final class ShadeThemeHooks {
                 }));
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
-            ModernHookRuntime.INSTANCE.log(Log.WARN, ControlCentreModule.TAG,
+            HookLog.write(Log.WARN, ControlCentreModule.TAG,
                     "Compact tile palette refresh is unavailable", unavailable);
         }
     }
@@ -128,7 +128,7 @@ final class ShadeThemeHooks {
                 hooks.add(module.hook(config).intercept(chain -> applyTheme(chain, 0, state.theme)));
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
-            ModernHookRuntime.INSTANCE.log(Log.DEBUG, ControlCentreModule.TAG,
+            HookLog.write(Log.DEBUG, ControlCentreModule.TAG,
                     "Slider stroke palette is unavailable", unavailable);
         }
     }
@@ -151,7 +151,7 @@ final class ShadeThemeHooks {
                 return result;
             }));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
-            ModernHookRuntime.INSTANCE.log(Log.DEBUG, ControlCentreModule.TAG,
+            HookLog.write(Log.DEBUG, ControlCentreModule.TAG,
                     "Solid slider track palette is unavailable", unavailable);
         }
     }
@@ -309,11 +309,11 @@ final class ShadeThemeHooks {
                 applied = theme;
                 if (theme == PanelSettings.ShadeTheme.SYSTEM) stockNight = null;
                 refreshBackdrop.run();
-                ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG,
+                HookLog.write(Log.INFO, ControlCentreModule.TAG,
                         "Control centre palette updated live: " + theme + ", unchanged night flag=" + sameNight, null);
                 return true;
             } catch (ReflectiveOperationException | RuntimeException unavailable) {
-                ModernHookRuntime.INSTANCE.log(Log.WARN, ControlCentreModule.TAG,
+                HookLog.write(Log.WARN, ControlCentreModule.TAG,
                         "Unable to update the live control centre palette", unavailable);
                 return retry();
             }
@@ -344,7 +344,7 @@ final class ShadeThemeHooks {
                 try {
                     if (mirrorScale.read() == pulse) mirrorScale.write(original);
                 } catch (ReflectiveOperationException | RuntimeException unavailable) {
-                    ModernHookRuntime.INSTANCE.log(Log.WARN, ControlCentreModule.TAG,
+                    HookLog.write(Log.WARN, ControlCentreModule.TAG,
                             "Unable to restore the control centre mirror scale", unavailable);
                 }
             };
@@ -438,7 +438,7 @@ final class ShadeThemeHooks {
                 try {
                     refresh.invoke(controller);
                 } catch (ReflectiveOperationException | RuntimeException unavailable) {
-                    ModernHookRuntime.INSTANCE.log(Log.WARN, ControlCentreModule.TAG,
+                    HookLog.write(Log.WARN, ControlCentreModule.TAG,
                             "Unable to update the control centre backdrop", unavailable);
                 }
             }

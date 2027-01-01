@@ -95,6 +95,11 @@ def verify(apk):
             b"com.coloros.filemanager",
             b"com.oplus.euicc",
             b"com.google.android.euicc",
+            b"com.coloros.gallery3d",
+            b"com.heytap.market",
+            b"com.oplus.appdetail",
+            b"com.oplus.stdsp",
+            b"com.google.android.googlequicksearchbox",
             # Added by the features in com.mi.oruviax.seraphim.
             b"com.oplus.safecenter",
             b"com.oplus.notificationmanager",
@@ -127,7 +132,9 @@ def verify(apk):
                     b"theme_store_hide_ads", b"oshare_unlimited_visibility", b"photopicker_native",
                     b"screenshot_exclude_floating_apps", b"keyguard_screen_off_recording",
                     b"smart_sidebar_allow_apps", b"aod_enhance_enabled",
-                    b"setupContentDimensions", b"getSupportedShortcuts"}
+                    b"setupContentDimensions", b"getSupportedShortcuts",
+                    # Upstream retired these two. This fork brings them back in com.mi.oruviax.seraphim.
+                    b"launcher_all_number_badge", b"launcher_free_folder"}
         if "classes.dex" not in files:
             raise ValueError("missing classes.dex")
         for name in files:
@@ -135,9 +142,6 @@ def verify(apk):
                 continue
             data = archive.read(name)
             required = {s for s in required if s not in data}
-            if any(key in data for key in (b"launcher_all_number_badge", b"launcher_free_folder",
-                                           b"com.oplus.notificationmanager")):
-                raise ValueError(f"retired launcher feature in {name}")
             if b"persist.sys.oost." in data or b"setprop " in data:
                 raise ValueError(f"legacy property writer in {name}")
             for desc in defined_classes(data):

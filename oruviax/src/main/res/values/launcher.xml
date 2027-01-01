@@ -4,4 +4,8 @@
     <string name="launcher_framework_unavailable">This feature is temporarily unavailable</string>
     <string name="launcher_unsupported">This version of the system launcher is unsupported.</string>
     <string name="launcher_sync_failed">Could not save changes. Reopen this page and try again.</string>
+    <string name="scope_not_connected">LSPosed isn\'t connected. Check that the OruviaX module is on.</string>
+    <string name="scope_not_ticked">Tick %1$s in OruviaX\'s scope in LSPosed.</string>
+    <string name="scope_not_installed">The app this needs isn\'t installed: %1$s</string>
+    <string name="scope_system_framework">System framework</string>
 </resources>

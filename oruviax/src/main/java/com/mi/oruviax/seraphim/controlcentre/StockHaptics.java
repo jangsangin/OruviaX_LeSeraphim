@@ -5,6 +5,7 @@ import android.provider.Settings;
 import android.util.Log;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import com.mi.oruviax.seraphim.HookLog;
 import java.lang.reflect.Method;
 
 /**
@@ -28,7 +29,7 @@ final class StockHaptics {
         if (!enabled(view.getContext())) {
             if (!loggedOff) {
                 loggedOff = true;
-                com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG,
+                HookLog.write(Log.INFO, ControlCentreModule.TAG,
                         "Haptics: system touch haptics are off, so the grid stays quiet as stock does", null);
             }
             return false;
@@ -65,6 +66,6 @@ final class StockHaptics {
     private static void logSource(String source) {
         if (loggedSource) return;
         loggedSource = true;
-        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG, "Haptics: following " + source, null);
+        HookLog.write(Log.INFO, ControlCentreModule.TAG, "Haptics: following " + source, null);
     }
 }

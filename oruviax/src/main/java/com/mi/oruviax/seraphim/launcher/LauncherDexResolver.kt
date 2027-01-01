@@ -6,7 +6,7 @@ import com.mi.oruviax.BuildConfig
 import com.mi.oruviax.diagnostics.DiagnosticData
 import com.mi.oruviax.seraphim.HookLog
 import com.mi.oruviax.seraphim.HostClassLookup
-import com.mi.oruviax.seraphim.compat.ModernReflect
+import com.mi.oruviax.scopes.HostReflect
 import org.json.JSONObject
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.FieldData
@@ -38,8 +38,8 @@ internal object LauncherDexResolver {
     private fun cacheDirectory(): File? = runCatching {
         val thread = HostClassLookup.load("android.app.ActivityThread").getMethod("currentActivityThread").invoke(null)
             ?: return null
-        val bound = ModernReflect.getObjectField(thread, "mBoundApplication") ?: return null
-        (ModernReflect.getObjectField(bound, "appInfo") as? ApplicationInfo)?.dataDir?.let { File(it, "code_cache") }
+        val bound = HostReflect.getObjectField(thread, "mBoundApplication") ?: return null
+        (HostReflect.getObjectField(bound, "appInfo") as? ApplicationInfo)?.dataDir?.let { File(it, "code_cache") }
     }.getOrNull()
 
     @Synchronized private fun <T : Any> resolve(key: String, query: (DexKitBridge) -> String, load: (String) -> T): T {
@@ -99,6 +99,13 @@ internal object LauncherDexResolver {
         resolve("method:$key", { query(it).descriptor }) {
             DexMethod(it).getMethodInstance(loader).apply { isAccessible = true }
         }
+
+    /** Where the launcher calls [target]. Constructors and static initializers are left out. */
+    fun callers(loader: ClassLoader, target: Method): List<Method> =
+        resolve("callers:${DexMethod(target).serialize()}", { dex ->
+            dex.getMethodData(target)?.callers.orEmpty().filter { it.isMethod }.joinToString("\n") { it.descriptor }
+                .ifEmpty { error("No caller of ${target.name}") }
+        }) { saved -> saved.lines().map { DexMethod(it).getMethodInstance(loader) } }
 
     fun field(loader: ClassLoader, key: String, query: (DexKitBridge) -> FieldData): Field =
         resolve("field:$key", { query(it).descriptor }) {

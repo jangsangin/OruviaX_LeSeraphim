@@ -4,6 +4,7 @@ import android.graphics.Rect;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
+import com.mi.oruviax.seraphim.HookLog;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -159,6 +160,6 @@ final class DeviceCardGrid {
         if (message.equals(lastTrace)) return;
         lastTrace = message;
         traces++;
-        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG, message, null);
+        HookLog.write(Log.INFO, ControlCentreModule.TAG, message, null);
     }
 }

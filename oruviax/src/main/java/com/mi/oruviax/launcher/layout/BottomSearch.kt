@@ -1,12 +1,17 @@
 package com.mi.oruviax.launcher.layout
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Context
 import android.database.ContentObserver
 import android.os.Bundle
 import android.provider.Settings
+import android.util.AttributeSet
+import android.view.MotionEvent
+import android.view.View
 import android.view.animation.Interpolator
 import com.mi.oruviax.launcher.icons.*
+import com.mi.oruviax.seraphim.HookLog
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
@@ -16,11 +21,20 @@ import java.util.WeakHashMap
 internal const val BOTTOM = LAUNCH + "bottomsearch."
 internal const val CONTAINER = BOTTOM + "BottomSearchBoxContainerView"
 private const val ENGINE = "selected_search_engine_aga"
+private const val SEARCH_TAG = "DockSearch"
 private val CTX = Context::class.java
 
+/** The one method of that shape. R8 renames these members in every launcher build: 17.6.3 and 17.6.5 share almost none. */
+internal fun Class<*>.shaped(result: Class<*>, vararg types: Class<*>, static: Boolean = false): Method? =
+    declaredMethods.filter { it.returnType == result && it.parameterTypes.contentEquals(types) && !it.isSynthetic &&
+        !Modifier.isAbstract(it.modifiers) && Modifier.isStatic(it.modifiers) == static
+    }.singleOrNull()?.apply { isAccessible = true }
+
 internal fun LayoutHost.installSearch() {
-    val provider = SearchBinding(this)
-    provider.install()
+    HookLog.attach(api)
+    val provider = runCatching { SearchBinding(this).apply { install() } }
+        .onFailure { HookLog.w(SEARCH_TAG, "Dock search unavailable", it) }.getOrThrow()
+    HookLog.i(SEARCH_TAG, "Dock search installed: ${initial.search}, ${provider.selected.name} in ${provider.manager.name}")
     bind("search preference") { preference(provider) }
     bind("search size") { installSearchSize(provider) }
     bind("search menu") { installSearchMenu(provider) }
@@ -73,9 +87,17 @@ internal class SearchBinding(private val host: LayoutHost) {
             it.typeName == "boolean" && Modifier.isStatic(it.modifiers) && it.className != save.declaringClass.name
         }.getFieldInstance(host.loader).apply { isAccessible = true }
     }
-    val enabled = checkNotNull(manager.method(if (legacy) "r" else "m", CTX))
-    private val toggle = checkNotNull(save.declaringClass.method(if (legacy) "o" else "n", CTX))
-    val refresh = checkNotNull(selected.method(if (legacy) "o" else "l", home, BOOL))
+    private val named = legacy || direct
+    private val toggle = checkNotNull(if (named) save.declaringClass.method(if (legacy) "o" else "n", CTX)
+        else save.declaringClass.shaped(BOOL, CTX, static = true)) { "dock search switch" }
+    /** Supported and switched on: of the manager's checks, the one that asks for the switch. */
+    val enabled: Method = if (named) checkNotNull(manager.method(if (legacy) "r" else "m", CTX)) else {
+        val switch = host.symbols.data(toggle).descriptor
+        manager.declaredMethods.filter { it.returnType == BOOL && it.parameterTypes.contentEquals(arrayOf(CTX)) }
+            .single { check -> host.symbols.data(check).invokes.any { it.descriptor == switch } }.apply { isAccessible = true }
+    }
+    val refresh = checkNotNull(if (named) selected.method(if (legacy) "o" else "l", home, BOOL)
+        else base.shaped(Void.TYPE, home, BOOL)) { "dock search refresh" }
     val support = if (legacy) selected.method("e", CTX)?.takeIf { it.returnType == BOOL } else selected.declaredMethods.single {
         it != probe && it.returnType == BOOL && !Modifier.isStatic(it.modifiers) &&
             it.parameterTypes.contentEquals(arrayOf(CTX))
@@ -112,11 +134,19 @@ internal class SearchBinding(private val host: LayoutHost) {
         if (!google) {
             initField { Interpolator::class.java.isAssignableFrom(it.type) }
         } else {
-            selected.slot("s").set(candidate, selected.slot("w").get(null))
-            selected.slot("u").set(candidate, "ExportBottomSearch")
-            val engine = checkNotNull(selected.slot("v").get(null))
+            val (shared, own) = selected.declaredFields.onEach { it.isAccessible = true }
+                .partition { Modifier.isStatic(it.modifiers) }
+            // The Google app's own search widget, not its second provider or Chrome's.
+            val widget = shared.filter { it.type == ComponentName::class.java }.map { it.get(null) as ComponentName }
+                .single { it.className == "$GOOGLE.SearchWidgetProvider" }
+            own.single { it.type == ComponentName::class.java }.set(candidate, widget)
+            own.single { it.type == String::class.java }.set(candidate, "ExportBottomSearch")
+            // Its companion is told which engine is chosen.
+            val (engine, choose) = shared.filterNot { ContentObserver::class.java.isAssignableFrom(it.type) }
+                .mapNotNull { field -> field.takeIf { it.type.classLoader == selected.classLoader }
+                    ?.type?.shaped(Void.TYPE, String::class.java)?.let { field to it } }.single()
             val resolver = context.contentResolver
-            checkNotNull(engine.javaClass.method("i", String::class.java)).invoke(engine, Settings.Secure.getString(resolver, ENGINE))
+            choose.invoke(engine.get(null), Settings.Secure.getString(resolver, ENGINE))
             if (!observing) {
                 val observer = selected.declaredFields.single {
                     Modifier.isStatic(it.modifiers) && ContentObserver::class.java.isAssignableFrom(it.type)
@@ -131,7 +161,9 @@ internal class SearchBinding(private val host: LayoutHost) {
     @Synchronized private fun select(context: Context) {
         if (!active || instance() != null) return
         host.bind("native search implementation") {
-            val next = cachedInstance ?: init(context.applicationContext ?: context).also { cachedInstance = it }
+            val next = cachedInstance ?: runCatching { init(context.applicationContext ?: context) }
+                .onFailure { HookLog.w(SEARCH_TAG, "Dock search could not be created", it) }.getOrThrow()
+                .also { cachedInstance = it }
             if (instance() == null) proxy.set(null, next)
         }
     }
@@ -156,13 +188,15 @@ internal class SearchBinding(private val host: LayoutHost) {
                 val ctx = call.getArg(0) as? Context ?: activity
                 if (active && ctx != null) available(call.thisObject, ctx) else call.proceed()
             }
-            if (!google) selected.method("d", launcher)?.takeIf { it.returnType == BOOL }?.let { method ->
+            if (!google) (if (named) selected.method("d", launcher)?.takeIf { it.returnType == BOOL }
+                else selected.shaped(BOOL, launcher))?.let { method ->
                 around(method) { call ->
                     if (active) supported(checkNotNull(call.thisObject), call.getArg(0) as Context) else call.proceed()
                 }
             }
         }
         if (google) {
+            if (!legacy) bind("Google bar touches") { leaveTouches() }
             around(enabled) { call ->
                 val impl = instance()
                 if (!active || impl == null) return@around call.proceed()
@@ -193,7 +227,22 @@ internal class SearchBinding(private val host: LayoutHost) {
         }
         around(create) { call ->
             select(call.thisObject as Activity)
+            HookLog.i(SEARCH_TAG, "Dock search at launcher start: active=${instance()?.javaClass?.name}, " +
+                "switch=${runCatching { toggle.invoke(null, call.thisObject) }.getOrNull()}, " +
+                "shown=${runCatching { enabled.invoke(null, call.thisObject) }.getOrNull()}")
             call.proceed()
+        }
+    }
+
+    /** In this region the container keeps taps until the widget has content and sends them to the browser search.
+     * The export build leaves all of them to the Google widget. */
+    private fun leaveTouches() = with(host) {
+        val container = require(CONTAINER)
+        around(container.getDeclaredMethod("onInterceptTouchEvent", MotionEvent::class.java)) {
+            if (active) false else it.proceed()
+        }
+        after(container.getDeclaredConstructor(CTX, AttributeSet::class.java)) { call, _ ->
+            if (active) (call.thisObject as? View)?.setOnClickListener(null)
         }
     }
 
@@ -232,15 +281,22 @@ internal class SearchBinding(private val host: LayoutHost) {
 
 private fun LayoutHost.preference(binding: SearchBinding) {
     val fragment = require(LAUNCH + "settings." + if (binding.legacy) "LauncherSettingsFragment" else "c")
-    val group = fragment.slot("mLauncherCategory", "K")
-    val local = fragment.slot("mOpenBottomSearchBoxEntry", "C")
-    val exported = fragment.slot("mDockSearchBoxForQSB", "D")
     val entry = require("androidx.preference.Preference")
+    val category = require("androidx.preference.PreferenceCategory")
+    val key = entry.getMethod("getKey")
+    val entries = fragment.declaredFields.filter { !Modifier.isStatic(it.modifiers) && entry.isAssignableFrom(it.type) }
+        .onEach { it.isAccessible = true }
+    // Field letters move between builds and then name another entry. The preference keys stay.
+    fun find(owner: Any, name: String, field: String): Any? =
+        entries.firstNotNullOfOrNull { slot -> slot.get(owner)?.takeIf { key.invoke(it) == name } }
+            ?: fragment.field(field)?.get(owner)
+    fun local(owner: Any) = find(owner, "launcher_search_style_setting_entry", "mOpenBottomSearchBoxEntry")
+    fun exported(owner: Any) = find(owner, "key_dock_search_settings", "mDockSearchBoxForQSB")
     val parent = entry.getMethod("getParent")
     val enable = entry.getMethod("setEnabled", BOOL)
     val selectable = entry.method("setSelectable", BOOL)
     fun change(vararg names: String) = names.firstNotNullOf { name ->
-        group.type.method(name, entry)?.takeIf { it.returnType == BOOL || it.returnType == Void.TYPE }
+        category.method(name, entry)?.takeIf { it.returnType == BOOL || it.returnType == Void.TYPE }
     }
     val remove = change("removePreference", if (binding.legacy) "f" else "j")
     val add = change("addPreference", if (binding.legacy) "b" else "g")
@@ -250,7 +306,8 @@ private fun LayoutHost.preference(binding: SearchBinding) {
             val target = symbols.find("jumpToTaskBarSearchPage: error=").single { it.returnTypeName == "void" }
             val owner = target.callers.single { method ->
                 method.returnTypeName == "boolean" && method.paramTypeNames == listOf(entry.name) &&
-                    method.usingFields.any { it.field.className == fragment.name }
+                    (method.usingFields.any { it.field.className == fragment.name } ||
+                        method.invokes.any { it.className == fragment.name })
             }
             require(owner.className)
         }
@@ -268,9 +325,9 @@ private fun LayoutHost.preference(binding: SearchBinding) {
         after(method) { call, _ ->
             if (!binding.active) return@after
             val owner = call.thisObject ?: return@after
-            val category = group.get(owner) ?: return@after
-            val wanted = (if (binding.google) exported else local).get(owner) ?: return@after
-            val other = (if (binding.google) local else exported).get(owner)
+            val group = find(owner, "category_launcher_layout", "mLauncherCategory") ?: return@after
+            val wanted = (if (binding.google) exported(owner) else local(owner)) ?: return@after
+            val other = if (binding.google) local(owner) else exported(owner)
             if (listener != null && entry.getMethod("getOnPreferenceClickListener").invoke(wanted) == null) {
                 val click = binding.allocate(listener)
                 listener.declaredFields.single { !Modifier.isStatic(it.modifiers) && it.type in listOf(fragment, Any::class.java) }
@@ -278,11 +335,11 @@ private fun LayoutHost.preference(binding: SearchBinding) {
                 entry.methods.single { it.name == "setOnPreferenceClickListener" && it.parameterTypes.singleOrNull()?.isInstance(click) == true }
                     .invoke(wanted, click)
             }
-            if (parent.invoke(wanted) !== category) {
-                add.invoke(category, wanted)
-                if (parent.invoke(wanted) !== category) return@after
+            if (parent.invoke(wanted) !== group) {
+                add.invoke(group, wanted)
+                if (parent.invoke(wanted) !== group) return@after
             }
-            if (other != null && parent.invoke(other) === category) remove.invoke(category, other)
+            if (other != null && parent.invoke(other) === group) remove.invoke(group, other)
             held.add(wanted)
             enable.invoke(wanted, true)
             selectable?.invoke(wanted, true)

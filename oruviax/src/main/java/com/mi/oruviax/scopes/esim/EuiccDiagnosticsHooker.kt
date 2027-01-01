@@ -15,7 +15,7 @@ import android.os.Build
 import android.provider.Settings
 import android.telephony.TelephonyManager
 import com.mi.oruviax.scopes.esim.ModernHookRegistry
-import com.mi.oruviax.scopes.esim.ModernReflect
+import com.mi.oruviax.scopes.esim.HostReflect
 import com.mi.oruviax.scopes.esim.HotReloadLifecycle
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
@@ -527,7 +527,7 @@ internal object EuiccDiagnosticsHooker {
     }
 
     private fun findClass(className: String, classLoader: ClassLoader?): Class<*>? =
-        ModernReflect.findClassInAnyLoader(className, classLoader)
+        HostReflect.findClassInAnyLoader(className, classLoader)
 }
 
 /** Keep an asynchronous request busy until its entire callback (or retirement fallback) has returned. */

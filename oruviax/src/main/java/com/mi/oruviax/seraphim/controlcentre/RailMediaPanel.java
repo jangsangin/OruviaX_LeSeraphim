@@ -4,6 +4,7 @@ import android.content.Context;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
+import com.mi.oruviax.seraphim.HookLog;
 import java.util.function.IntSupplier;
 import java.util.function.IntUnaryOperator;
 
@@ -81,7 +82,7 @@ final class RailMediaPanel extends FrameLayout {
         this.layered = layered;
         setPhotoBlurShown(!layered);
         int found = toggleBlurOverlays(player, layered ? 0f : 1f);
-        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(android.util.Log.INFO, ControlCentreModule.TAG,
+        HookLog.write(android.util.Log.INFO, ControlCentreModule.TAG,
                 "Rail media: " + (layered ? "hid " : "restored ") + found
                         + " stock blur overlay(s) for the panel switch", null);
     }
@@ -141,7 +142,7 @@ final class RailMediaPanel extends FrameLayout {
             slider = sliderNear(event.getX(), event.getY());
             if (slider == null) return false;
             if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
-            com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(android.util.Log.INFO, ControlCentreModule.TAG,
+            HookLog.write(android.util.Log.INFO, ControlCentreModule.TAG,
                     "Rail media: slider drag on " + sliderName(slider), null);
         }
         if (slider == null) return false;

@@ -1,6 +1,9 @@
 package com.mi.oruviax.scopes
 
+import android.content.Context
 import com.mi.oruviax.launcher.icons.Call
+import com.mi.oruviax.launcher.icons.LauncherHost
+import com.mi.oruviax.launcher.icons.methodsNamed
 import com.mi.oruviax.diagnostics.FeatureProbe
 import org.luckypray.dexkit.result.MethodData
 import java.lang.reflect.Method
@@ -15,6 +18,47 @@ internal fun AppHost.guarded(target: Method, switch: Option, block: (Call) -> An
         around(target) { call -> if (enabled(switch)) block(call) else call.proceed() }
         check(installed(target))
     }
+}
+
+/** A host binds each method once. A feature that shares a method with another one brings its own set of bindings. */
+internal class SharedHost(val app: AppHost) : LauncherHost(app.api, app.loader) {
+    override fun unavailable(action: String, failure: Throwable) = app.note("not available: $action", failure)
+
+    fun guarded(target: Method, vararg switches: Option, block: (Call) -> Any?) {
+        check(!Modifier.isAbstract(target.modifiers))
+        FeatureProbe.record(*switches.map { it.key }.toTypedArray()) {
+            around(target) { call -> if (switches.any(app::enabled)) block(call) else call.proceed() }
+            check(installed(target))
+        }
+    }
+
+    /** Every method of that name, because builds differ in their parameters. At least one must exist. */
+    fun named(owner: String, name: String, vararg switches: Option, block: (Call) -> Any?) {
+        val targets = require(owner).methodsNamed(name)
+        check(targets.isNotEmpty()) { "$owner.$name" }
+        targets.forEach { guarded(it, *switches, block = block) }
+    }
+}
+
+/** The context an owner holds, or the one of its process. */
+internal fun contextOf(owner: Any?): Context? {
+    fun held(source: Any?, depth: Int): Context? {
+        if (source is Context || source == null || depth > 2) return source as? Context
+        var outer: Any? = null
+        for (type in generateSequence(source.javaClass as Class<*>?) { it.superclass }) for (field in type.declaredFields) {
+            if (Modifier.isStatic(field.modifiers) || field.type.isPrimitive) continue
+            if (!Context::class.java.isAssignableFrom(field.type) && field.name != "this$0") continue
+            val value = runCatching { field.isAccessible = true; field.get(source) }.getOrNull()
+            if (value is Context) return value
+            if (field.name == "this$0") outer = value
+        }
+        return held(outer, depth + 1)
+    }
+    return held(owner, 0) ?: runCatching {
+        val threads = Class.forName("android.app.ActivityThread")
+        threads.getMethod("currentApplication").invoke(null) as? Context
+            ?: threads.getMethod("getSystemContext").invoke(threads.getMethod("currentActivityThread").invoke(null)) as? Context
+    }.getOrNull()
 }
 
 internal fun AppHost.constant(target: Method, switch: Option, value: Any?) {
