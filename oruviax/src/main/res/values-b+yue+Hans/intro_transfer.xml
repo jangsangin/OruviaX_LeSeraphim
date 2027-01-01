@@ -1,0 +1,17 @@
+<resources>
+    <string name="intro_transfer_title">导入配置</string>
+    <string name="intro_transfer_summary">拣返 ONextBox 或 OruviaX 导出嘅配置文件，撳「完成」嗰阵导入</string>
+    <string name="intro_transfer_pick">拣配置文件</string>
+    <string name="intro_transfer_replace">重新拣文件</string>
+    <string name="intro_transfer_ready">准备导入 %1$d 项配置</string>
+    <string name="intro_transfer_cancel">取消导入</string>
+    <string name="intro_transfer_skip">跳过</string>
+    <string name="intro_transfer_reading">校验紧文件…</string>
+    <string name="intro_transfer_applying">导入紧…</string>
+    <string name="intro_transfer_invalid">读唔到呢份配置，请重新拣文件</string>
+    <string name="intro_transfer_failed">导入失败，请重试或者取消导入</string>
+    <string name="intro_transfer_applied">已导入配置</string>
+    <string name="intro_transfer_retry">重试</string>
+    <string name="intro_transfer_preview">重播嗰阵只供预览，可以喺「关于」嘅「设置」导入</string>
+    <string name="intro_transfer_unavailable">开唔到文件选择器</string>
+</resources>

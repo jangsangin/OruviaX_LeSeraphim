@@ -12,7 +12,7 @@ private val optimizationLock = Mutex()
 
 // ART works on APKs. Battery shares a process with Athena and Sidebar runs in :edgepanel.
 internal suspend fun optimizablePackages(context: Context, onlyPackage: String? = null): Set<String> =
-    scopedApps(context, onlyPackage) { pkg, _ -> pkg }
+    scopedApps(context, onlyPackage, includeSystemUi = true) { pkg, _ -> pkg }
 
 /** Return the number of distinct, confirmed packages for which both ART operations succeeded. */
 internal suspend fun reoptimizeSelected(context: Context, requested: List<String>): Int =
@@ -32,7 +32,7 @@ internal suspend fun runReoptimization(
         for (pkg in requested.distinct()) {
             // Only accept exact package names from the allowlist. Recheck the grant for each
             // app just before execution, as an earlier package may have taken several minutes.
-            if (pkg !in scopedAppPackages || !allowed(pkg)) continue
+            if (pkg !in scopedApkPackages || !allowed(pkg)) continue
             // LSPosed's Android 14+ path. OruviaX supports Android 15 and later.
             if (runArt("art clear-app-profiles $pkg", 30, start) &&
                 runArt("compile -r inactive -f $pkg", 120, start)) succeeded++

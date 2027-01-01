@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="feature_group_screen_refresh_rate">화면 새로 고침 빈도</string>
     <string name="feature_settings_unlock_refresh_rate_title">기본 극한 재생률 잠금 해제</string>
     <string name="feature_settings_unlock_refresh_rate_summary">공식 90 Hz 및 최대 주사율 옵션 표시, 90 Hz는 화면이 지원할 때만 제공</string>
     <string name="feature_refresh_165_unlock_title">165Hz 잠금 해제</string>

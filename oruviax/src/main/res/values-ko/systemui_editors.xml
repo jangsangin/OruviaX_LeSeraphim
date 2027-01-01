@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="systemui_editor_hue">색상</string>
+    <string name="systemui_editor_saturation">채도</string>
+    <string name="systemui_editor_brightness">명도</string>
+    <string name="systemui_editor_alpha">불투명도</string>
+    <string name="systemui_editor_up">위로 이동</string>
+    <string name="systemui_editor_down">아래로 이동</string>
+</resources>

@@ -24,8 +24,8 @@ private const val PACKAGES = "com.android.server.pm."
 private val shutdownStyles = setOf("oplus.software.long_press_powerkey_shutdown", "oplus.software.short_press_powerkey_shutdown")
 
 internal fun AppHost.assistantSystem() {
-    val power = Option.AssistantPower
-    val circle = Option.AssistantCircle
+    val power = Option.AssistantNativePower
+    val circle = Option.AssistantNativeCircle
     val host = SharedHost(this)
     group("assistant power key", power) { AssistantPowerKey(this, host).install() }
     group("assistant session recovery", power, circle) { AssistantSessions(this).install(host, require(VOICE_STUB)) }
@@ -33,7 +33,7 @@ internal fun AppHost.assistantSystem() {
         contextualSearch(host)
         ensureContextualSearch()
     }
-    group("hotword permissions", Option.Hotword) { hotwordPermissions(SharedHost(this)) }
+    group("hotword permissions", Option.AssistantOkGoogle) { hotwordPermissions(SharedHost(this)) }
 }
 
 private inline fun <T> asSystem(block: () -> T): T {
@@ -42,7 +42,7 @@ private inline fun <T> asSystem(block: () -> T): T {
 }
 
 private fun AppHost.contextualSearch(host: SharedHost) {
-    val circle = Option.AssistantCircle
+    val circle = Option.AssistantNativeCircle
     // Answered in the service too, because the Google app itself asks for it.
     host.withContextualSearch("android.app.ApplicationPackageManager", PACKAGES + "PackageManagerService",
         PACKAGES + "PackageManagerService\$IPackageManagerImpl", PACKAGES + "ComputerEngine")
@@ -60,7 +60,7 @@ private fun AppHost.contextualSearch(host: SharedHost) {
     }
     val service = require(CONTEXTUAL_SERVICE)
     for (owner in listOf(service) + service.declaredClasses) {
-        for (method in owner.methodsNamed("getContextualSearchPackageName")) host.guarded(method, circle) { Hosts.Google }
+        for (method in owner.methodsNamed("getContextualSearchPackageName")) host.guarded(method, circle) { Hosts.GoogleApp }
         for (method in owner.methodsNamed("enforcePermission")) host.guarded(method, circle) { call -> if (trusted()) null else call.proceed() }
         for (method in owner.methodsNamed("startContextualSearch")) host.guarded(method, circle) { call ->
             if (trusted()) asSystem { call.proceed() } else call.proceed()
@@ -83,7 +83,7 @@ private fun AppHost.ensureContextualSearch() {
             Handler(Looper.getMainLooper()).post {
                 bind("contextual search service late start") {
                     if (running()) return@bind note("contextual search service is running")
-                    if (!enabled(Option.AssistantCircle)) return@bind
+                    if (!enabled(Option.AssistantNativeCircle)) return@bind
                     val manager = require("com.android.server.SystemServiceManager")
                     val services = HostReflect.callStaticMethod(require("com.android.server.LocalServices"), "getService", manager)
                     HostReflect.callMethod(services, "startService", CONTEXTUAL_SERVICE)
@@ -98,7 +98,7 @@ private fun AppHost.ensureContextualSearch() {
 internal data class AssistantState(val assistant: String, val service: String)
 
 private class AssistantPowerKey(private val app: AppHost, private val host: SharedHost) {
-    private val power = Option.AssistantPower
+    private val power = Option.AssistantNativePower
     private val handler by lazy { Handler(Looper.getMainLooper()) }
     private var observers: List<ContentObserver> = emptyList()
     @Volatile private var voice: Any? = null
@@ -112,14 +112,14 @@ private class AssistantPowerKey(private val app: AppHost, private val host: Shar
                 for (owner in listOfNotNull(type("com.oplus.content.OplusFeatureConfigManager"),
                     type("com.android.server.content.OplusFeatureConfigManagerService"))) for (method in owner.methodsNamed("hasFeature", "hasFeatureMap"))
                     if (method.returnType == BOOL && method.parameterTypes.firstOrNull() == TEXT) guarded(method, power) { call ->
-                        if (app.enabled(Option.AssistantChord) && call.getArg(0) in shutdownStyles) false else call.proceed()
+                        if (app.enabled(Option.AssistantPowerChord) && call.getArg(0) in shutdownStyles) false else call.proceed()
                     }
             }
         }
         host.bind("international shutdown style") {
             host.named("com.android.server.policy.StrategyShutdown", "refreshShutdownStyle", power) { call ->
                 val source = call.thisObject
-                if (source != null && app.enabled(Option.AssistantChord))
+                if (source != null && app.enabled(Option.AssistantPowerChord))
                     for (name in listOf("mShutdownByPowerEnabled", "mShutDownByLongPressPowerEnabled")) HostReflect.setObjectField(source, name, false)
                 call.proceed()
             }
@@ -291,16 +291,16 @@ private fun AppHost.hotwordPermissions(host: SharedHost) {
     var told = false
     fun isGoogle(value: Any?): Boolean = when (value) {
         null -> false
-        is String -> value == Hosts.Google
+        is String -> value == Hosts.GoogleApp
         is Int -> value > 0 && (google[value] ?: contextOf(null)?.let { context ->
             val names = asSystem { context.packageManager.getPackagesForUid(value) }
-            (names?.contains(Hosts.Google) == true).also { google[value] = it }
+            (names?.contains(Hosts.GoogleApp) == true).also { google[value] = it }
         } ?: false)
-        else -> runCatching { value.javaClass.getMethod("getPackageName").invoke(value) == Hosts.Google }.getOrDefault(false)
+        else -> runCatching { value.javaClass.getMethod("getPackageName").invoke(value) == Hosts.GoogleApp }.getOrDefault(false)
     }
     for (method in targets) {
         val texts = method.parameterTypes.indices.filter { method.parameterTypes[it] == TEXT }
-        host.guarded(method, Option.Hotword) { call ->
+        host.guarded(method, Option.AssistantOkGoogle) { call ->
             if (texts.none { call.getArg(it) in hotwordGrants } || !call.args.any(::isGoogle)) call.proceed() else {
                 if (!told) { told = true; note("hotword checks allowed for the Google app") }
                 PackageManager.PERMISSION_GRANTED
@@ -310,14 +310,14 @@ private fun AppHost.hotwordPermissions(host: SharedHost) {
 }
 
 /** The Google app offers the hotword only when it finds itself installed as a system app. Only that question is answered. */
-internal fun AppHost.hotwordApp() = group("hotword system app", Option.Hotword) {
+internal fun AppHost.hotwordApp() = group("hotword system app", Option.AssistantOkGoogle) {
     val system = android.content.pm.ApplicationInfo.FLAG_SYSTEM
     val targets = require("android.app.ApplicationPackageManager").methodsNamed("getApplicationInfo", "getPackageInfo")
         .filter { it.parameterTypes.firstOrNull() == TEXT }
     check(targets.isNotEmpty())
-    for (method in targets) guarded(method, Option.Hotword) { call ->
+    for (method in targets) guarded(method, Option.AssistantOkGoogle) { call ->
         call.proceed().also { result ->
-            if (call.getArg(0) == Hosts.Google) when (result) {
+            if (call.getArg(0) == Hosts.GoogleApp) when (result) {
                 is android.content.pm.ApplicationInfo -> result.flags = result.flags or system
                 is android.content.pm.PackageInfo -> result.applicationInfo?.let { it.flags = it.flags or system }
             }

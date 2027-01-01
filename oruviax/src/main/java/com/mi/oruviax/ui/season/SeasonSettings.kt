@@ -27,10 +27,16 @@ internal data class EffectChoices<T : Enum<T>>(
 
 internal data class SeasonCalendar(val today: LocalDate, val inferredDivision: SeasonDivision) {
     // Cache astronomical and lunar work for the day. Recomposition and animation never recalculate it.
-    val holidays by lazy { Holiday.on(today) }
+    private val korean by lazy { Holiday.on(today, HolidayRegion.Korea) }
+    private val chinese by lazy { Holiday.on(today, HolidayRegion.China) }
     private val solar by lazy { SeasonSchedule.on(today, SeasonDivision.SolarTerms) }
     private val north by lazy { SeasonSchedule.on(today, SeasonDivision.North) }
     private val south by lazy { SeasonSchedule.on(today, SeasonDivision.South) }
+
+    fun holidays(region: HolidayRegion) = when (region) {
+        HolidayRegion.Korea -> korean
+        HolidayRegion.China -> chinese
+    }
 
     fun schedule(division: SeasonDivision) = when (division) {
         SeasonDivision.North -> north
@@ -51,6 +57,7 @@ internal data class SeasonEffects(
 
 internal data class SeasonSettings(
     val enabled: Boolean = true,
+    val region: HolidayRegion = HolidayRegion.Korea,
     val holidays: EffectChoices<Holiday> = EffectChoices(),
     val division: SeasonDivision = SeasonDivision.Auto,
     val ambient: EffectChoices<SolarSeason> = EffectChoices(),
@@ -61,7 +68,9 @@ internal data class SeasonSettings(
         val schedule = calendar.schedule(actual)
         return SeasonEffects(
             actual, schedule,
-            holiday = if (enabled) holidays.pinned ?: calendar.holidays.firstOrNull { it !in holidays.disabled } else null,
+            // A day pinned for the other country waits until that country is chosen again.
+            holiday = if (enabled) holidays.pinned?.takeIf { it in region.holidays }
+                ?: calendar.holidays(region).firstOrNull { it !in holidays.disabled } else null,
             activeSeason = if (enabled) ambient.resolve(schedule?.current) else null,
         )
     }

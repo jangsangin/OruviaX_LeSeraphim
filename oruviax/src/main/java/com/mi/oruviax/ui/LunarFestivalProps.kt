@@ -1,6 +1,60 @@
 package com.mi.oruviax.ui
 
 /** Each prop has its own contact edge at y = 24 in the shared 24 × 24 drawing space. */
+internal fun springFestivalProps(dark: Boolean): List<Ornament> {
+    val gold = if (dark) 0xFFFFDF76 else 0xFFFFB42A
+    val ink = if (dark) 0xFF53243D else 0xFF461332
+    return listOf(
+        mini { // Red packet
+            box(3, 1, 18, 23, 2.5, 0xFFFF574C, 0xFFC81636)
+            shape("M3 5 Q12 16 21 5 V9 Q12 19 3 9 Z", 0xFFAE102C)
+            line("M4 6 Q12 15 20 6", gold, 1.3)
+            oval(8, 7, 8, 8, 0xFFFFF2A4, gold)
+            box(10.5, 9.5, 3, 3, .4, 0xFFE76515)
+            line("M8 20 H16", 0xFFFFA448, 1.5)
+        },
+        mini { // Gold sycee
+            oval(0, 6, 24, 10, gold, 0xFFD76B0A)
+            oval(5, 3, 14, 14, 0xFFFFF4A1, 0xFFF59A12)
+            oval(8, 5, 5, 2.8, 0xFFFFFBD9)
+            shape("M0 10 Q12 18 24 10 L20 21 Q19 24 16 24 H8 Q5 24 4 21 Z",
+                0xFFFFDE4C, 0xFFF7840A)
+            line("M3 12 Q12 17 21 12", 0xFFFFF6A4, 1.6)
+            box(7, 21, 10, 1.5, .7, gold)
+        },
+        mini { // Lion dance head
+            shape("M2 10 Q0 1 7 5 Q12 -4 17 5 Q24 1 22 10 L21 21 Q20 24 17 24 H7 Q4 24 3 21 Z",
+                0xFFFF6E33, 0xFFD40F37)
+            oval(9, 2, 6, 6, gold, 0xFFE98610)
+            oval(0, 7, 11, 11, 0xFFFFF8CF)
+            oval(13, 7, 11, 11, 0xFFFFF8CF)
+            oval(3, 9, 7, 7, ink)
+            oval(14, 9, 7, 7, ink)
+            oval(5, 10, 2.6, 2.6, 0xFFFFFFFF)
+            oval(16, 10, 2.6, 2.6, 0xFFFFFFFF)
+            oval(9, 14, 6, 4, gold)
+            line("M6 19 Q12 23 18 19", 0xFFFFECB8, 2.3)
+        },
+        mini { // Mandarin
+            shape("M12 10 Q3 11 1 4 Q9 1 12 10 Z M12 9 Q13 1 22 1 Q21 9 12 9 Z",
+                0xFF8BD740, 0xFF258C43)
+            shape("M12 8 C23 4 26 21 16 24 H8 C-2 21 1 4 12 8 Z", gold, 0xFFF8690B)
+            line("M6 15 Q6 12 9 12", 0xFFFFF1A3, 2.3)
+            oval(10, 8, 4, 2, 0xFF46862F)
+        },
+        mini { // Twin firecrackers
+            line("M8 8 Q7 1 12 1 M17 12 Q16 7 21 5", 0xFFAC6A37, 1.8)
+            box(2, 5, 11, 19, 2, 0xFFFF4138, 0xFFAC1238)
+            box(2, 7, 11, 3, .5, gold)
+            box(2, 19, 11, 3, .5, gold)
+            box(11, 10, 11, 14, 2, 0xFFFF7B42, 0xFFE52D28)
+            box(11, 12, 11, 2, .5, gold)
+            box(11, 20, 11, 2, .5, gold)
+            line("M5 12 V16 M14 16 V18", 0xFFFFCAB0, 1.5)
+        },
+    )
+}
+
 internal fun lanternProps(dark: Boolean): List<Ornament> {
     val warm = if (dark) 0xFFFFE080 else 0xFFEB8C16
     val jade = if (dark) 0xFF73DFCA else 0xFF188E83

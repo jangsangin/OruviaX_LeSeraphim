@@ -27,6 +27,13 @@ internal fun Holiday.cardProps(dark: Boolean): List<Ornament> = when (this) {
     Holiday.Halloween -> halloweenProps(dark)
     Holiday.WinterSolstice -> solsticeProps(dark)
     Holiday.Christmas -> christmasProps(dark)
+    Holiday.ChineseNewYear -> springFestivalProps(dark)
+    Holiday.ChineseLantern -> lanternProps(dark)
+    Holiday.ChineseArborDay -> arborProps(dark)
+    Holiday.ChineseChildrensDay -> childrenProps(dark)
+    Holiday.ChineseDragonBoat -> dragonBoatProps(dark)
+    Holiday.ChineseMidAutumn -> midAutumnProps(dark)
+    Holiday.DoubleNinth -> ninthProps(dark)
 }
 
 /**
@@ -100,7 +107,7 @@ internal fun Holiday.trimArt(dark: Boolean): Ornament {
                 prop(158, 15)
                 prop(214, 17)
             }
-            Holiday.SpringFestival -> {
+            Holiday.SpringFestival, Holiday.ChineseNewYear -> {
                 prop(3, 16)
                 prop(21, 13)
                 accent(61, 11, 7, mini {
@@ -112,7 +119,7 @@ internal fun Holiday.trimArt(dark: Boolean): Ornament {
                 prop(172, 14)
                 prop(208, 17)
             }
-            Holiday.LanternFestival -> {
+            Holiday.LanternFestival, Holiday.ChineseLantern -> {
                 prop(0, 19)
                 accent(40, 9, 8, mini {
                     box(1, 8, 9, 14, 3, 0xFFFFAF42, 0xFFFF5652)
@@ -134,7 +141,7 @@ internal fun Holiday.trimArt(dark: Boolean): Ornament {
                 prop(193, 17)
                 accent(220, 8, 7, glimmer(rose))
             }
-            Holiday.ArborDay -> {
+            Holiday.ArborDay, Holiday.ChineseArborDay -> {
                 prop(0, 19)
                 prop(22, 13)
                 accent(61, 13, 6, mini {
@@ -147,7 +154,7 @@ internal fun Holiday.trimArt(dark: Boolean): Ornament {
                 accent(176, 9, 4, leaves())
                 prop(209, 16)
             }
-            Holiday.ChildrensDay -> {
+            Holiday.ChildrensDay, Holiday.ChineseChildrensDay -> {
                 prop(2, 17)
                 accent(44, 18, 2, mini {
                     shape("M1 12 L23 3 L16 21 L10 15 Z", sky)
@@ -178,7 +185,7 @@ internal fun Holiday.trimArt(dark: Boolean): Ornament {
                 prop(200, 15)
                 accent(225, 7, 5, glimmer(sky))
             }
-            Holiday.MidAutumn -> {
+            Holiday.MidAutumn, Holiday.ChineseMidAutumn -> {
                 prop(2, 16)
                 prop(19, 18)
                 accent(64, 14, 4, cloud(gold))
@@ -186,6 +193,30 @@ internal fun Holiday.trimArt(dark: Boolean): Ornament {
                 prop(148, 15)
                 accent(174, 10, 9, glimmer(gold))
                 prop(210, 20)
+            }
+            Holiday.ChineseDragonBoat -> {
+                prop(1, 20)
+                accent(24, 18, 1, mini {
+                    val blue = if (dark) 0xFF76D3DF else 0xFF2D9DAE
+                    line("M2 14 Q7 10 12 14 T22 14 M6 20 H16", blue, 2.4)
+                })
+                prop(68, 14)
+                prop(119, 16)
+                prop(138, 15)
+                accent(183, 11, 6, leaves())
+                prop(217, 17)
+            }
+            Holiday.DoubleNinth -> {
+                prop(0, 18)
+                accent(25, 16, 4, mini {
+                    val wing = if (dark) 0xFFBDDDF5 else 0xFF5F89A6
+                    line("M2 7 Q6 6 9 11 Q12 6 16 6 M13 16 Q16 15 18 18 Q20 15 23 15", wing, 2.1)
+                })
+                prop(68, 15)
+                prop(107, 20)
+                accent(153, 10, 8, leaves(0xFFF59D39, 0xFFF47141))
+                prop(189, 14)
+                prop(206, 17)
             }
             Holiday.IndependenceMovement -> evenly(petal(rose), glimmer(sky))
             Holiday.LaborDay -> evenly(confetti(gold, sky, rose), glimmer(gold))

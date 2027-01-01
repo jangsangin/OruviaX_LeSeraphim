@@ -93,6 +93,9 @@ internal fun IntroPages(
     buttonColors: (Int, Int) -> Unit,
     agreementAccepted: Boolean,
     onAgreementChange: (Boolean) -> Unit,
+    transfer: IntroTransferState = IntroTransferState(),
+    chooseFile: () -> Unit = {},
+    discardFile: () -> Unit = {},
 ) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val agreementScroll = rememberScrollState()
@@ -153,6 +156,7 @@ internal fun IntroPages(
                                             R.string.intro_icons_title else R.string.intro_icon_only_title
                                         IntroStep.Navigation -> R.string.intro_navigation_title
                                         IntroStep.Agreements -> R.string.about_agreements
+                                        IntroStep.Transfer -> R.string.intro_transfer_title
                                         IntroStep.Permissions -> R.string.intro_permissions_title
                                         IntroStep.Mark -> error("The logo is drawn by IntroView")
                                     }
@@ -167,6 +171,7 @@ internal fun IntroPages(
                                         IntroStep.Icons -> if (shown.supportsFeatureBackground)
                                             R.string.intro_icons_summary else R.string.intro_icon_only_summary
                                         IntroStep.Navigation -> R.string.intro_navigation_summary
+                                        IntroStep.Transfer -> R.string.intro_transfer_summary
                                         IntroStep.Permissions -> R.string.intro_permissions_summary
                                         else -> null
                                     }
@@ -201,7 +206,8 @@ internal fun IntroPages(
                                         IntroStep.Colors -> IntroColors(shown, onAppearance)
                                         IntroStep.Icons -> IntroIcons(shown, interactive, onAppearance)
                                         IntroStep.Navigation -> IntroNavigation(shown, interactive, onAppearance)
-                                        IntroStep.Permissions -> IntroPermissions()
+                                        IntroStep.Transfer -> IntroTransfer(transfer, interactive, chooseFile, discardFile)
+                                        IntroStep.Permissions -> IntroPermissions(transfer, interactive, discardFile)
                                         IntroStep.Agreements -> Column {
                                             ProjectAgreement(shown.style.kit)
                                             AgreementAcceptance(shown.style, agreementAccepted, interactive, onAgreementChange)

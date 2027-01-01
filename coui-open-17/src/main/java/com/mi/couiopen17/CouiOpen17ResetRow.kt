@@ -44,7 +44,7 @@ fun CouiOpen17ResetRow(
         // preference would fade both of the group's neighbouring dividers.
         modifier = modifier.fillMaxWidth().preferenceContact(enabled && content == null).preferenceEdges(),
         heading = {
-            Text(
+            if (title.isNotEmpty()) Text(
                 title, style = metrics?.title ?: CouiOpen17Theme.textStyles.headline1,
                 fontWeight = FontWeight.Medium,
                 color = if (enabled) colors.onBackground else colors.disabledOnSecondaryVariant,

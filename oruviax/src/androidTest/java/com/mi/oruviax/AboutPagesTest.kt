@@ -388,15 +388,26 @@ class AboutPagesTest {
         rule.onNodeWithText(rule.activity.getString(R.string.agreement_rights)).performScrollTo().assertIsDisplayed()
         back()
         val references = projectReferences.flatMap { it.items }
-        assertEquals(40, references.size)
+        assertEquals(44, references.size)
         assertEquals(references.size, references.map { checkNotNull(it.detail).identifier }.distinct().size)
         check(onextboxReferences.flatMap { it.items }.all { it.detail == null })
-        references.flatMap { it.licenses }.distinct().forEach { license ->
-            rule.activity.assets.open(license.asset).bufferedReader().use { check(it.readText().isNotBlank()) }
-        }
+        (references.flatMap { it.licenses }.map { it.asset } + references.mapNotNull { it.detail?.licenseAsset })
+            .distinct().forEach { asset ->
+                rule.activity.assets.open(asset).bufferedReader().use { check(it.readText().isNotBlank()) }
+            }
         val features = projectReferences.single { it.title == R.string.project_references_features }
-        assertEquals(R.string.onextbox_reference_luckytool_title, features.items.first().name)
+        assertEquals(
+            listOf(
+                R.string.onextbox_reference_luckytool_title,
+                R.string.onextbox_reference_inxlocker_title,
+                R.string.onextbox_reference_corepatch_title,
+                R.string.onextbox_reference_nrfr_title,
+                R.string.onextbox_reference_browser_purify_title,
+            ),
+            features.items.take(5).map { it.name },
+        )
         assertEquals("https://github.com/luckyzyx/LuckyTool", features.items.first().url)
+        check(references.none { it.name == R.string.onextbox_reference_oshin_title })
         assertEquals(references.size, references.map { it.name }.distinct().size)
         assertEquals(references.size, references.map { it.url }.distinct().size)
         val modules = projectReferences.single { it.title == R.string.agreement_group_module }

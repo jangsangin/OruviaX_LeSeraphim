@@ -115,7 +115,8 @@ internal fun ReferencesPage(kit: UiKit, navigate: (Page) -> Unit, back: () -> Un
                     licenseCode = it.code
                     open(Page.ReferenceLicense)
                 }
-            page == Page.ReferenceLicense && license != null -> ReferenceLicensePage(kit, license, pop)
+            page == Page.ReferenceLicense && license != null ->
+                ReferenceLicensePage(kit, license, pop, entry.detail?.licenseAsset ?: license.asset)
             else -> LaunchedEffect(page) { pop() } // A saved entry may be retired in a later build.
         }
     }

@@ -81,6 +81,21 @@ internal class UpdateSession(
         prefs.edit { putBoolean("startup", enabled) }
     }
 
+    // The Activity can be recreated after a restore with this same ViewModel.
+    fun reloadPreferences() {
+        startupEnabled = prefs.getBoolean("startup", false)
+        val selected = UpdateChannel.entries.firstOrNull { it.name == prefs.getString("channel", null) }
+            ?: UpdateChannel.entries.first { it.label == BuildConfig.VERSION_CHANNEL }
+        if (channel == selected) return
+        task?.cancel()
+        channel = selected
+        offer = null
+        stage = UpdateStage.Idle
+        checkedAt = 0L
+        progress = 0
+        error = null
+    }
+
     fun selectChannel(channel: UpdateChannel) {
         if (this.channel == channel || stage == UpdateStage.Downloading) return
         task?.cancel()

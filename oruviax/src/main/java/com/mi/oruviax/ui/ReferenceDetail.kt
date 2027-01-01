@@ -15,6 +15,7 @@ internal data class ReferenceDetail(
     val version: String? = referenceVersions[identifier],
     val revision: String? = null,
     val source: String? = null,
+    val licenseAsset: String? = null,
 ) {
     val isModule get() = identifier.startsWith(':')
     val isArtifact get() = !isModule && ':' in identifier
@@ -29,6 +30,7 @@ internal enum class ReferenceLicense(
     Apache("Apache-2.0", "Apache License 2.0", "third_party/material-color-utilities/LICENSE"),
     Agpl("AGPL-3.0", "GNU Affero General Public License v3.0", "licenses/OruviaX-AGPL-3.0.txt"),
     Gpl("GPL-3.0", "GNU General Public License v3.0", "licenses/ONextBox-GPL-3.0.txt"),
+    Gpl2("GPL-2.0", "GNU General Public License v2.0", "licenses/GPL-2.0.txt"),
     Lgpl("LGPL-3.0", "GNU Lesser General Public License v3.0", "licenses/LGPL-3.0.txt"),
     CcBy("CC-BY-4.0", "Creative Commons Attribution 4.0 International", "third_party/discord-twemoji/LICENSE-GRAPHICS"),
     Mit("MIT", "MIT License", "third_party/tyme4j/LICENSE"),
@@ -42,15 +44,19 @@ internal enum class ReferenceLicense(
 internal val ProjectReference.licenses: List<ReferenceLicense>
     get() = when (credit) {
         R.string.credit_coui_open -> listOf(ReferenceLicense.Agpl)
-        R.string.onextbox_reference_luckytool_summary -> listOf(ReferenceLicense.Gpl)
+        R.string.onextbox_reference_luckytool_summary,
+        R.string.onextbox_reference_inxlocker_summary -> listOf(ReferenceLicense.Gpl)
+        R.string.credit_corepatch -> listOf(ReferenceLicense.Gpl2)
         // Both texts are declared by the DexKit 2.3.0 POM.
         R.string.onextbox_reference_dexkit_summary -> listOf(ReferenceLicense.Lgpl, ReferenceLicense.Apache)
-        R.string.credit_tyme -> listOf(ReferenceLicense.Mit)
+        R.string.credit_tyme,
+        R.string.onextbox_reference_browser_purify_summary -> listOf(ReferenceLicense.Mit)
         R.string.credit_twemoji -> listOf(ReferenceLicense.CcBy)
         R.string.credit_r8 -> listOf(ReferenceLicense.Bsd)
         R.string.credit_junit -> listOf(ReferenceLicense.Epl)
         R.string.credit_androidx, R.string.credit_google, R.string.credit_highcapable, R.string.credit_libxposed,
         R.string.credit_jetbrains, R.string.credit_kyant, R.string.credit_gradle, R.string.credit_ksp,
-        R.string.credit_lsposed, R.string.credit_jspecify -> listOf(ReferenceLicense.Apache)
+        R.string.credit_lsposed, R.string.credit_jspecify,
+        R.string.onextbox_reference_nrfr_summary -> listOf(ReferenceLicense.Apache)
         else -> emptyList()
     }

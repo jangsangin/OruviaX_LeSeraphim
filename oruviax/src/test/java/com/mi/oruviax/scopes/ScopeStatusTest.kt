@@ -9,12 +9,12 @@ class ScopeStatusTest {
         AppSettingsState(loaded = true, connected = connected, packages = packages.toSet())
 
     @Test fun namesTheAppThatIsNotTicked() {
-        assertEquals(ScopeProblem.NotTicked(listOf(Hosts.AppDetail)), state(Hosts.Verifier).problem(Option.DetailAds))
-        assertNull(state(Hosts.AppDetail).problem(Option.DetailAds))
+        assertEquals(ScopeProblem.NotTicked(listOf(Hosts.AppDetail)), state(Hosts.Stdsp).problem(Option.AppDetailRemoveAds))
+        assertNull(state(Hosts.AppDetail).problem(Option.AppDetailRemoveAds))
     }
 
     @Test fun aLostConnectionIsNotReportedAsAScope() {
-        assertEquals(ScopeProblem.NotConnected, state(Hosts.AppDetail, connected = false).problem(Option.DetailAds))
+        assertEquals(ScopeProblem.NotConnected, state(Hosts.AppDetail, connected = false).problem(Option.AppDetailRemoveAds))
     }
 
     @Test fun regionalVariantsAreAlternativesAndNeedsAreCumulative() {
@@ -24,6 +24,7 @@ class ScopeStatusTest {
 
     @Test fun agreesWithEditableForEveryOption() {
         for (packages in listOf(emptyArray(), arrayOf(Hosts.System), Option.entries.flatMap { it.needs.toList() }.flatMap { it.names.toList() }.toTypedArray()))
-            for (key in Option.entries) assertEquals(key.key, state(*packages).editable(key), state(*packages).problem(key) == null)
+            // An option without a target is a root setting and never goes through LSPosed.
+            for (key in Option.entries.filter { it.needs.isNotEmpty() }) assertEquals(key.key, state(*packages).editable(key), state(*packages).problem(key) == null)
     }
 }

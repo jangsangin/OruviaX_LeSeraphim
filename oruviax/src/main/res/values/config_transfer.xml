@@ -1,0 +1,21 @@
+<resources>
+    <string name="transfer_group">Restore and backup</string>
+    <string name="transfer_export">Export config</string>
+    <string name="transfer_export_hint">Save current app configuration to a file</string>
+    <string name="transfer_import">Import config</string>
+    <string name="transfer_clear">Clear configuration</string>
+    <string name="transfer_clear_hint">Restore all pages and feature settings to their defaults</string>
+    <string name="transfer_clear_question">Clear all configuration?</string>
+    <string name="transfer_cleared">Configuration restored to defaults</string>
+    <string name="transfer_partial">Local configuration cleared, but some system state could not be reset</string>
+    <string name="transfer_imported">Config imported</string>
+    <string name="transfer_import_hint">Restore an OruviaX or ONextBox backup</string>
+    <string name="transfer_exported">Configuration exported</string>
+    <string name="transfer_clear_details">Reset app preferences, features, launcher layout unlock, Shelf and permission monitor visibility? This cannot be undone</string>
+    <string name="transfer_replace_details">Restore %1$d settings from this backup? This replaces the corresponding groups</string>
+    <string name="transfer_merge_details">Apply %1$d compatible ONextBox settings and keep your other choices?</string>
+    <string name="transfer_skipped">Skipped %1$d settings with missing scope access</string>
+    <string name="transfer_no_match">No compatible settings in this file</string>
+    <string name="transfer_failed">Could not process the configuration. Check the file and module connection</string>
+    <string name="transfer_incomplete">Some changes could not be rolled back. Review your settings</string>
+</resources>

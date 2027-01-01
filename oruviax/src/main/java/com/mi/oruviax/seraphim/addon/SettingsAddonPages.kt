@@ -14,6 +14,11 @@ import com.mi.oruviax.seraphim.glass.GlassPage
 import com.mi.oruviax.seraphim.restartSystemUi
 import com.mi.oruviax.ui.ONextBoxFeature
 import com.mi.oruviax.ui.RestartTarget
+import com.mi.oruviax.ui.optionSections
+import com.mi.oruviax.ui.settingsCategories
+import com.mi.oruviax.ui.systemui.ROOT
+import com.mi.oruviax.ui.systemui.UiCatalog
+import com.mi.oruviax.ui.systemui.UiKind
 
 /**
  * One add-on page: its rows, and next to each row what a tap or a new value does. The provider builds the
@@ -77,6 +82,12 @@ internal class SettingsAddonPage(val app: Context, val page: String, val title: 
         if (enabled) edits[key(id)] = { value -> (value as? String)?.trim()?.takeIf { it.isNotEmpty() }?.let(change); null }
     }
 
+    /** Unlike [input], it shows the saved text and an empty one is a value too. Null from [change] means it was accepted. */
+    fun text(id: String, title: String, value: String, summary: String, enabled: Boolean, change: (String) -> String?) {
+        rows += SettingsAddonRow.Input(key(id), title, value.ifEmpty { summary }, value, "", enabled)
+        if (enabled) edits[key(id)] = { next -> if (next is String) change(next) else refused() }
+    }
+
     fun color(id: String, title: String, color: Int?, enabled: Boolean = true, change: (Int?) -> Unit) {
         val value = color?.let { "#%08X".format(it) }.orEmpty()
         val presets = listOf("#FFFFFFFF", "#FF000000", "#FF3478F6", "#FFFF453A", "#FF30D158", "#FFFFD60A", "#FFBF5AF2")
@@ -128,11 +139,18 @@ internal object SettingsAddonPages {
         fun open(title: Int) = SettingsAddonPage(app, page, app.getString(title))
         val feature = ONextBoxFeature.entries.firstOrNull { C.PAGE_FEATURE + it.name == page }
         val glass = GlassPage.entries.firstOrNull { C.PAGE_GLASS + it.name == page }
+        val ui = UiCatalog.sections[page.removePrefix(C.PAGE_SYSTEM_UI)]?.takeIf { page.startsWith(C.PAGE_SYSTEM_UI) && it.id != ROOT }
+        val uiApps = UiCatalog.fields[page.removePrefix(C.PAGE_SYSTEM_UI_APPS)]
+            ?.takeIf { page.startsWith(C.PAGE_SYSTEM_UI_APPS) && it.kind == UiKind.Apps }
+        val category = settingsCategories.firstOrNull { C.PAGE_SETTINGS + it.page.name == page }
         val built = when {
             feature == ONextBoxFeature.Desktop -> open(feature.title).apply { launcherMain() }
             feature == ONextBoxFeature.SystemUi -> open(feature.title).apply { systemUi() }
             feature == ONextBoxFeature.Settings -> open(feature.title).apply { settings() }
             feature != null -> open(feature.title).apply { options(feature) }
+            ui != null -> open(ui.title).apply { uiSection(ui) }
+            uiApps != null -> open(uiApps.title).apply { uiApps(uiApps) }
+            category != null -> open(category.title).apply { options(category.optionSections()) }
             glass != null -> open(ColorGlassPages.title(glass)).apply { glass(glass) }
             page == C.PAGE_LAUNCHER_PAGES -> open(R.string.desktop_category_pages).apply { launcherPages() }
             page == C.PAGE_LAUNCHER_LAYOUT -> open(R.string.desktop_category_layout).apply { launcherLayout() }
@@ -152,7 +170,7 @@ internal object SettingsAddonPages {
 
     private suspend fun restart(app: Context, page: String, feature: ONextBoxFeature?, glass: GlassPage?): SettingsAddonPage.Restart? {
         fun name(title: Int, process: String) = app.getString(R.string.restart_scope_entry, app.getString(title), process)
-        if (feature == ONextBoxFeature.SystemUi || glass != null)
+        if (feature == ONextBoxFeature.SystemUi || glass != null || page.startsWith(C.PAGE_SYSTEM_UI) || page.startsWith(C.PAGE_SYSTEM_UI_APPS))
             return SettingsAddonPage.Restart(listOf(name(ONextBoxFeature.SystemUi.title, Hosts.Ui))) { restartSystemUi(app) }
         if (feature == ONextBoxFeature.Desktop || page.startsWith("launcher:") || page == C.PAGE_SERAPHIM_LAUNCHER)
             return SettingsAddonPage.Restart(listOf(name(ONextBoxFeature.Desktop.title, LAUNCHER_PACKAGE))) { restartLauncher(app) }

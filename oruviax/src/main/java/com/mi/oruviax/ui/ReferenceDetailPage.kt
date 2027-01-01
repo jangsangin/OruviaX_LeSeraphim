@@ -99,20 +99,25 @@ private fun ReferenceLink(kit: UiKit, label: String, url: String, tag: String, o
 }
 
 @Composable
-internal fun ReferenceLicensePage(kit: UiKit, license: ReferenceLicense, back: () -> Unit) {
+internal fun ReferenceLicensePage(
+    kit: UiKit,
+    license: ReferenceLicense,
+    back: () -> Unit,
+    asset: String = license.asset,
+) {
     val assets = LocalContext.current.assets
     val open = rememberAboutLink()
-    val body by produceState<String?>(null, license, assets) {
+    val body by produceState<String?>(null, license, asset, assets) {
         value = withContext(Dispatchers.IO) {
-            fun text(file: ReferenceLicense) = assets.open(file.asset).bufferedReader().use { reader ->
+            fun text(path: String) = assets.open(path).bufferedReader().use { reader ->
                 // Reflow the fixed-width text on narrow screens. Preserve headings and paragraph breaks.
                 reader.lineSequence().map { it.trim() }.joinToString("\n").trim()
                     .replace(Regex("""(?m)^(.{55,})\n(?=\S)"""), "$1 ")
             }
             try {
                 // The LGPL text incorporates the GPL terms by reference.
-                if (license == ReferenceLicense.Lgpl) text(license) + "\n\n" + text(ReferenceLicense.Gpl)
-                else text(license)
+                if (license == ReferenceLicense.Lgpl) text(asset) + "\n\n" + text(ReferenceLicense.Gpl.asset)
+                else text(asset)
             } catch (_: IOException) { "" }
         }
     }

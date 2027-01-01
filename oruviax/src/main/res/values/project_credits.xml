@@ -47,6 +47,7 @@
     <string name="credit_ksp" translatable="false">KSP Team · Apache-2.0</string>
     <string name="credit_r8" translatable="false">The R8 Project Authors · BSD-3-Clause</string>
     <string name="credit_lsposed" translatable="false">LSPosed · Apache-2.0</string>
+    <string name="credit_corepatch" translatable="false">LSPosed · GPL-2.0</string>
     <string name="credit_jspecify" translatable="false">JSpecify · Apache-2.0</string>
     <string name="credit_androidx" translatable="false">The Android Open Source Project · Apache-2.0</string>
     <string name="credit_google" translatable="false">Google · Apache-2.0</string>

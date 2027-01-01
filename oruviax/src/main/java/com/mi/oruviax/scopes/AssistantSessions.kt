@@ -27,7 +27,7 @@ internal class AssistantSessions(private val app: AppHost) {
     private var pending: Attempt? = null
 
     fun install(host: SharedHost, stub: Class<*>) {
-        val switches = arrayOf(Option.AssistantPower, Option.AssistantCircle)
+        val switches = arrayOf(Option.AssistantNativePower, Option.AssistantNativeCircle)
         val show = stub.methodsNamed("showSessionForActiveService").filter { it.parameterCount == 5 }
         check(show.isNotEmpty())
         for (method in show) host.guarded(method, *switches) { call ->
@@ -59,22 +59,22 @@ internal class AssistantSessions(private val app: AppHost) {
     private fun read(owner: Any?, name: String): Any? = owner?.let { runCatching { HostReflect.getObjectField(it, name) }.getOrNull() }
     private fun component(stub: Any?) = read(read(stub, "mImpl"), "mComponent") as? ComponentName
     private fun activeToken(stub: Any?) = stub?.let { synchronized(it) { read(read(read(it, "mImpl"), "mActiveSession"), "mToken") } }
-    private fun wanted(source: Int) = source == FROM_POWER && app.enabled(Option.AssistantPower) ||
-        source == FROM_CORNER && app.enabled(Option.AssistantCircle)
+    private fun wanted(source: Int) = source == FROM_POWER && app.enabled(Option.AssistantNativePower) ||
+        source == FROM_CORNER && app.enabled(Option.AssistantNativeCircle)
 
     private fun prepare(stub: Any?, method: Method, args: Array<Any?>): Attempt? {
         handler.post { cancel(pending) }
         val bundle = args[0] as? Bundle
         // A caller that waits for the result itself keeps its own callback.
         if (stub == null || bundle == null || args[3] != null || !wanted(bundle.getInt(INVOKE, 0))) return null
-        val service = component(stub)?.takeIf { it.packageName == Hosts.Google } ?: return null
+        val service = component(stub)?.takeIf { it.packageName == Hosts.GoogleApp } ?: return null
         val user = read(stub, "mCurUser") as? Int ?: return null
         return Attempt(stub, method, args, service, user, 0)
     }
 
     private fun renewCorner(impl: Any?, bundle: Bundle?) {
         if (bundle?.getInt(INVOKE, 0) != FROM_CORNER || !wanted(FROM_CORNER)) return
-        if ((read(impl, "mComponent") as? ComponentName)?.packageName != Hosts.Google) return
+        if ((read(impl, "mComponent") as? ComponentName)?.packageName != Hosts.GoogleApp) return
         val stub = read(impl, "mServiceStub") ?: return
         synchronized(stub) {
             val token = read(read(impl, "mActiveSession"), "mToken") as? IBinder ?: return

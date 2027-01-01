@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="systemui_editor_hue">Hue</string>
+    <string name="systemui_editor_saturation">Saturation</string>
+    <string name="systemui_editor_brightness">Brightness</string>
+    <string name="systemui_editor_alpha">Opacity</string>
+    <string name="systemui_editor_up">Move up</string>
+    <string name="systemui_editor_down">Move down</string>
+</resources>

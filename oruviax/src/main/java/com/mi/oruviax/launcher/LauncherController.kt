@@ -55,7 +55,7 @@ internal val Context.launcherController get() = (applicationContext as OruviaApp
 /** The activated UI may prefetch this group. Never initialize it from boot or mirror defaults. */
 internal fun launcherSettings(context: Context): LauncherController {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    return LauncherController(scope, LauncherSystemSettings(context, scope)) { requested ->
+    return LauncherController(scope) { requested ->
         withContext(Dispatchers.IO) { launcherPreferences(context, requested) }
     }
 }
@@ -154,7 +154,6 @@ internal fun accessLauncherSetting(requested: Boolean?, read: () -> Boolean, wri
  * last acknowledgement, so an older commit cannot reset an in-flight switch or slider. */
 internal class LauncherController(
     private val scope: CoroutineScope,
-    val system: LauncherSystemSettings? = null,
     private val access: suspend (LauncherChange?) -> LauncherState,
 ) {
     private val current = MutableStateFlow(LauncherState())
@@ -169,7 +168,6 @@ internal class LauncherController(
         pending.clear()
         refreshPending = false
         current.value = LauncherState(LauncherStatus.Unavailable)
-        system?.refresh(false)
     }
 
     /** A page or restart can share the foreground read, including while it is still in flight. */
@@ -238,14 +236,10 @@ internal class LauncherController(
         val startedOn = connection
         scope.launch {
             var confirmed = previous
-            var reloaded = false
             try {
                 while (pending.isNotEmpty() || refreshPending) {
                     val request = pending.removeFirstOrNull()
-                    if (request == null) {
-                        refreshPending = false
-                        reloaded = true
-                    }
+                    if (request == null) refreshPending = false
                     confirmed = access(request)
                     if (startedOn != connection || confirmed.status != LauncherStatus.Ready) break
                 }
@@ -265,7 +259,6 @@ internal class LauncherController(
                 } else {
                     refreshPending = false
                     current.value = confirmed
-                    if (reloaded || !confirmed.editable) system?.refresh(confirmed.editable)
                 }
             }
         }

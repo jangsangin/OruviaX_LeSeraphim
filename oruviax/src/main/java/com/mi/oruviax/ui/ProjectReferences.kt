@@ -94,6 +94,29 @@ internal val projectReferences: List<ReferenceGroup> = listOf(
                 ReferenceDetail("luckyzyx/LuckyTool"),
             ),
             ProjectReference(
+                R.string.onextbox_reference_inxlocker_title, R.string.onextbox_reference_inxlocker_summary,
+                "https://github.com/Chimioo/InxLocker",
+                ReferenceDetail("Chimioo/InxLocker"),
+            ),
+            ProjectReference(
+                R.string.onextbox_reference_corepatch_title, R.string.credit_corepatch,
+                "https://github.com/LSPosed/CorePatch",
+                ReferenceDetail("LSPosed/CorePatch",
+                    revision = "ddf87bb5fb2bb2eb962992103abf0b225952d738"),
+            ),
+            ProjectReference(
+                R.string.onextbox_reference_nrfr_title, R.string.onextbox_reference_nrfr_summary,
+                "https://github.com/Ackites/Nrfr",
+                ReferenceDetail("Ackites/Nrfr"),
+            ),
+            ProjectReference(
+                R.string.onextbox_reference_browser_purify_title, R.string.onextbox_reference_browser_purify_summary,
+                "https://github.com/fentia/oppo-browser-purify",
+                ReferenceDetail("fentia/oppo-browser-purify",
+                    revision = "adb32d0aa7c7f34cbd030316258fb3828fb5be2b",
+                    licenseAsset = "third_party/oppo-browser-purify/LICENSE"),
+            ),
+            ProjectReference(
                 R.string.project_name_color_utilities, R.string.credit_google,
                 "https://github.com/material-foundation/material-color-utilities",
                 ReferenceDetail("material-foundation/material-color-utilities",

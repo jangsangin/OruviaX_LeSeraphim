@@ -1,6 +1,9 @@
 package com.mi.oruviax
 
+import android.app.Activity
+import android.app.Instrumentation
 import android.content.Intent
+import android.content.IntentFilter
 import android.view.ViewGroup
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -12,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.core.content.edit
+import androidx.core.content.FileProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -19,9 +23,11 @@ import com.mi.oruviax.access.AccessController
 import com.mi.oruviax.access.Activation
 import com.mi.oruviax.access.FrameworkState
 import com.mi.oruviax.access.RootState
+import com.mi.oruviax.diagnostics.ConfigTransfer
 import com.mi.oruviax.ui.AGREEMENT_REVISION
 import com.mi.oruviax.ui.intro.IntroActivity
 import com.mi.oruviax.ui.intro.IntroView
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -56,6 +62,7 @@ class ActivationGateTest {
     private val gate = Activation(store, checks)
 
     @Before fun setUp() {
+        org.junit.Assume.assumeFalse(File(app.noBackupFilesDir, "setup-config.pending").exists())
         store.edit { clear() }
         app.fixture = gate
     }
@@ -84,7 +91,17 @@ class ActivationGateTest {
             assertTrue(intro.finishButton().isEnabled)
             intro.finishButton().performClick()
         }
-        rule.waitUntil(5000) { rule.onAllNodesWithTag("projectAgreement").fetchSemanticsNodes().isEmpty() }
+        rule.waitUntil(5000) { rule.runOnUiThread {
+            intro.finishButton().isEnabled &&
+                intro.finishButton().contentDescription == intro.getString(R.string.intro_transfer_skip)
+        } }
+        rule.onNodeWithTag("introTransferChoose").assertIsDisplayed()
+        rule.onNodeWithTag("introRoot").assertDoesNotExist()
+        intro.accessShot("setup-transfer-ready")
+        assertEquals("Transfer", store.getString("intro_step", null))
+        assertEquals(AGREEMENT_REVISION, store.getString(Activation.AGREEMENT_DRAFT, null))
+        rule.runOnIdle { intro.finishButton().performClick() }
+        rule.waitUntil(5000) { rule.onAllNodesWithTag("introTransferChoose").fetchSemanticsNodes().isEmpty() }
         rule.onNodeWithTag("introRoot").assertIsDisplayed()
         assertEquals(AGREEMENT_REVISION, store.getString(Activation.AGREEMENT_DRAFT, null))
     }
@@ -105,6 +122,9 @@ class ActivationGateTest {
                 intro.onBackPressedDispatcher.onBackPressed()
             }
             rule.waitUntil(5000) { rule.runOnUiThread { intro.finishButton().isEnabled } }
+            rule.onNodeWithTag("introTransferChoose").assertIsDisplayed()
+            rule.runOnIdle { intro.onBackPressedDispatcher.onBackPressed() }
+            rule.waitUntil(5000) { rule.runOnUiThread { intro.finishButton().isEnabled } }
             rule.onNodeWithTag("introAgreementAccept").assertIsOn().performClick().assertIsOff()
             assertFalse(store.contains(Activation.AGREEMENT_DRAFT))
             rule.runOnIdle { intro.onBackPressedDispatcher.onBackPressed() }
@@ -112,6 +132,55 @@ class ActivationGateTest {
             assertFalse(gate.completed)
         } finally {
             runner.removeMonitor(monitor)
+        }
+    }
+
+    @Test fun selectedLegacyDocumentSurvivesRecreationUntilExplicitCancellation() {
+        store.edit {
+            putString("intro_step", "Transfer")
+            putString(Activation.AGREEMENT_DRAFT, AGREEMENT_REVISION)
+        }
+        // Return a private, temporary document through the actual picker callback.
+        val dir = File(app.cacheDir, "updates").apply { mkdirs() }
+        val file = File.createTempFile("transfer-", ".json", dir)
+        try {
+            file.writeText("""{"version":1,"packageName":"com.mi.onextbox","preferences":{
+              "onextbox_prefs":{"app_language":{"type":"string","value":"zh-TW"}},
+              "lsp_features":{"browser_remove_ads":{"type":"boolean","value":true},
+              "launcher_taskbar_search_box":{"type":"boolean","value":true},
+              "obsolete_setting":{"type":"int","value":9}}}}""")
+            val uri = FileProvider.getUriForFile(app, app.packageName + ".updates", file)
+            val filter = IntentFilter(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                addDataType("*/*")
+            }
+            val result = Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(uri))
+            val monitor = runner.addMonitor(filter, result, true)
+            try {
+                ActivityScenario.launch(IntroActivity::class.java).use { scenario ->
+                    rule.onNodeWithTag("introTransferChoose").performClick()
+                    rule.waitUntil(5000) {
+                        rule.onAllNodesWithTag("introTransferCancel").fetchSemanticsNodes().isNotEmpty()
+                    }
+                    assertEquals(1, monitor.hits)
+                    assertEquals(2, ConfigTransfer.staged(app))
+                    scenario.recreate()
+                    lateinit var host: IntroActivity
+                    scenario.onActivity { host = it }
+                    rule.onNodeWithText(host.getString(R.string.intro_transfer_ready, 2)).assertIsDisplayed()
+                    host.accessShot("setup-transfer-selected")
+                    rule.onNodeWithTag("introTransferCancel").performScrollTo().performClick()
+                    rule.onNodeWithTag("introTransferCancel").assertDoesNotExist()
+                    assertNull(ConfigTransfer.staged(app))
+                    assertEquals(0, calls)
+                    assertFalse(gate.completed)
+                }
+            } finally {
+                runner.removeMonitor(monitor)
+            }
+        } finally {
+            ConfigTransfer.discard(app)
+            file.delete()
         }
     }
 

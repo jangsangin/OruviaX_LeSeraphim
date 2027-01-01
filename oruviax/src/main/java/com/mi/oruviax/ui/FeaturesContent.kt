@@ -60,6 +60,7 @@ import com.mi.oruviax.ui.coui.lightSearchMotion
 import com.mi.oruviax.ui.navigation.Page
 import com.mi.oruviax.ui.navigation.LocalFeatureOwner
 import com.mi.oruviax.ui.navigation.featureReturnScroll
+import com.mi.oruviax.ui.systemui.SystemUiSearch
 import kotlin.math.PI
 import kotlin.math.pow
 import kotlinx.coroutines.launch
@@ -93,15 +94,20 @@ internal fun featurePage(
     val matches = if (query.isEmpty()) {
         emptyList()
     } else storage.tiles.mapNotNull { tile ->
-        val setting = if (tile.feature == ONextBoxFeature.Desktop) {
-            launcherSearchRows.firstOrNull { resources.getString(it).contains(query, ignoreCase = true) }
-        } else tile.feature?.scopedMatch(resources, query)
-        if (setting != null || tile.label().contains(query, ignoreCase = true)) LiteralMatch(tile, setting) else null
+        val match = when (tile.feature) {
+            ONextBoxFeature.SystemUi -> SystemUiSearch.literal(resources, query)?.let { LiteralMatch(tile, it.title, it) }
+            ONextBoxFeature.Desktop -> launcherSearchRows.firstOrNull {
+                resources.getString(it).contains(query, ignoreCase = true)
+            }?.let { LiteralMatch(tile, it) }
+            else -> tile.feature?.scopedMatch(resources, query)?.let { LiteralMatch(tile, it) }
+        }
+        match ?: if (tile.label().contains(query, ignoreCase = true)) LiteralMatch(tile) else null
     }
     val smart = if (storage.tiles.any { it.feature != null }) smartResults(query, active) else emptyList()
     val content = remember(input, matches, smart) {
-        val shown = matches.flatMap { listOfNotNull(it.tile.title, it.target?.title) }.toSet()
-        SearchContent(input, matches, smart?.filter { it.title !in shown })
+        val shownTiles = matches.map { it.tile.title }.toSet()
+        val shownItems = matches.mapNotNull { it.target }.toSet()
+        SearchContent(input, matches, smart?.filter { it.title !in shownTiles && it !in shownItems })
     }
     fun dismissEditor() {
         if (focused) {
@@ -291,9 +297,9 @@ private fun FeatureSearchContent(
 
 private enum class SearchPanel { History, Results, Empty }
 
-private data class LiteralMatch(val tile: FeatureTile, val setting: Int? = null) {
-    val target = setting?.let(::searchTarget)
-}
+private data class LiteralMatch(
+    val tile: FeatureTile, val setting: Int? = null, val target: SmartTarget? = setting?.let(::searchTarget),
+)
 
 private data class SearchContent(
     val input: String, val matches: List<LiteralMatch>, val smart: List<SmartTarget>?,
@@ -388,7 +394,8 @@ private fun FeatureResults(
         kit.Group(heading, matches.map<LiteralMatch, Slot> { match -> {
             kit.Item(
                 title = match.tile.label(), modifier = Modifier.testTag("mainFeature-${match.tile.name}"),
-                summary = match.setting?.let { stringResource(it) },
+                summary = if (match.target?.titleArg != null) match.target.label(LocalResources.current)
+                    else match.setting?.let { stringResource(it) },
                 onClick = { select(match) }, trailing = { kit.Chevron() },
             )
         } })
@@ -401,8 +408,8 @@ private fun FeatureResults(
                 stringResource(target.feature.title), target.group?.let { stringResource(it) },
             ).joinToString(" › ")
             kit.Item(
-                title = stringResource(target.title), summary = path,
-                modifier = Modifier.testTag("smartFeature-${target.title}"),
+                title = target.label(LocalResources.current), summary = path,
+                modifier = Modifier.testTag("smartFeature-${target.anchor}"),
                 onClick = { selectSmart(target) }, trailing = { kit.Chevron() },
             )
         } })

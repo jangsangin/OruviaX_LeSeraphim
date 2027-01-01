@@ -156,6 +156,8 @@ private data class DialogPresentation(
     val summary: String?,
     val negativeText: String,
     val positiveText: String,
+    val positiveEnabled: Boolean,
+    val destructive: Boolean,
     val content: (@Composable () -> Unit)?,
 )
 
@@ -192,11 +194,13 @@ fun CouiOpen17ConfirmDialog(
     onPositive: () -> Unit,
     onDismissFinished: (() -> Unit)?,
     content: (@Composable () -> Unit)?,
+    positiveEnabled: Boolean = true,
+    destructive: Boolean = false,
 ) {
     val darkTheme = LocalCouiOpen17Dark.current
     val density = LocalDensity.current
     val dimProgress by animateFloatAsState(if (show) 1f else 0f, tween(200), label = "C17DialogDim")
-    val currentPresentation = DialogPresentation(title, summary, negativeText, positiveText, content)
+    val currentPresentation = DialogPresentation(title, summary, negativeText, positiveText, positiveEnabled, destructive, content)
     var lastVisiblePresentation by remember { mutableStateOf(currentPresentation) }
     SideEffect {
         if (show) lastVisiblePresentation = currentPresentation
@@ -331,13 +335,15 @@ private fun CouiOpen17DialogButtonBar(
         )
         val positiveHeight = if (layout.positiveMultiline)
             DialogSpacing.MultilineButtonHeight else DialogSpacing.ButtonHeight
+        @Composable fun positive(modifier: Modifier) {
+            CouiOpen17Button(presentation.positiveText, true, onPositive, modifier, darkTheme, positiveHeight,
+                enabled = presentation.positiveEnabled, destructive = presentation.destructive)
+        }
         if (negative == null) {
-            CouiOpen17Button(presentation.positiveText, true, onPositive, Modifier.fillMaxWidth(), darkTheme, positiveHeight)
-        } else if (layout.stacked) {
+            positive(Modifier.fillMaxWidth())
+        } else if (presentation.destructive || layout.stacked) {
             Column(verticalArrangement = Arrangement.spacedBy(DialogSpacing.ButtonGap)) {
-                CouiOpen17Button(
-                    presentation.positiveText, true, onPositive, Modifier.fillMaxWidth(), darkTheme, positiveHeight,
-                )
+                positive(Modifier.fillMaxWidth())
                 CouiOpen17Button(
                     negative, false, onNegative, Modifier.fillMaxWidth(), darkTheme,
                     if (layout.negativeMultiline) DialogSpacing.MultilineButtonHeight else DialogSpacing.ButtonHeight,
@@ -346,7 +352,7 @@ private fun CouiOpen17DialogButtonBar(
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(DialogSpacing.ButtonGap)) {
                 CouiOpen17Button(presentation.negativeText, false, onNegative, Modifier.weight(1f), darkTheme)
-                CouiOpen17Button(presentation.positiveText, true, onPositive, Modifier.weight(1f), darkTheme)
+                positive(Modifier.weight(1f))
             }
         }
     }
@@ -434,11 +440,12 @@ fun CouiOpen17Button(
     progress: (() -> Float)? = null,
     useBottomBarBackdrop: Boolean = false,
     materialModifier: Modifier = Modifier,
+    destructive: Boolean = false,
 ) {
     // An idle progress button still needs the same backdrop when progress becomes null.
     val backdrop = if (useBottomBarBackdrop) LocalBottomBarBackdrop.current else LocalButtonBackdrop.current
     val density = LocalDensity.current
-    val accent = CouiOpen17Theme.colorScheme.primary.toArgb()
+    val accent = if (destructive) 0xFFCC2838.toInt() else CouiOpen17Theme.colorScheme.primary.toArgb()
     val interactive = enabled && progress == null
     val dialogLabel = LocalCouiOpen17DialogContent.current
     val effects = LocalCouiOpen17Effects.current
@@ -575,7 +582,7 @@ fun CouiOpen17Button(
                             horizontal = DialogSpacing.ButtonLabelInset,
                             vertical = if (dialogLabel || useBottomBarBackdrop) 4.dp else 8.dp,
                         ),
-                        maxLines = if (dialogLabel) 2 else Int.MAX_VALUE,
+                        maxLines = if (dialogLabel && !destructive) 2 else Int.MAX_VALUE,
                         overflow = if (dialogLabel) TextOverflow.Ellipsis else TextOverflow.Clip,
                         style = dialogTextStyle(16, ink, FontWeight.Medium, TextAlign.Center, 1.1579f),
                     )

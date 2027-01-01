@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -87,7 +89,12 @@ class SmartSearchTest {
         search("去广告", R.string.weather_remove_ads)
         val normal = node("mainFeature-ThemeStore").assertIsDisplayed()
         result(R.string.theme_store_ads_title).assertDoesNotExist()
-        val header = rule.onNodeWithText(rule.activity.getString(R.string.feature_smart_search, 1), true)
+        result(R.string.browser_remove_ads_title).assertExists()
+        val smartRows = rule.onAllNodes(SemanticsMatcher("smart search rows") {
+            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("smartFeature-") == true
+        }, useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue(smartRows.size >= 2)
+        val header = rule.onNodeWithText(rule.activity.getString(R.string.feature_smart_search, smartRows.size), true)
         header.assertIsDisplayed()
         assertTrue(normal.fetchSemanticsNode().boundsInRoot.bottom <= header.fetchSemanticsNode().boundsInRoot.top)
         assertTrue(header.fetchSemanticsNode().boundsInRoot.bottom <= result(R.string.weather_remove_ads).fetchSemanticsNode().boundsInRoot.top)
@@ -122,6 +129,54 @@ class SmartSearchTest {
     @Test fun couiResults() = checkStyle(UiStyle.COUI)
     @Test fun oruviaResults() = checkStyle(UiStyle.ORUVIA)
     @Test fun materialResults() = checkStyle(UiStyle.MD3E)
+
+    private fun settingsSections(style: UiStyle) {
+        open(style)
+        field().performTextReplacement(rule.activity.getString(ONextBoxFeature.Settings.title))
+        val entry = node("mainFeature-Settings")
+        rule.waitUntil(5000) { entry.isDisplayed() }
+        entry.performClick()
+        val menu = node("settings-SettingsAppearance")
+        rule.waitUntil(5000) { menu.isDisplayed() }
+        capture("settings-$style")
+        for (category in settingsCategories) {
+            node("settings-${category.page.name}").performScrollTo().performClick()
+            val title = category.groups.first().items.first().title
+            val first = rule.onNodeWithText(rule.activity.getString(title), useUnmergedTree = true)
+            rule.waitUntil(5000) { first.isDisplayed() }
+            if (category.page == Page.SettingsAppearance) capture("settings-display-$style")
+            back()
+            rule.waitUntil(5000) { menu.isDisplayed() }
+        }
+        back()
+        search("account scale", R.string.settings_account_size_percent)
+        result(R.string.settings_account_size_percent).performClick()
+        rule.waitUntil(5000) { node("searchAnchor-${R.string.settings_account_size_title}").isDisplayed() }
+    }
+
+    @Test fun settingsCoui() = settingsSections(UiStyle.COUI)
+    @Test fun settingsOruvia() = settingsSections(UiStyle.ORUVIA)
+    @Test fun settingsMaterial() = settingsSections(UiStyle.MD3E)
+
+    private fun openAppCustomizations(style: UiStyle) {
+        open(style)
+        for ((query, title) in listOf(
+            "result channels" to R.string.browser_replace_top_channel_title,
+            "temporary nfc" to R.string.wallet_nfc,
+            "wallet artwork" to R.string.wallet_art,
+            "key font scale" to R.string.keyboard_key_font_scale_title,
+        )) {
+            search(query, title)
+            result(title).performClick()
+            rule.waitUntil(6000) { node("searchAnchor-$title").isDisplayed() }
+            back()
+            rule.waitUntil(5000) { field().isDisplayed() }
+        }
+    }
+
+    @Test fun appCustomizationsCoui() = openAppCustomizations(UiStyle.COUI)
+    @Test fun appCustomizationsOruvia() = openAppCustomizations(UiStyle.ORUVIA)
+    @Test fun appCustomizationsMaterial() = openAppCustomizations(UiStyle.MD3E)
 
     @Test fun openEsimDiagnosticsFromSearch() {
         open(UiStyle.ORUVIA)

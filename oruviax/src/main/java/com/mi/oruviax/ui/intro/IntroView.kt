@@ -57,6 +57,8 @@ internal class IntroView(
     private var showingLanguage = false
     private var progress = 0f
     private var finalPage = false
+    private var caption = R.string.intro_next
+    private var transferBlocked = false
     private var agreementBlocked = false
     private var themeFill = IntroRed
     private var themeInk = IntroInk
@@ -104,7 +106,7 @@ internal class IntroView(
         // The canvas and the morphing button live outside Compose's resource scope.
         if (seconds < IntroTiming.Clock) titles = IntroTitles(context)
         if (!settled) contentDescription = context.getString(R.string.intro_skip)
-        button.label = context.getString(if (finalPage) R.string.intro_finish else R.string.intro_next)
+        button.label = context.getString(caption)
         button.contentDescription = if (progress == 1f) button.label else context.getString(R.string.intro_start)
         if (showingLanguage) updateButton()
         invalidate()
@@ -131,7 +133,7 @@ internal class IntroView(
 
     private fun updateButton() {
         val permissionsBlocked = finalPage && !completionAllowed
-        button.isEnabled = !inTransition && !agreementBlocked && !permissionsBlocked
+        button.isEnabled = !inTransition && !agreementBlocked && !permissionsBlocked && !transferBlocked
         button.isClickable = button.isEnabled
         button.stateDescription = when {
             agreementBlocked -> context.getString(R.string.agreement_accept)
@@ -139,7 +141,7 @@ internal class IntroView(
             verifying -> context.getString(R.string.access_starting)
             else -> context.getString(R.string.access_required)
         }
-        button.dim(permissionsBlocked)
+        button.dim(permissionsBlocked || transferBlocked)
     }
 
     fun stopLoop() {
@@ -149,21 +151,30 @@ internal class IntroView(
         button.isEnabled = false
     }
 
-    fun revealLanguage(position: Float, moving: Boolean, agreementAccepted: Boolean) {
+    fun revealLanguage(position: Float, moving: Boolean, agreementAccepted: Boolean,
+                       transfer: IntroTransferState, picking: Boolean) {
         val value = position.coerceIn(0f, 1f)
         val resize = progress != value
         progress = value
-        val last = (position - IntroStep.Agreements.position).coerceIn(0f, 1f)
-        if (finalPage != (last >= .5f)) {
-            finalPage = last >= .5f
-            button.label = context.getString(if (finalPage) R.string.intro_finish else R.string.intro_next)
+        val page = IntroStep.entries[position.roundToInt()]
+        finalPage = page == IntroStep.Permissions
+        transferBlocked = page == IntroStep.Transfer && (transfer.busy || picking)
+        val next = when (page) {
+            IntroStep.Permissions -> transfer.finalLabel
+            IntroStep.Transfer -> transfer.transferLabel
+            else -> R.string.intro_next
         }
-        val needsAgreement = !agreementAccepted && !finalPage && position >= IntroStep.Agreements.position - .5f
+        if (caption != next) {
+            caption = next
+            button.label = context.getString(caption)
+        }
+        val needsAgreement = !agreementAccepted && page == IntroStep.Agreements
         if (agreementBlocked != needsAgreement) {
             agreementBlocked = needsAgreement
             applyButtonColors()
         }
-        button.captionOpacity = 1f - ease(.12f, .5f, min(last, 1f - last))
+        val fadeFrom = if (transfer.transferLabel == R.string.intro_next) IntroStep.Transfer else IntroStep.Agreements
+        button.captionOpacity = if (position < fadeFrom.position) 1f else 1f - ease(.12f, .5f, abs(position - page.position))
         showingLanguage = moving || value > 0f
         previous = 0L
         if (showingLanguage) seconds = max(seconds, Finish)

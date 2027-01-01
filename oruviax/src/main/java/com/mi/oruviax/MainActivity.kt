@@ -20,6 +20,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.mi.oruviax.access.FrameworkState
 import com.mi.oruviax.access.activation
 import com.mi.oruviax.launcher.launcherController
+import com.mi.oruviax.launcher.rootSettings
 import com.mi.oruviax.scopes.appSettingsStore
 import com.mi.oruviax.seraphim.seraphimStore
 import com.mi.oruviax.ui.intro.IntroActivity
@@ -93,6 +94,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         com.mi.oruviax.diagnostics.DiagnosticData.firstDraw(window.decorView)
         val store = AppearanceStore(getSharedPreferences("appearance", MODE_PRIVATE))
+        if (savedInstanceState != null) updates.reloadPreferences()
         val icons = AppIconSwitcher(this)
         icons.restore(store.read().icons)
         setContent {
@@ -129,6 +131,10 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         com.mi.oruviax.diagnostics.DiagnosticData.trace("App", "MainActivity started")
-        if (!isFinishing && activation.completed) activation.access.refreshAfterActivation()
+        if (!isFinishing && activation.completed) {
+            activation.access.refreshAfterActivation()
+            // Start all three reads before navigation and independently of the framework.
+            rootSettings.refresh()
+        }
     }
 }

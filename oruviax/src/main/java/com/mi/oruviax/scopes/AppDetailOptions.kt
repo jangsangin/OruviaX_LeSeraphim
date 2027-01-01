@@ -39,12 +39,12 @@ internal fun calledDirectlyBy(stack: List<StackTraceElement>, factory: Pair<Stri
     stack.firstOrNull { it.className.startsWith(DETAIL) }?.let { it.className to it.methodName } == factory
 
 internal fun AppHost.appDetailOptions() {
-    group("install page promotion cards", Option.DetailAds) { promotionCards() }
-    group("install page recommendations", Option.DetailAds) { installRecommendations() }
-    group("install page network", Option.DetailNetwork) { blockNetwork() }
-    group("install page preload", Option.DetailNetwork) { skipPreload() }
-    group("install page scan", Option.DetailScan) { skipScan() }
-    group("install page collection notice", Option.DetailNotice) { hideNotice() }
+    group("install page promotion cards", Option.AppDetailRemoveAds) { promotionCards() }
+    group("install page recommendations", Option.AppDetailRemoveAds) { installRecommendations() }
+    group("install page network", Option.AppDetailBlockNetwork) { blockNetwork() }
+    group("install page preload", Option.AppDetailBlockNetwork) { skipPreload() }
+    group("install page scan", Option.AppDetailSkipScan) { skipScan() }
+    group("install page collection notice", Option.AppDetailHideCollectionNotice) { hideNotice() }
 }
 
 /** Two levels of callers, because the install page is compiled ahead of time and inlines small methods. */
@@ -66,7 +66,7 @@ private fun hidePromotions(view: View) {
 }
 
 private fun AppHost.promotionCards() {
-    val option = Option.DetailAds
+    val option = Option.AppDetailRemoveAds
     guarded(View::class.java.getDeclaredMethod("setVisibility", INT), option) { call ->
         if (isPromotion(call.thisObject as View)) call.proceed(arrayOf(View.GONE)) else call.proceed()
     }
@@ -76,7 +76,7 @@ private fun AppHost.promotionCards() {
 }
 
 private fun AppHost.installRecommendations() {
-    val option = Option.DetailAds
+    val option = Option.AppDetailRemoveAds
     bind("finish page recommendations") {
         val dispatch = symbols.find("preCache noExist, request server data").single { it.returnTypeName == "void" }
         check(dispatch.className.startsWith(DETAIL + "model.finish."))
@@ -123,7 +123,7 @@ private fun AppHost.blockNetwork() {
     check(complete(targets))
     // The usual protective mode answers a thrown error with the original call. Here the error is the answer.
     for (target in targets) api.hook(target).setExceptionMode(XposedInterface.ExceptionMode.PASSTHROUGH).intercept { call ->
-        if (enabled(Option.DetailNetwork) && !DiagnosticData.paused) {
+        if (enabled(Option.AppDetailBlockNetwork) && !DiagnosticData.paused) {
             if (target.name == RESOLVE) throw UnknownHostException("Installer networking is disabled")
             val descriptor = call.args.firstOrNull() as? FileDescriptor
             if (descriptor != null && isInternetSocket(descriptor)) throw ErrnoException(target.name, OsConstants.EACCES)
@@ -133,7 +133,7 @@ private fun AppHost.blockNetwork() {
 }
 
 private fun AppHost.skipPreload() {
-    val option = Option.DetailNetwork
+    val option = Option.AppDetailBlockNetwork
     val config = SECURITY + "expgray.ConfigResult"
     val request = symbols.find("preload requests timeout (5000ms)").single {
         it.className == REPOSITORY + "PreloadGuideRepository" && it.returnTypeName == "java.lang.Object"
@@ -146,7 +146,7 @@ private fun AppHost.skipPreload() {
 }
 
 private fun AppHost.skipScan() {
-    val option = Option.DetailScan
+    val option = Option.AppDetailSkipScan
     bind("scan card") {
         val card = symbols.remember("install page scan card") {
             symbols.dex.findMethod { matcher { declaredClass = GUIDE + "ScanContentFrameLayout"; returnType = "void"; paramTypes() } }
@@ -200,7 +200,7 @@ private fun AppHost.hideNotice() {
         }
     }.single()
     val (check, owner) = bindAll(listOf(allowed, factory))
-    guarded(check, Option.DetailNotice) { call ->
+    guarded(check, Option.AppDetailHideCollectionNotice) { call ->
         if (adult(current()) && Thread.currentThread().stackTrace.any { it.className == owner.declaringClass.name && it.methodName == owner.name }) true
         else call.proceed()
     }
@@ -211,11 +211,11 @@ private fun AppHost.hideNotice() {
 internal fun mayRelease(action: String?, id: Int, hasData: Boolean) =
     action == "android.intent.action.PACKAGE_NEEDS_VERIFICATION" && id >= 0 && hasData
 
-internal fun AppHost.verifierOptions() = group("installation verification", Option.VerifierAllow) {
+internal fun AppHost.verifierOptions() = group("installation verification", Option.StdspAllowInstall) {
     val target = exact("com.oplus.cloud.cloudscan.stdspcore.PackageVerifyReceiver", "handleNeedsVerification", UNIT,
         Context::class.java, Intent::class.java, java.lang.Long.TYPE)
     val release = PackageManager::class.java.getMethod("verifyPendingInstall", INT, INT)
-    guarded(target, Option.VerifierAllow) { call ->
+    guarded(target, Option.StdspAllowInstall) { call ->
         val context = call.getArg(0) as? Context
         val intent = call.getArg(1) as? Intent
         val id = intent?.getIntExtra("android.content.pm.extra.VERIFICATION_ID", -1) ?: -1

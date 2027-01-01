@@ -257,6 +257,7 @@ internal fun AppSettingsPage(kit: UiKit, open: (Page) -> Unit, back: () -> Unit)
                 add { kit.JumpItem(stringResource(R.string.holidays_and_seasons), "") { open(Page.HolidaysAndSeasons) } }
             })
             SettingsEntryGroup(kit)
+            ConfigTransferGroup(kit)
             kit.Group(stringResource(R.string.dev_other), listOf<Slot>({
                 kit.JumpItem(stringResource(R.string.dev_options), "") { open(Page.Developer) }
             }))

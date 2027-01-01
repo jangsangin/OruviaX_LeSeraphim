@@ -1,0 +1,17 @@
+<resources>
+    <string name="intro_transfer_title">Nhập cài đặt</string>
+    <string name="intro_transfer_summary">Chọn tệp đã xuất từ ONextBox hoặc OruviaX để áp dụng khi nhấn Hoàn tất</string>
+    <string name="intro_transfer_pick">Chọn tệp cài đặt</string>
+    <string name="intro_transfer_replace">Chọn tệp khác</string>
+    <string name="intro_transfer_ready">Sẵn sàng nhập %1$d mục</string>
+    <string name="intro_transfer_cancel">Hủy nhập</string>
+    <string name="intro_transfer_skip">Bỏ qua</string>
+    <string name="intro_transfer_reading">Đang kiểm tra tệp…</string>
+    <string name="intro_transfer_applying">Đang nhập…</string>
+    <string name="intro_transfer_invalid">Không thể đọc cài đặt, hãy chọn tệp khác</string>
+    <string name="intro_transfer_failed">Nhập không thành công, hãy thử lại hoặc hủy nhập</string>
+    <string name="intro_transfer_applied">Đã nhập cài đặt</string>
+    <string name="intro_transfer_retry">Thử lại</string>
+    <string name="intro_transfer_preview">Khi phát lại, bạn chỉ có thể xem trước. Để nhập, hãy vào Giới thiệu › Cài đặt</string>
+    <string name="intro_transfer_unavailable">Không thể mở trình chọn tệp</string>
+</resources>

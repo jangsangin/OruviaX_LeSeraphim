@@ -23,7 +23,7 @@ class LauncherPageTest {
     private val confirmed = mutableListOf<Pair<ScopeAction, List<String>>>()
     private val actions = ScopeActions(
         targets = { _, _ -> setOf(LAUNCHER_PACKAGE, Hosts.Weather, Hosts.Ui, Hosts.System) },
-        execute = { _, action, names -> confirmed.add(action to names); names.size },
+        execute = { _, action, names, _ -> confirmed.add(action to names); names.size },
     )
 
     @Test fun toolbarSeparatesRestartAndReoptimizeAllAndOnlyRunsOnConfirmation() {
@@ -48,17 +48,18 @@ class LauncherPageTest {
             rule.runOnIdle { style.value = variant; confirmed.clear() }
             button.performTouchInput { click() }
             text(R.string.feature_restart_all_scope_confirm_title).assertIsDisplayed()
+            rule.onNodeWithText(Hosts.Ui, substring = true).assertDoesNotExist()
             text(R.string.cancel).performClick()
             button.performTouchInput { longClick() }
             text(R.string.feature_reoptimize_all_scope_confirm_title).assertIsDisplayed()
             text(R.string.feature_restart_all_scope_confirm_title).assertDoesNotExist()
             rule.onNodeWithText(LAUNCHER_PACKAGE, substring = true).assertIsDisplayed()
             rule.onNodeWithText(Hosts.Weather, substring = true).assertIsDisplayed()
-            rule.onNodeWithText(Hosts.Ui, substring = true).assertDoesNotExist()
+            rule.onNodeWithText(Hosts.Ui, substring = true).assertIsDisplayed()
             rule.runOnIdle { assertEquals(0, confirmed.size) }
             text(R.string.desk_reoptimize_scope).performClick()
             rule.runOnIdle {
-                assertEquals(listOf(ScopeAction.Reoptimize to listOf(LAUNCHER_PACKAGE, Hosts.Weather)), confirmed)
+                assertEquals(listOf(ScopeAction.Reoptimize to listOf(LAUNCHER_PACKAGE, Hosts.Ui, Hosts.Weather)), confirmed)
             }
         }
     }

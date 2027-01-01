@@ -4,50 +4,85 @@ import android.content.Context
 import android.os.UserManager
 import android.widget.Toast
 import androidx.annotation.MainThread
-import com.highcapable.yukihookapi.YukiHook
 import com.mi.oruviax.R
+import com.mi.oruviax.access.AccessSnapshot
+import com.mi.oruviax.access.OruviaApplication
+import com.mi.oruviax.access.RootState
 import com.mi.oruviax.access.activation
 import com.mi.oruviax.launcher.layout.LayoutUnlock
 import com.mi.oruviax.launcher.pages.LeftScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** Recheck the current user and scope after waiting for a previous system edit. */
-internal fun Context.canUseLauncherSetting(writing: Boolean): Boolean {
-    if (!activation.completed || !activation.access.snapshot.value.ready) return false
+/** Recheck after waiting for another edit. A work profile must not edit the foreground user. */
+internal fun Context.canUseRootSetting(): Boolean {
+    if (!activation.completed || activation.access.snapshot.value.root != RootState.Granted) return false
     val users = getSystemService(UserManager::class.java) ?: return false
-    if (users.isProfile || !users.isUserForeground) return false
-    if (!writing) return true
-    val scope = YukiHook.Module.scope
-    return YukiHook.Status.isModuleActive && scope.isAvailable && LAUNCHER_PACKAGE in scope.packages
+    return !users.isProfile && users.isUserForeground
 }
 
-/** These values belong to the OS. Only a user edit ever supplies a non-null request. */
-internal class LauncherSystemSettings(private val context: Context, scope: CoroutineScope) {
-    private val access = context.activation.access.snapshot
-    private var editable = false
-    private fun allowed() = editable && access.value.ready
-    private fun failed() = Toast.makeText(context, R.string.launcher_sync_failed, Toast.LENGTH_SHORT).show()
+internal val Context.rootSettings get() = (applicationContext as OruviaApplication).rootSettings
 
-    val left = LauncherSystemValue<LeftScreen>(scope, ::allowed, ::failed) { LeftScreen.access(context, it) }
-    val layout = LauncherSystemValue<Boolean>(scope, ::allowed, ::failed) { LayoutUnlock.access(context, it) }
+internal fun createRootSettings(context: Context) = RootSettings(
+    CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    context.activation.access.snapshot,
+    failed = { Toast.makeText(context, R.string.launcher_sync_failed, Toast.LENGTH_SHORT).show() },
+    readLeft = { LeftScreen.access(context, it) },
+    readLayout = { LayoutUnlock.access(context, it) },
+    readMonitor = { MonitorVisibility.access(context, it) },
+)
+
+/** Process-local values shared by all three styles, independent of remote preferences. */
+internal class RootSettings(
+    private val scope: CoroutineScope,
+    private val access: StateFlow<AccessSnapshot>,
+    private val failed: () -> Unit,
+    readLeft: suspend (LeftScreen?) -> LeftScreen?,
+    readLayout: suspend (Boolean?) -> Boolean?,
+    readMonitor: suspend (Boolean?) -> Boolean?,
+) {
+    private var verified = false
+    val left = setting(readLeft)
+    val layout = setting(readLayout)
+    val monitor = setting(readMonitor)
+
+    private fun <T : Any> setting(read: suspend (T?) -> T?) =
+        RootSettingValue<T>(scope, ::allowed, failed) { request ->
+            // Keep the confirmed value during a foreground recheck. Wait for the
+            // new grant before performing any IO on behalf of a tap.
+            if (access.first { it.root != RootState.Checking }.root == RootState.Granted) read(request) else null
+        }
+
+    private fun allowed() = when (access.value.root) {
+        RootState.Granted -> true
+        RootState.Checking -> verified
+        else -> false
+    }
 
     init {
-        // Root and the framework are checked independently on entry. Either may finish first.
         scope.launch {
-            access.map { it.ready }.distinctUntilChanged().collect { refresh(editable) }
+            access.map { it.root }.distinctUntilChanged().collect { root ->
+                if (root != RootState.Checking) {
+                    verified = root == RootState.Granted
+                    refresh()
+                }
+            }
         }
     }
 
-    @MainThread fun refresh(launcherReady: Boolean) {
-        editable = launcherReady
+    @MainThread fun refresh() {
         left.refresh()
         layout.refresh()
+        monitor.refresh()
     }
 }
 
@@ -56,7 +91,7 @@ internal data class SystemValue<T>(val value: T? = null, val saving: Boolean = f
 }
 
 /** Share one read between page instances. A late reply cannot undo an edit or restore revoked access. */
-internal class LauncherSystemValue<T : Any>(
+internal class RootSettingValue<T : Any>(
     private val scope: CoroutineScope,
     private val allowed: () -> Boolean,
     private val failed: () -> Unit,

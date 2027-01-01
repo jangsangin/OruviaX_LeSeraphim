@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -348,9 +349,24 @@ internal object ExpressiveKit : UiKit {
                 }
             },
             confirmButton = {
-                TextButton(onClick = dialog.confirm, shapes = ButtonDefaults.shapes()) { Text(dialog.accept) }
+                if (dialog.destructive) {
+                    val warning = Color(0xFFCC2838)
+                    // One slot prevents AlertDialog's flow layout from moving the actions when the timer ends.
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = dialog.confirm, modifier = Modifier.fillMaxWidth(), enabled = dialog.acceptEnabled,
+                            shapes = ButtonDefaults.shapes(),
+                            colors = ButtonDefaults.buttonColors(containerColor = warning, contentColor = Color.White,
+                                disabledContainerColor = warning.copy(alpha = .36f), disabledContentColor = Color.White.copy(alpha = .65f))
+                        ) { Text(dialog.accept, textAlign = TextAlign.Center) }
+                        dialog.cancel?.let { label ->
+                            FilledTonalButton(onClick = dialog.decline, modifier = Modifier.fillMaxWidth(),
+                                shapes = ButtonDefaults.shapes()) { Text(label, textAlign = TextAlign.Center) }
+                        }
+                    }
+                } else TextButton(onClick = dialog.confirm, enabled = dialog.acceptEnabled,
+                    shapes = ButtonDefaults.shapes()) { Text(dialog.accept) }
             },
-            dismissButton = dialog.cancel?.let { label ->
+            dismissButton = dialog.cancel?.takeUnless { dialog.destructive }?.let { label ->
                 { TextButton(onClick = dialog.decline, shapes = ButtonDefaults.shapes()) { Text(label) } }
             },
         )

@@ -35,7 +35,7 @@ private class SearchFocus(target: SmartTarget) {
     // A disabled expansion may hide the requested control. Reveal the closest visible
     // parent without opening it, changing preferences or requesting keyboard focus.
     val chain = generateSequence(target) { row -> row.parent?.let { smartTargetsByTitle[it] } }
-        .map { it.title }.toList()
+        .map { it.anchor }.toList()
     val rows = mutableMapOf<Int, Anchor>()
 }
 

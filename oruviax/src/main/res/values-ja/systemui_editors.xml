@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="systemui_editor_hue">色相</string>
+    <string name="systemui_editor_saturation">彩度</string>
+    <string name="systemui_editor_brightness">明度</string>
+    <string name="systemui_editor_alpha">不透明度</string>
+    <string name="systemui_editor_up">上に移動</string>
+    <string name="systemui_editor_down">下に移動</string>
+</resources>

@@ -1,5 +1,6 @@
 package com.mi.oruviax.scopes
 
+import android.content.pm.ApplicationInfo
 import com.mi.oruviax.ui.ONextBoxFeature
 import com.mi.oruviax.ui.RestartTarget
 import com.mi.oruviax.ui.hasSettings
@@ -7,6 +8,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DeviceScopesTest {
+    @Test fun permissionManagerActionsRecognizeEachGrantedAppButNotFrameworkAlone() {
+        val action = RestartTarget.entries.single { it.feature == ONextBoxFeature.SecurityPermission }
+        val state = AppSettingsState(loaded = true, connected = true, packages = setOf(Hosts.Permission))
+        assertEquals(Target.Permission, action.host)
+        assertTrue(action.available(state))
+        assertFalse(action.available(state.copy(saving = true)))
+        assertFalse(action.available(state.copy(connected = false)))
+        for (pkg in listOf(Hosts.Controller, Hosts.ControllerAlt, Hosts.SafeCenter, Hosts.Settings)) {
+            assertTrue(action.available(state.copy(packages = setOf(pkg))))
+        }
+        assertFalse(action.available(state.copy(packages = setOf(Hosts.System, Hosts.Ui, Hosts.Weather))))
+        assertEquals(Hosts.Permission, restartProcess(Hosts.Permission, Hosts.Permission, null))
+        assertNull(restartProcess(Hosts.Permission, Hosts.System, null))
+    }
+
     @Test fun restartShortcutRequiresItsOwnGrantedHostAndAnIdleStore() {
         val state = AppSettingsState(loaded = true, connected = true, packages = setOf(Hosts.ThemeAlt))
         assertTrue(RestartTarget.Theme.available(state))
@@ -15,7 +31,31 @@ class DeviceScopesTest {
         assertFalse(RestartTarget.Battery.available(state))
         assertFalse(RestartTarget.Battery.available(state.copy(packages = setOf(Hosts.SharedPower))))
         assertTrue(RestartTarget.Battery.available(state.copy(packages = setOf(Hosts.Battery))))
-        assertTrue(RestartTarget.entries.none { it.feature == ONextBoxFeature.AndroidSystem || it.feature == ONextBoxFeature.SystemUi })
+        assertTrue(RestartTarget.entries.none { it.feature == ONextBoxFeature.AndroidSystem })
+        assertTrue(RestartTarget.SystemUi.available(state.copy(packages = setOf(Hosts.Ui))))
+        assertFalse(RestartTarget.SystemUi.available(state.copy(packages = setOf(Hosts.System))))
+    }
+
+    @Test fun persistentSystemUiRequiresItsOwnProcessAndOwnerUser() {
+        val flags = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_PERSISTENT
+        assertTrue(systemUiOwner(Hosts.Ui, Hosts.Ui, flags, 10264, true))
+        assertFalse(systemUiOwner(Hosts.Ui, Hosts.Ui, flags, 10264, false))
+        assertFalse(systemUiOwner(Hosts.System, Hosts.Ui, flags, 10264, true))
+        assertFalse(systemUiOwner(Hosts.Ui, Hosts.System, flags, 10264, true))
+        assertFalse(systemUiOwner(Hosts.Ui, Hosts.Ui, flags, 1000, true))
+        assertFalse(systemUiOwner(Hosts.Ui, Hosts.Ui, flags, 110264, true))
+        assertFalse(systemUiOwner(Hosts.Ui, Hosts.Ui, ApplicationInfo.FLAG_SYSTEM, 10264, true))
+        assertFalse(systemUiOwner(Hosts.Ui, Hosts.Ui, ApplicationInfo.FLAG_PERSISTENT, 10264, true))
+        // Only inspect the generated command. Never send a signal from tests.
+        val command = systemUiRestartCommand(10264)
+        assertTrue(command.contains("= 10264 ]"))
+        assertTrue(command.contains("= com.android.systemui ]"))
+        assertTrue(command.contains("UID=,PID=,NAME="))
+        assertTrue(command.contains("\"\$new\" != \"\$old\""))
+        assertEquals(1, command.split("/system/bin/kill -TERM").size - 1)
+        assertFalse(command.contains("force-stop"))
+        assertFalse(command.contains("system_server"))
+        assertTrue(runCatching { systemUiRestartCommand(1000) }.isFailure)
     }
 
     @Test fun sharedPowerCallbackUsesOnlyTheBatteryApk() {
@@ -36,7 +76,10 @@ class DeviceScopesTest {
         assertNull(restartProcess(Hosts.SharedPower, Hosts.SharedPower, null))
         assertNull(restartProcess(Hosts.System, Hosts.System, null))
         assertNull(restartProcess(Hosts.Ui, Hosts.Ui, null))
-        assertNull(restartProcess(Hosts.SystemFiles, Hosts.SystemFiles, null))
+        assertEquals(Hosts.SystemFiles, restartProcess(Hosts.SystemFiles, Hosts.SystemFiles, null))
+        assertNull(restartProcess(Hosts.SystemFiles, Hosts.SystemFiles, null, persistent = true))
+        assertNull(restartProcess(Hosts.SystemFiles, Hosts.SharedPower, null))
+        assertEquals(Hosts.BatteryUi, restartProcess(Hosts.Battery, Hosts.SharedPower, Hosts.BatteryUi, persistent = true))
     }
 
     @Test fun pagesAndPermissionsMatch() {
@@ -50,7 +93,7 @@ class DeviceScopesTest {
         for ((feature, expected) in pages) {
             assertTrue(feature.hasSettings())
             assertEquals(expected.first, RestartTarget.entries.single { it.feature == feature }.host)
-            assertEquals(expected.second, Option.entries.count { it.needs.first() == expected.first })
+            assertEquals(expected.second, Option.entries.count { it.needs.firstOrNull() == expected.first })
         }
         assertEquals(Option.entries.size, Option.entries.map { it.key }.distinct().size)
         val state = AppSettingsState(connected = true, packages = setOf(Hosts.Clones, Hosts.Battery, Hosts.Updater))

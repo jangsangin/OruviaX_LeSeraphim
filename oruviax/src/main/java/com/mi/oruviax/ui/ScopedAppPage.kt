@@ -18,13 +18,22 @@ import com.mi.oruviax.scopes.AppSettingsState
 import com.mi.oruviax.scopes.Option
 import com.mi.oruviax.scopes.appSettingsStore
 import com.mi.oruviax.scopes.unavailable
+import com.mi.oruviax.scopes.internationalEntries
+import com.mi.oruviax.scopes.labChildren
+import com.mi.oruviax.seraphim.SeraphimRefreshRows
+import com.mi.oruviax.seraphim.changeFixedRefresh
 import com.mi.oruviax.ui.navigation.Page
+import com.mi.oruviax.ui.systemui.SystemUiSearch
 
-private data class Setting(val key: Option, val title: Int, val summary: Int? = null)
-private class Section(val heading: Int?, vararg val items: Setting)
+internal data class Setting(val key: Option, val title: Int, val summary: Int? = null)
+internal class Section(val heading: Int?, vararg val items: Setting)
 private fun group(vararg items: Setting) = listOf(Section(null, *items))
 
 private val sections = mapOf(
+    ONextBoxFeature.Browser to browserSections,
+    ONextBoxFeature.Keyboard to keyboardSections,
+    ONextBoxFeature.Wallet to walletSections,
+    ONextBoxFeature.Settings to settingsCategories.flatMap { it.groups },
     ONextBoxFeature.SecurityPermission to listOf(
         Section(R.string.feature_permission_ui_group,
             Setting(Option.PermissionPages, R.string.feature_permission_export_pages_title, R.string.feature_permission_export_pages_summary),
@@ -102,36 +111,6 @@ private val sections = mapOf(
             Setting(Option.GalleryVideoToLive, R.string.gallery_unlock_video_to_live),
             Setting(Option.GalleryRawEdit, R.string.gallery_unlock_raw_edit),
             Setting(Option.GalleryLiveHeif, R.string.gallery_unlock_live_heif))),
-    ONextBoxFeature.AppMarket to listOf(
-        Section(R.string.feature_group_app_market_recommendations,
-            Setting(Option.MarketClean, R.string.feature_app_market_simplify_recommendations_title, R.string.feature_app_market_simplify_recommendations_summary)),
-        Section(R.string.feature_group_app_market_region,
-            Setting(Option.MarketRegion, R.string.feature_app_market_region_bypass_title, R.string.feature_app_market_region_bypass_summary))),
-    ONextBoxFeature.AppInstaller to listOf(Section(R.string.installer_cleanup_group,
-        Setting(Option.DetailScan, R.string.installer_skip_detection_title, R.string.installer_skip_detection_summary),
-        Setting(Option.DetailAds, R.string.installer_remove_ads_title, R.string.installer_remove_ads_summary),
-        Setting(Option.DetailNotice, R.string.installer_hide_collection_notice_title, R.string.installer_hide_collection_notice_summary),
-        Setting(Option.DetailNetwork, R.string.installer_block_network_title, R.string.installer_block_network_summary),
-        Setting(Option.VerifierAllow, R.string.stdsp_allow_install_title, R.string.stdsp_allow_install_summary))),
-    ONextBoxFeature.PackageInstaller to listOf(Section(R.string.installer_targets,
-        Setting(Option.Installer, R.string.installer_enable, R.string.installer_enable_summary),
-        Setting(Option.InstallerUninstall, R.string.installer_uninstall, R.string.installer_shared_uninstall_summary),
-        Setting(Option.InstallerSession, R.string.installer_session, R.string.installer_session_summary),
-        Setting(Option.InstallerSystem, R.string.installer_intercept_system, R.string.installer_intercept_system_summary),
-        Setting(Option.InstallerPolicy, R.string.installer_remove_default_policy, R.string.installer_remove_default_policy_summary))),
-    ONextBoxFeature.Assistant to group(
-        Setting(Option.AssistantPower, R.string.assistant_power_title, R.string.assistant_power_summary),
-        Setting(Option.AssistantChord, R.string.feature_assistant_international_power_chord_title, R.string.feature_assistant_international_power_chord_summary),
-        Setting(Option.AssistantCircle, R.string.assistant_circle_title, R.string.assistant_circle_summary),
-        Setting(Option.Hotword, R.string.feature_assistant_ok_google_compatibility_title, R.string.feature_assistant_ok_google_compatibility_summary)),
-    ONextBoxFeature.Settings to listOf(
-        Section(R.string.settings_home_group,
-            Setting(Option.SettingsGoogle, R.string.feature_settings_force_google_title, R.string.feature_settings_force_google_summary)),
-        Section(R.string.ota_art_section,
-            Setting(Option.SettingsUpdateCard, R.string.ota_art_hide))),
-    ONextBoxFeature.SystemUi to listOf(Section(R.string.feature_fluid_cloud_title,
-        Setting(Option.CloudMaterial, R.string.feature_fluid_cloud_material_title),
-        Setting(Option.CloudRecents, R.string.fluid_recents_title, R.string.fluid_recents_summary))),
     ONextBoxFeature.Wallpapers to listOf(
         Section(R.string.wallpaper_motion_group,
             Setting(Option.Wallpaper3D, R.string.wallpaper_3d_force_title, R.string.wallpaper_3d_force_summary),
@@ -277,13 +256,49 @@ private val sections = mapOf(
             Setting(Option.Gain, R.string.feature_aod_multiplier_label)),
         Section(R.string.feature_group_aod_features,
             Setting(Option.AllDay, R.string.feature_aod_all_day_unlock_title),
-            Setting(Option.IgnoreTap, R.string.feature_aod_single_click_block_title)))
+            Setting(Option.IgnoreTap, R.string.feature_aod_single_click_block_title))),
+    ONextBoxFeature.Athena to listOf(
+        Section(R.string.feature_group_athena,
+            Setting(Option.AthenaSwipeUp, R.string.feature_athena_c17_swipe_up_protection_title, R.string.feature_athena_c17_swipe_up_protection_summary))),
+    ONextBoxFeature.AppInstaller to listOf(
+        Section(null,
+            Setting(Option.AppDetailSkipScan, R.string.installer_skip_detection_title, R.string.installer_skip_detection_summary),
+            Setting(Option.AppDetailRemoveAds, R.string.installer_remove_ads_title, R.string.installer_remove_ads_summary),
+            Setting(Option.AppDetailHideCollectionNotice, R.string.installer_hide_collection_notice_title, R.string.installer_hide_collection_notice_summary),
+            Setting(Option.AppDetailBlockNetwork, R.string.installer_block_network_title, R.string.installer_block_network_summary),
+            Setting(Option.StdspAllowInstall, R.string.stdsp_allow_install_title, R.string.stdsp_allow_install_summary))),
+    ONextBoxFeature.PackageInstaller to listOf(
+        Section(null,
+            Setting(Option.InstallerNativeUi, R.string.installer_native_ui_title, R.string.installer_native_ui_summary)),
+        Section(R.string.installer_title,
+            Setting(Option.InstallerRedirect, R.string.installer_enable, R.string.installer_enable_summary)),
+        Section(R.string.corepatch_title, *corePatchSectionItems.toTypedArray())),
+    ONextBoxFeature.AppMarket to listOf(
+        Section(R.string.feature_group_app_market_region,
+            Setting(Option.AppMarketRegion, R.string.feature_app_market_region_bypass_title, R.string.feature_app_market_region_bypass_summary)),
+        Section(R.string.market_ads_group,
+            Setting(Option.AppMarketSplash, R.string.market_remove_splash_title, R.string.market_remove_splash_summary)),
+        Section(R.string.feature_group_app_market_recommendations,
+            Setting(Option.AppMarketUpdate, R.string.market_remove_update_title, R.string.market_remove_update_summary),
+            Setting(Option.AppMarketDownload, R.string.market_remove_download_title, R.string.market_remove_download_summary),
+            Setting(Option.AppMarketMine, R.string.market_remove_mine_title, R.string.market_remove_mine_summary)),
+        Section(R.string.market_search_detail_group,
+            Setting(Option.AppMarketSearchHome, R.string.market_remove_search_home_title, R.string.market_remove_search_home_summary),
+            Setting(Option.AppMarketSearchResult, R.string.market_remove_search_result_title, R.string.market_remove_search_result_summary),
+            Setting(Option.AppMarketDetail, R.string.market_remove_detail_title, R.string.market_remove_detail_summary))),
+    ONextBoxFeature.Assistant to group(
+        Setting(Option.AssistantNativePower, R.string.assistant_power_title, R.string.assistant_power_summary),
+        Setting(Option.AssistantPowerChord, R.string.feature_assistant_international_power_chord_title, R.string.feature_assistant_international_power_chord_summary),
+        Setting(Option.AssistantNativeCircle, R.string.assistant_circle_title, R.string.assistant_circle_summary),
+        Setting(Option.AssistantOkGoogle, R.string.feature_assistant_ok_google_compatibility_title, R.string.feature_assistant_ok_google_compatibility_summary)),
 )
 
 /** The same rows for the Settings add-on, which draws them with other parts. */
 internal class OptionRow(val key: Option, val title: Int, val summary: Int?, val parent: Option?)
 internal class OptionSection(val heading: Int?, val rows: List<OptionRow>)
-internal fun ONextBoxFeature.optionSections(): List<OptionSection> = sections[this].orEmpty().map { section ->
+internal fun ONextBoxFeature.optionSections() = optionSections(sections[this].orEmpty())
+internal fun SettingsCategory.optionSections() = optionSections(groups)
+private fun optionSections(groups: List<Section>): List<OptionSection> = groups.map { section ->
     OptionSection(section.heading, section.items.map { OptionRow(it.key, it.title, it.summary, it.parent) })
 }
 
@@ -294,23 +309,58 @@ internal fun featureOptionTitles(): Map<Int, List<Pair<Option, Int>>> = sections
 }
 
 internal fun scopedSearchTargets() = sections.flatMap { (feature, groups) ->
-    val page = Page.entries.first { it.preview == feature }
+    val root = Page.entries.first { it.preview == feature }
     groups.flatMap { group ->
+        val page = when {
+            feature == ONextBoxFeature.Settings -> settingsCategories.first { group in it.groups }.page
+            group.heading == R.string.installer_title -> Page.Installer
+            group.heading == R.string.corepatch_title -> Page.CorePatch
+            else -> root
+        }
         group.items.map { item ->
             val parent = item.parent?.let { owner -> group.items.first { it.key == owner }.title }
-            SmartTarget(feature, item.title, page, group.heading, item.summary,
+            SmartTarget(feature, item.title, page, group.heading ?: settingsCategories.firstOrNull { it.page == page }?.title, item.summary,
                 scopedSearchTerms.getValue(item.key), parent)
         }
     }
-} + SmartTarget(
-    ONextBoxFeature.Esim, R.string.feature_group_esim_diagnostics, Page.EsimDiagnostics,
-    summary = R.string.feature_esim_diagnostics_entry_summary,
-    aliases = "eSIM诊断|eSIM状态|eSIM配置详情|eUICC信息|EID|esim diagnostics|esim status|euicc details",
-)
+} + listOf(
+    SmartTarget(
+        ONextBoxFeature.Wallet, R.string.wallet_art, Page.PreviewWallet,
+        summary = R.string.wallet_cards_hint, aliases = "卡面|钱包背景|自定义卡片|更换卡面|卡片皮肤|刷卡背景|wallet artwork|custom card cover|card image|wallet wallpaper",
+        optionLabels = listOf(R.string.wallet_open_cards, R.string.wallet_select_card, R.string.wallet_choose, R.string.wallet_previous_art,
+            R.string.ota_art_crop, R.string.ota_art_restore),
+    ),
+    SmartTarget(
+        ONextBoxFeature.Esim, R.string.feature_group_esim_diagnostics, Page.EsimDiagnostics,
+        summary = R.string.feature_esim_diagnostics_entry_summary,
+        aliases = "eSIM诊断|eSIM状态|eSIM配置详情|eUICC信息|EID|esim diagnostics|esim status|euicc details",
+    ),
+    SmartTarget(
+        ONextBoxFeature.PackageInstaller, R.string.installer_title, Page.Installer,
+        summary = R.string.installer_redirect_entry_summary,
+        aliases = "替换安装器|默认安装器|安装器重定向|replace installer|default installer|installer redirect",
+    ),
+    SmartTarget(
+        ONextBoxFeature.PackageInstaller, R.string.corepatch_title, Page.CorePatch,
+        summary = R.string.corepatch_entry_summary,
+        aliases = "核心破解|降级安装|签名验证|corepatch|core patch|signature verification|downgrade",
+    ),
+    SmartTarget(
+        ONextBoxFeature.Assistant, R.string.feature_assistant_default_settings_title, Page.PreviewAssistant,
+        summary = R.string.feature_assistant_default_settings_summary,
+        aliases = "默认数字助理|默认语音助手|default assistant|digital assistant settings",
+    ),
+) + SystemUiSearch.primary
 
 internal fun ONextBoxFeature.scopedMatch(resources: Resources, query: String): Int? {
     fun matches(id: Int) = resources.getString(id).contains(query, ignoreCase = true)
-    if (this == ONextBoxFeature.Esim && matches(title)) return null
+    if ((this == ONextBoxFeature.Esim || this == ONextBoxFeature.Settings) && matches(title)) return null
+    if (this == ONextBoxFeature.Wallet && listOf(R.string.wallet_art, R.string.wallet_open_cards,
+            R.string.wallet_choose, R.string.wallet_select_card, R.string.wallet_previous_art).any(::matches))
+        return R.string.wallet_art
+    if (this == ONextBoxFeature.Settings) {
+        settingsCategories.firstOrNull { matches(it.title) }?.let { return it.groups.first().items.first().title }
+    }
     return sections[this]?.firstNotNullOfOrNull { group ->
         group.items.firstOrNull { matches(it.title) }?.title ?: group.heading?.takeIf(::matches)
     } ?: R.string.feature_group_esim_diagnostics.takeIf { this == ONextBoxFeature.Esim && matches(it) }
@@ -318,45 +368,54 @@ internal fun ONextBoxFeature.scopedMatch(resources: Resources, query: String): I
 
 private val Setting.parent get() = when (key) {
     Option.Dark, Option.Bright, Option.Gain -> Option.Brightness
+    Option.AccountPercent -> Option.ResizeAccount
+    Option.LockTitle -> Option.CollapseTitle
+    in internationalEntries -> Option.International
+    in labChildren -> Option.Laboratory
     Option.PermissionToolbar -> Option.PermissionPages
     Option.PermissionClear -> Option.PermissionAlways
     Option.GameSkin -> Option.GameSkins
     Option.WallpaperPercent -> Option.WallpaperMotion
-    Option.InstallerUninstall, Option.InstallerSession, Option.InstallerSystem, Option.InstallerPolicy -> Option.Installer
-    Option.AssistantChord -> Option.AssistantPower
     Option.DensityKeep, Option.DensityValue -> Option.Density
+    Option.AssistantPowerChord -> Option.AssistantNativePower
+    Option.CorePatchSharedUser, Option.CorePatchPrevSig -> Option.CorePatchDigest
     else -> null
 }
 
 @Composable
-internal fun ScopedAppPage(kit: UiKit, feature: ONextBoxFeature, back: () -> Unit, open: (Page) -> Unit) {
-    val state by LocalContext.current.appSettingsStore.state.collectAsStateWithLifecycle()
-    val target = RestartTarget.entries.firstOrNull { it.feature == feature }
-    kit.Frame(stringResource(feature.title), back, action = {
-        if (target != null) ScopeRestartAction(kit, target, target.available(state))
-    }, bottom = {}) { padding ->
-        kit.PageColumn(padding) {
-            Column(Modifier.testTag("featurePreview-${feature.name}")) { OptionGroups(kit, feature, open) }
-        }
-    }
-}
-
-/** Every option of a feature in its groups, also for a page that has more than these. */
-@Composable
-internal fun OptionGroups(kit: UiKit, feature: ONextBoxFeature, open: (Page) -> Unit) {
+internal fun ScopedAppPage(kit: UiKit, feature: ONextBoxFeature, back: () -> Unit, destination: Page? = null, open: (Page) -> Unit) {
     val context = LocalContext.current
     val store = context.appSettingsStore
     val state by store.state.collectAsStateWithLifecycle()
-    val page = sections.getValue(feature)
     val baseline = remember(store) { store.state.value.failures }
     LaunchedEffect(store) { if (!state.loaded) store.refresh() }
     LaunchedEffect(state.failures) {
         if (state.failures > baseline) Toast.makeText(context, R.string.launcher_sync_failed, Toast.LENGTH_SHORT).show()
     }
+    ScopedAppContent(kit, feature, back, destination, open, state, store, change = { option, value ->
+        val parent = keyboardSliderOwners[option]
+        if (option == Option.FixedRefresh) context.applicationContext.changeFixedRefresh(value == 1)
+        else if (parent == null || store.state.value.options.on(parent)) store.change(option, value)
+    }) { WalletArtworkSection(kit, state, store) }
+}
+
+@Composable
+internal fun ScopedAppContent(
+    kit: UiKit, feature: ONextBoxFeature, back: () -> Unit, destination: Page?, open: (Page) -> Unit,
+    state: AppSettingsState, store: AppSettingsStore, change: (Option, Int) -> Unit, walletArtwork: Slot,
+) {
+    val context = LocalContext.current
+    val category = destination?.let { page -> settingsCategories.first { it.page == page } }
+    val page = category?.groups ?: sections.getValue(feature)
+    val target = RestartTarget.entries.firstOrNull { it.feature == feature }
 
     @Composable
     fun control(row: Setting) {
         val key = row.key
+        if (key == Option.ShowMonitor) {
+            MonitorEntry(kit)
+            return
+        }
         val editable = state.editable(key)
         val old = key == Option.PermissionAlways && state.options.on(Option.PermissionOld)
         val message = when {
@@ -369,13 +428,14 @@ internal fun OptionGroups(kit: UiKit, feature: ONextBoxFeature, open: (Page) -> 
                 kit, row.title, state.options[key], key.range, key.default, enabled = editable, suffix = "",
                 defaultPreview = when (key) { Option.Dark -> 80; Option.Bright -> 160; else -> 10 },
                 format = { if (key == Option.Gain) "${it / 10}.${it % 10}×" else it.toString() },
-            ) { store.change(key, it) }
-            Option.WallpaperPercent -> LauncherSlider(
-                kit, row.title, state.options[key] / 5, 10..40, 20, enabled = editable,
+            ) { change(key, it) }
+            Option.SleepCapsule, Option.HeartRate -> RealmeAppEntry(kit, row, state, store, message)
+            Option.WallpaperPercent, Option.AccountPercent -> LauncherSlider(
+                kit, row.title, state.options[key] / 5, key.range.first / 5..key.range.last / 5, 20, enabled = editable,
                 suffix = "%", format = { "${it * 5}%" },
-            ) { store.change(key, it * 5) }
+            ) { change(key, it * 5) }
             Option.GameSkin -> kit.FeatureDropdown(row.title, gameSkinLabels.map { stringResource(it) },
-                state.options[key], editable, message) { store.change(key, it) }
+                state.options[key], editable, message) { change(key, it) }
             Option.PermissionClear -> LaunchRecordClear(kit, editable, message)
             Option.EsimRegion -> EsimRegionRow(kit, state, store, message)
             Option.SideKey -> SearchAnchor(row.title) {
@@ -387,7 +447,7 @@ internal fun OptionGroups(kit: UiKit, feature: ONextBoxFeature, open: (Page) -> 
                 )
             }
             else -> kit.FeatureSwitch(row.title, state.options.on(key) && !old, message, editable && !old) {
-                store.change(key, if (it) 1 else 0)
+                change(key, if (it) 1 else 0)
             }
         }
     }
@@ -398,19 +458,30 @@ internal fun OptionGroups(kit: UiKit, feature: ONextBoxFeature, open: (Page) -> 
             OperatorSettings(kit, state, store::changeOperator)
             return
         }
+        if (section.items.first().key == Option.OtaArtwork) {
+            ArtworkSection(kit, state, store) { control(section.items.last()) }
+            return
+        }
         if (section.items.first().key == Option.Density) {
             DensityControls(kit, state.editable(Option.Density), if (state.loaded) state.unavailable(context, Option.Density) else null)
             return
         }
         val title = section.heading?.let { stringResource(it) }
-        if (section.items.first().key == Option.SettingsUpdateCard) {
-            CardPictureSettings(kit, title, state, store) { control(section.items.first()) }
-            return
-        }
         val rows = section.items.filter { it.parent == null }.map<Setting, Slot> { item ->
             {
                 val children = section.items.filter { it.parent == item.key }
-                if (item.key == Option.EngineerStatus) {
+                val slider = keyboardSliders[item.key]
+                if (slider != null) {
+                    val expanded = state.options.on(item.key)
+                    kit.ExpandableRow(expanded, header = { control(item) }, body = {
+                        LauncherSlider(kit, item.title, state.options[slider], slider.range, slider.default,
+                            enabled = expanded && state.editable(slider),
+                            suffix = if (slider == Option.KeyboardBlurRadiusValue) " px" else "%",
+                            formattedTitle = "", searchAnchor = 0) { value ->
+                            change(slider, value)
+                        }
+                    })
+                } else if (item.key == Option.EngineerStatus) {
                     kit.ExpandableRow(state.options.on(item.key), header = { control(item) },
                         body = { EngineerKeyRows(kit, state, store) })
                 } else if (children.isEmpty()) control(item)
@@ -418,8 +489,7 @@ internal fun OptionGroups(kit: UiKit, feature: ONextBoxFeature, open: (Page) -> 
                     val expanded = state.options.on(item.key) &&
                         (item.key != Option.PermissionAlways || !state.options.on(Option.PermissionOld))
                     kit.ExpandableRow(expanded, header = { control(item) }, body = {
-                        val choice = if (item.key == Option.Installer) listOf<Slot>({ InstallerChoice(kit, state, store) }) else emptyList()
-                        kit.JoinedRows(choice + children.map<Setting, Slot> { row -> { control(row) } })
+                        kit.JoinedRows(children.map<Setting, Slot> { row -> { control(row) } })
                     })
                 }
             }
@@ -427,8 +497,29 @@ internal fun OptionGroups(kit: UiKit, feature: ONextBoxFeature, open: (Page) -> 
         kit.Group(title, rows)
     }
 
-    if (feature == ONextBoxFeature.Esim) EsimContent(kit, open) { page.forEach { section(it) } }
-    else page.forEach { section(it) }
+    kit.Frame(stringResource(category?.title ?: feature.title), back, action = {
+        if (target != null) ScopeRestartAction(kit, target, target.available(state))
+    }, bottom = {}) { padding ->
+        kit.PageColumn(padding) {
+            Column(Modifier.testTag("featurePreview-${feature.name}")) {
+                if (feature == ONextBoxFeature.Wallet) walletArtwork()
+                if (feature == ONextBoxFeature.Settings && category == null) {
+                    SeraphimRefreshRows(kit)
+                    kit.Group(null, settingsCategories.map<SettingsCategory, Slot> { entry -> {
+                        kit.Item(stringResource(entry.title), Modifier.testTag("settings-${entry.page.name}"),
+                            summary = stringResource(entry.summary), onClick = { open(entry.page) },
+                            trailing = { kit.Chevron() })
+                    } })
+                } else if (feature == ONextBoxFeature.Esim) {
+                    EsimContent(kit, open) { page.forEach { section(it) } }
+                } else if (feature == ONextBoxFeature.PackageInstaller) {
+                    PackageInstallerContent(kit, page.first().items.first(), open) { control(it) }
+                } else if (feature == ONextBoxFeature.Assistant) {
+                    AssistantContent(kit, page) { section(it) }
+                } else page.forEach { section(it) }
+            }
+        }
+    }
 }
 
 internal val gameSkinLabels = listOf(

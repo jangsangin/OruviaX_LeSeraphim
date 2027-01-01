@@ -1,0 +1,21 @@
+<resources>
+    <string name="transfer_group">復元とバックアップ</string>
+    <string name="transfer_export">構成のエクスポート</string>
+    <string name="transfer_export_hint">現在のアプリ構成をファイルに保存します</string>
+    <string name="transfer_import">構成のインポート</string>
+    <string name="transfer_clear">設定のクリア</string>
+    <string name="transfer_clear_hint">すべてのページと機能設定をデフォルトに復元します</string>
+    <string name="transfer_clear_question">すべての設定をクリアしますか?</string>
+    <string name="transfer_cleared">構成がデフォルトに復元されました</string>
+    <string name="transfer_partial">ローカル構成はクリアされましたが、一部のシステム状態をリセットできませんでした</string>
+    <string name="transfer_imported">構成がインポートされました</string>
+    <string name="transfer_import_hint">OruviaX または ONextBox のバックアップから復元</string>
+    <string name="transfer_exported">設定をエクスポートしました</string>
+    <string name="transfer_clear_details">アプリ設定、各機能、ホームのレイアウトロック解除、左端の画面、権限モニターの表示をリセットします。この操作は元に戻せません</string>
+    <string name="transfer_replace_details">バックアップの %1$d 件の設定で、対応するグループを置き換えます</string>
+    <string name="transfer_merge_details">互換性のある ONextBox の設定 %1$d 件を追加し、ほかの設定は維持します</string>
+    <string name="transfer_skipped">スコープが未承認の設定 %1$d 件をスキップしました</string>
+    <string name="transfer_no_match">読み込める設定がありません</string>
+    <string name="transfer_failed">ファイルとモジュールの接続を確認してください</string>
+    <string name="transfer_incomplete">一部の設定を元に戻せませんでした。現在の設定を確認してください</string>
+</resources>

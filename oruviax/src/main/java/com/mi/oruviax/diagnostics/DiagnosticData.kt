@@ -76,6 +76,7 @@ internal object DiagnosticData {
     private val seen = mutableSetOf<String>()
     private var process = "system"
     @Volatile private var controls = DeveloperState()
+    @Volatile private var pauseListener: (() -> Unit)? = null
     val paused get() = controls.manual
     val automatic get() = controls.automatic
     val cacheGeneration get() = controls.cache
@@ -98,11 +99,17 @@ internal object DiagnosticData {
         })
     }
 
-    fun update(state: DeveloperState) { controls = state }
+    fun onPauseChanged(listener: () -> Unit) { pauseListener = listener }
+
+    fun update(state: DeveloperState) {
+        val changed = controls.manual != state.manual
+        controls = state
+        if (changed) pauseListener?.invoke()
+    }
 
     fun host(name: String, prefs: SharedPreferences) {
         process = name
-        observe(CONTROL_GROUP, prefs) { controls = DeveloperState.read(it) }
+        observe(CONTROL_GROUP, prefs) { update(DeveloperState.read(it)) }
     }
 
     fun track(group: String, file: SharedPreferences) {

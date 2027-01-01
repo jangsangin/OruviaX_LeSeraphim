@@ -1,0 +1,21 @@
+<resources>
+    <string name="transfer_group">Khôi phục và sao lưu</string>
+    <string name="transfer_export">Cấu hình xuất</string>
+    <string name="transfer_export_hint">Lưu cấu hình ứng dụng hiện tại vào một tệp</string>
+    <string name="transfer_import">Nhập cấu hình</string>
+    <string name="transfer_clear">Xóa cấu hình</string>
+    <string name="transfer_clear_hint">Khôi phục tất cả các trang và cài đặt tính năng về mặc định</string>
+    <string name="transfer_clear_question">Xóa tất cả cấu hình?</string>
+    <string name="transfer_cleared">Cấu hình được khôi phục về mặc định</string>
+    <string name="transfer_partial">Đã xóa cấu hình cục bộ nhưng không thể đặt lại một số trạng thái hệ thống</string>
+    <string name="transfer_imported">Đã nhập cấu hình</string>
+    <string name="transfer_import_hint">Khôi phục từ bản sao lưu OruviaX hoặc ONextBox</string>
+    <string name="transfer_exported">Đã xuất cấu hình</string>
+    <string name="transfer_clear_details">Đặt lại tùy chọn ứng dụng, các tính năng, khóa bố cục, màn hình bên trái và hiển thị giám sát quyền. Không thể hoàn tác</string>
+    <string name="transfer_replace_details">Khôi phục %1$d mục từ bản sao lưu và thay thế các nhóm tương ứng?</string>
+    <string name="transfer_merge_details">Áp dụng %1$d mục ONextBox tương thích và giữ các mục còn lại?</string>
+    <string name="transfer_skipped">Đã bỏ qua %1$d mục chưa được cấp quyền</string>
+    <string name="transfer_no_match">Không có cấu hình phù hợp trong tệp</string>
+    <string name="transfer_failed">Kiểm tra tệp và kết nối mô-đun</string>
+    <string name="transfer_incomplete">Không thể hoàn tác một số thay đổi. Hãy kiểm tra cài đặt</string>
+</resources>

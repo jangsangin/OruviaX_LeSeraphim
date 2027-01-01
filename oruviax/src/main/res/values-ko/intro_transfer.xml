@@ -1,0 +1,17 @@
+<resources>
+    <string name="intro_transfer_title">설정 가져오기</string>
+    <string name="intro_transfer_summary">ONextBox 또는 OruviaX에서 내보낸 파일을 선택하면 완료를 누를 때 설정을 적용합니다</string>
+    <string name="intro_transfer_pick">설정 파일 선택</string>
+    <string name="intro_transfer_replace">다른 파일 선택</string>
+    <string name="intro_transfer_ready">가져올 설정 %1$d개</string>
+    <string name="intro_transfer_cancel">가져오기 취소</string>
+    <string name="intro_transfer_skip">건너뛰기</string>
+    <string name="intro_transfer_reading">파일 확인 중…</string>
+    <string name="intro_transfer_applying">가져오는 중…</string>
+    <string name="intro_transfer_invalid">파일을 읽을 수 없습니다. 다른 파일을 선택하세요</string>
+    <string name="intro_transfer_failed">가져오지 못했습니다. 다시 시도하거나 취소하세요</string>
+    <string name="intro_transfer_applied">설정을 가져왔습니다</string>
+    <string name="intro_transfer_retry">다시 시도</string>
+    <string name="intro_transfer_preview">다시 보기에서는 미리보기만 가능합니다. 앱 정보의 설정에서 가져오세요</string>
+    <string name="intro_transfer_unavailable">파일 선택기를 열 수 없습니다</string>
+</resources>

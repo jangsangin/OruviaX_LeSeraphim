@@ -189,7 +189,7 @@ private fun PanelSlider(
     val context = LocalContext.current
     var value by remember(key) { mutableStateOf(saved.coerceIn(range)) }
     LauncherSlider(kit, title, value, range, default, enabled = true, suffix = unit,
-        heading = summary?.let { stringResource(title) + " · " + stringResource(it) }) {
+        formattedTitle = summary?.let { stringResource(title) + " · " + stringResource(it) }) {
         value = it
         Prefs.get(context).edit().putInt(key, it).apply()
     }
