@@ -1127,6 +1127,20 @@ internal object NativeLauncherGlass {
         return settings.enabled && settings.launcherLiquidGlass
     }
 
+    fun folderRadius(view: View, width: Int, height: Int, smallRadius: Float?) = LiquidGlassParams.launcherCornerRadius(
+        width.toFloat(), height.toFloat(), view.resources.displayMetrics.density, smallRadius,
+        PanelSettings.read(view.context).glassCornerRadiusDp)
+
+    /** Size and exponent of the corner that a glass folder of this size gets; exponent 0 is a plain arc. */
+    fun folderCorner(view: View, width: Int, height: Int, smallRadius: Float?): FloatArray {
+        val settings = PanelSettings.read(view.context)
+        val radius = folderRadius(view, width, height, smallRadius)
+        val smooth = settings.forFeature(LiquidGlassFeature.LAUNCHER).effectiveOpticalParams(settings.glassStyle).continuousCorners
+        val corner = if (smooth) LiquidGlassParams.continuousCorner(width.toFloat(), height.toFloat(), radius)
+            else return floatArrayOf(radius, 0f)
+        return if (corner[1] > 0f) corner else floatArrayOf(radius, 0f)
+    }
+
     fun onAllAppsBlurProgress(view: View, progress: Float): Boolean {
         val context = view.context ?: return false
         val settings = PanelSettings.read(context)
