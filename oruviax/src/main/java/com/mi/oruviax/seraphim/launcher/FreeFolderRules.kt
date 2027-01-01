@@ -1,11 +1,8 @@
 package com.mi.oruviax.seraphim.launcher
 
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.exp
-import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /** The arithmetic of a free folder, without Android so that it can be tested. */
 internal object FreeFolderRules {
@@ -43,12 +40,6 @@ internal object FreeFolderRules {
 
     /** Share of the remaining way to cover in a frame of [millis], so that the speed is the same at any frame rate. */
     fun ease(millis: Long): Float = 1f - exp(-millis.coerceIn(1L, 32L) / 50f)
-
-    /** A quarter of a superellipse from the side to the top, in parts of its size. */
-    fun corner(exponent: Float, steps: Int = 24): List<Pair<Float, Float>> = (0..steps).map {
-        val angle = Math.PI / 2 * it / steps
-        cos(angle).coerceAtLeast(0.0).pow(2.0 / exponent).toFloat() to sin(angle).pow(2.0 / exponent).toFloat()
-    }
 
     /** Preview slots of one side: 1.5 for each cell like the stock 2×1. Stock sizes keep the stock grid (null). */
     fun slots(span: Span, columns: Boolean): Int? {

@@ -172,6 +172,12 @@ class MochiGlassOpticsTest {
         assertTrue(MochiGlassOptics.uniforms(input(62f, 62f, 31f)).getValue("uBand")[1] > 0f)
     }
 
+    @Test fun edgeOfALargeFolderDoesNotLookFartherInThanThatOfASmallOne() {
+        fun bend(w: Float, h: Float) = MochiGlassOptics.uniforms(input(w, h, 28f).copy(seesOutside = false)).getValue("uBand")[1]
+        assertEquals(bend(80f, 80f), bend(315f, 511f), 0.01f)
+        assertTrue(bend(60f, 60f) > bend(80f, 80f))
+    }
+
     @Test fun untouchedParametersKeepTheEngineDefaults() {
         assertEquals(MochiLook(), MochiLook.of(GlassOpticalParams.DEFAULT, 1f))
     }

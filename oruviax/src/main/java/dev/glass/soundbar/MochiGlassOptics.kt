@@ -171,6 +171,12 @@ internal object MochiGlassOptics {
     private const val BACKDROP_FILTER_RADIUS = 12.79688f
     private const val MAX_LOD = 6
 
+    /**
+     * How far inwards the edge looks at most, in dp. A large folder would otherwise squeeze a third of its own
+     * width into the last pixels, and whatever dark lies there turns into a thin line along the edge.
+     */
+    private const val INWARD_REACH = 36f
+
     private fun lod(radius: Float): Float =
         if (radius <= 0f) 0f else max(0f, log2(if (radius < 2f) radius * 0.5f + 1f else radius))
 
@@ -337,7 +343,7 @@ internal object MochiGlassOptics {
         put(
             "uBand",
             (min(h * 0.17f, 6f + 6f * boost) * look.bevel).coerceIn(1.5f, max(h * 0.5f, 1.5f)),
-            (if (g.seesOutside) reach(h) - 2f else -0.45f * h) * (0.25f + 0.75f * deep) * look.refraction * g.amount,
+            (if (g.seesOutside) reach(h) - 2f else -min(0.45f * h, INWARD_REACH)) * (0.25f + 0.75f * deep) * look.refraction * g.amount,
             1.06f + 0.08f * deep,
             0.02f,
         )
