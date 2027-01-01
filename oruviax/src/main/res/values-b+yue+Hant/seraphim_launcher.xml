@@ -3,7 +3,7 @@
     <string name="launcher_all_number_badge">所有應用程式數字標記</string>
     <string name="launcher_all_number_badge_summary">為所有應用程式啟用數字標記</string>
     <string name="launcher_free_folder">自由資料夾</string>
-    <string name="launcher_free_folder_summary">拖曳資料夾調整框嘅右下角嚟改變形狀：1×1、1×2、2×1、2×2、3×1、4×1 或 3×2</string>
+    <string name="launcher_free_folder_summary">拖曳資料夾調整框嘅右下角，可以逐格自由改變大小，由 1×1 到差唔多成頁。入面嘅圖示會跟住手指郁</string>
     <string name="launcher_home_rotation">主畫面旋轉</string>
     <string name="launcher_home_rotation_summary">開咗之後主畫面會跟控制中心嘅自動旋轉設定旋轉</string>
     <string name="launcher_hyper_motion_title">HyperOS 風格動效</string>

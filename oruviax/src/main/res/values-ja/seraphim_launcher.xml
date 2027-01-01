@@ -3,7 +3,7 @@
     <string name="launcher_all_number_badge">すべてのアプリに数字バッジ</string>
     <string name="launcher_all_number_badge_summary">すべてのアプリに数字バッジを適用します</string>
     <string name="launcher_free_folder">フリーフォルダ</string>
-    <string name="launcher_free_folder_summary">フォルダのサイズ変更枠の右下をドラッグして形を変更します：1×1・1×2・2×1・2×2・3×1・4×1・3×2</string>
+    <string name="launcher_free_folder_summary">フォルダのサイズ変更枠の右下をドラッグして、1×1 からページのほぼ全体まで 1 マス単位で自由に変更します。中のアイコンも指に合わせて動きます</string>
     <string name="launcher_home_rotation">ホーム画面の回転</string>
     <string name="launcher_home_rotation_summary">オンにすると、コントロールセンターの自動回転設定に合わせてホーム画面も回転します</string>
     <string name="launcher_hyper_motion_title">HyperOS 風の動き</string>

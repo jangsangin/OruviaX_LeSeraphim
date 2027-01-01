@@ -3,7 +3,7 @@
     <string name="launcher_all_number_badge">Huy hiệu số cho mọi ứng dụng</string>
     <string name="launcher_all_number_badge_summary">Áp dụng huy hiệu số cho tất cả ứng dụng</string>
     <string name="launcher_free_folder">Thư mục tự do</string>
-    <string name="launcher_free_folder_summary">Kéo góc dưới bên phải khung đổi kích thước của thư mục để đổi hình dạng: 1×1, 1×2, 2×1, 2×2, 3×1, 4×1 hoặc 3×2</string>
+    <string name="launcher_free_folder_summary">Kéo góc dưới bên phải khung đổi kích thước của thư mục để chọn kích thước bất kỳ, từng ô một, từ 1×1 đến gần hết trang. Các biểu tượng bên trong cũng di chuyển theo ngón tay</string>
     <string name="launcher_home_rotation">Xoay màn hình chính</string>
     <string name="launcher_home_rotation_summary">Khi bật, màn hình chính xoay theo cài đặt tự động xoay trong Trung tâm điều khiển</string>
     <string name="launcher_hyper_motion_title">Chuyển động kiểu HyperOS</string>

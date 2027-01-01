@@ -66,6 +66,20 @@ class LauncherRotationRulesTest {
     }
 
     @Test
+    fun folderTallerThanTheLandscapePageKeepsAsMuchSizeAsFits() {
+        // 세로 한 줄짜리 1x5 폴더와 거의 화면 전체인 3x6 폴더, 아이콘.
+        for (folder in listOf(Cell(0, 0, 1, 5), Cell(0, 0, 3, 6), Cell(0, 0, 4, 5))) {
+            val items = listOf(folder, Cell(0, 5, 1, 1).let { if (folder.spanY == 6) Cell(3, 0, 1, 1) else it })
+            val result = requireNotNull(LauncherRotationRules.arrange(items, 4, 6))
+            assertEquals(folder.spanX, result[0].spanX)
+            assertEquals(4, result[0].spanY)
+            assertTrue(!overlap(result))
+            val scale = LauncherRotationRules.place(home, folder, result[0], content, icon, safeTop, 8).scale
+            assertTrue("$folder scale=$scale", scale in 0.6f..1f)
+        }
+    }
+
+    @Test
     fun threeWideWidgetsDoNotFit() {
         assertNull(LauncherRotationRules.arrange(listOf(Cell(0, 0, 4, 2), Cell(0, 2, 4, 2), Cell(0, 4, 4, 2)), 4, 6))
     }
