@@ -52,11 +52,15 @@ internal open class LauncherHost(val api: XposedInterface, val loader: ClassLoad
     fun type(name: String): Class<*>? = runCatching { loader.loadClass(name) }.getOrNull()
     fun require(name: String) = checkNotNull(type(name)) { name }
 
+    /** Told once about each binding that this version of the app does not allow. */
+    protected open fun unavailable(action: String, failure: Throwable) = Unit
+
     fun bind(action: String, block: () -> Unit) {
         runCatching(block).onFailure {
             if (reported.add(action)) {
                 DiagnosticData.failure(action, it)
                 Log.w(TAG, "Native binding unavailable: $action", it)
+                unavailable(action, it)
             }
         }
     }

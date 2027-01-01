@@ -21,6 +21,7 @@ import com.mi.oruviax.scopes.clearLaunchRecords
 import com.mi.oruviax.scopes.densityStatus
 import com.mi.oruviax.scopes.esim.CurrentNetworkCountryGuard
 import com.mi.oruviax.scopes.esim.EsimDiagnosticsStore
+import com.mi.oruviax.scopes.unavailable
 import com.mi.oruviax.seraphim.SeraphimKeys
 import com.mi.oruviax.seraphim.addon.SettingsAddonContract as C
 import com.mi.oruviax.ui.ONextBoxFeature
@@ -78,7 +79,7 @@ private suspend fun SettingsAddonPage.option(row: OptionRow) {
     val old = key == Option.PermissionAlways && options.on(Option.PermissionOld)
     val title = s(row.title)
     val message = when {
-        !editable -> s(R.string.launcher_framework_unavailable)
+        !editable -> apps.unavailable(app, key).orEmpty()
         old -> s(R.string.feature_permission_always_allow_old_summary)
         else -> row.summary?.let { s(it) }.orEmpty()
     }
@@ -147,7 +148,7 @@ private suspend fun SettingsAddonPage.operator() {
     section(R.string.network_identity_group)
     // The app asks before turning it on. A stock switch can't wait for an answer, so the notice is in the summary.
     switch("operator", s(R.string.network_identity_title), config.enabled, when {
-        !editable -> s(R.string.launcher_framework_unavailable)
+        !editable -> apps.unavailable(app, Option.OperatorIdentity).orEmpty()
         config.enabled -> s(R.string.network_identity_summary)
         else -> s(R.string.network_identity_summary) + "\n" + s(R.string.network_identity_notice)
     }, editable) { on -> store.changeOperator { it.copy(enabled = on) } }
@@ -183,7 +184,7 @@ private suspend fun SettingsAddonPage.density() {
     val on = apps.options.on(Option.Density)
     section(R.string.display_density_title)
     switch(Option.Density.key, s(R.string.display_density_title), on, when {
-        status == null -> s(R.string.launcher_framework_unavailable)
+        status == null -> apps.unavailable(app, Option.Density) ?: s(R.string.launcher_framework_unavailable)
         !status.success -> s(R.string.launcher_sync_failed)
         else -> "$effective dpi"
     }, status != null) { store.change(Option.Density, if (it) 1 else 0) }
@@ -227,7 +228,7 @@ internal fun SettingsAddonPage.launcherMain() {
 
 private fun SettingsAddonPage.toggle(title: Int, checked: Boolean, summary: Int? = null, enabled: Boolean = launcher.editable,
     change: (Boolean) -> Unit) = switch(app.resources.getResourceEntryName(title), s(title), checked,
-    if (!launcher.editable) s(R.string.launcher_framework_unavailable) else summary?.let { s(it) }.orEmpty(), enabled, change = change)
+    if (!launcher.editable) launcher.status.unavailable(app) ?: s(R.string.launcher_framework_unavailable) else summary?.let { s(it) }.orEmpty(), enabled, change = change)
 
 private fun SettingsAddonPage.amount(title: Int, value: Int, range: IntRange, default: Int, unit: String = "", preview: Int = 16,
     enabled: Boolean = launcher.editable, format: ((Int) -> String)? = null, change: (Int) -> Unit) =

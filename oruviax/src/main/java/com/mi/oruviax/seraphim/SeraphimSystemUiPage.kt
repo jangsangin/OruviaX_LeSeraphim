@@ -33,12 +33,12 @@ import kotlinx.coroutines.launch
 
 /** Rows bound to one host's preferences. Labels follow the original app; the parts are the current UI kit's. */
 internal class SeraphimRows(
-    private val kit: UiKit, val state: SeraphimState, private val store: SeraphimStore, host: String,
+    private val kit: UiKit, val state: SeraphimState, private val store: SeraphimStore, private val host: String,
 ) {
     private val editable = state.editable(host)
 
     @Composable private fun message(summary: Int?) =
-        if (state.loaded && !editable) stringResource(R.string.launcher_framework_unavailable)
+        if (state.loaded && !editable) state.unavailable(LocalContext.current, host)
         else summary?.let { stringResource(it) }
 
     @Composable fun Switch(

@@ -21,6 +21,7 @@ import com.mi.oruviax.moduleIconHidden
 import com.mi.oruviax.scopes.Hosts
 import com.mi.oruviax.scopes.Option
 import com.mi.oruviax.scopes.appSettingsStore
+import com.mi.oruviax.scopes.unavailable
 import com.mi.oruviax.seraphim.SeraphimKeys
 import com.mi.oruviax.seraphim.rememberSeraphimRows
 import com.mi.oruviax.setModuleIconHidden
@@ -44,7 +45,7 @@ internal fun SettingsEntryGroup(kit: UiKit) {
 
     val position = state.options[Option.SettingsPosition]
     val editable = state.editable(Option.SettingsPosition)
-    val unavailable = if (state.loaded && !editable) stringResource(R.string.launcher_framework_unavailable) else null
+    val unavailable = if (state.loaded && !editable) state.unavailable(context, Option.SettingsPosition) else null
     // Keep state and the resume observer above the interchangeable group rows. A read
     // must never disable the switch or reset it to an unchecked placeholder.
     val app = context.applicationContext

@@ -28,6 +28,8 @@ import com.mi.oruviax.ui.AppearanceStore
 import com.mi.oruviax.ui.OruviaX
 import com.mi.oruviax.ui.removeRetiredAppLocales
 import com.mi.oruviax.ui.update.UpdateSession
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -60,13 +62,18 @@ class MainActivity : ComponentActivity() {
         // animation. A return from the manager can change scope without changing the API.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                activation.access.snapshot.map { it.framework }.distinctUntilChanged().collect { framework ->
+                activation.access.snapshot.map { it.framework }.distinctUntilChanged().collectLatest { framework ->
                     when (framework) {
                         FrameworkState.Checking -> Unit
                         is FrameworkState.Connected -> {
                             launcherController.refresh()
                             appSettingsStore.refresh()
                             seraphimStore.refresh()
+                            // LSPosed may finish saving a changed scope, or reconnect, just after the return.
+                            for (wait in longArrayOf(1_000, 3_000)) {
+                                delay(wait)
+                                rereadScope()
+                            }
                         }
                         else -> {
                             launcherController.frameworkUnavailable()
@@ -98,6 +105,20 @@ class MainActivity : ComponentActivity() {
             configureWideGamutSurface()
             if (savedInstanceState == null) fadeFromSystemSplash { launchIconVisible = it }
         }
+    }
+
+    /** With LSPosed in a floating window or split screen this activity stays resumed, and only the focus returns. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus || isFinishing || !activation.completed) return
+        rereadScope()
+        if (activation.access.snapshot.value.framework is FrameworkState.Connected) launcherController.ensureLoaded()
+    }
+
+    private fun rereadScope() {
+        if (activation.access.snapshot.value.framework !is FrameworkState.Connected) return
+        appSettingsStore.refresh()
+        seraphimStore.refresh()
     }
 
     override fun onResume() {

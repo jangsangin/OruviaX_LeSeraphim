@@ -17,6 +17,7 @@ import com.mi.oruviax.scopes.AppSettingsStore
 import com.mi.oruviax.scopes.AppSettingsState
 import com.mi.oruviax.scopes.Option
 import com.mi.oruviax.scopes.appSettingsStore
+import com.mi.oruviax.scopes.unavailable
 import com.mi.oruviax.ui.navigation.Page
 
 private data class Setting(val key: Option, val title: Int, val summary: Int? = null)
@@ -359,7 +360,7 @@ internal fun OptionGroups(kit: UiKit, feature: ONextBoxFeature, open: (Page) -> 
         val editable = state.editable(key)
         val old = key == Option.PermissionAlways && state.options.on(Option.PermissionOld)
         val message = when {
-            state.loaded && !editable -> stringResource(R.string.launcher_framework_unavailable)
+            state.loaded && !editable -> state.unavailable(context, key)
             old -> stringResource(R.string.feature_permission_always_allow_old_summary)
             else -> row.summary?.let { stringResource(it) }
         }
@@ -398,7 +399,7 @@ internal fun OptionGroups(kit: UiKit, feature: ONextBoxFeature, open: (Page) -> 
             return
         }
         if (section.items.first().key == Option.Density) {
-            DensityControls(kit, state.editable(Option.Density))
+            DensityControls(kit, state.editable(Option.Density), if (state.loaded) state.unavailable(context, Option.Density) else null)
             return
         }
         val title = section.heading?.let { stringResource(it) }

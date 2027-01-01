@@ -4,4 +4,8 @@
     <string name="launcher_framework_unavailable">Tính năng này tạm thời không khả dụng</string>
     <string name="launcher_unsupported">Phiên bản trình khởi chạy hệ thống hiện tại không hỗ trợ tính năng này.</string>
     <string name="launcher_sync_failed">Không thể lưu. Hãy mở lại trang này và thử lại.</string>
+    <string name="scope_not_connected">Chưa kết nối với LSPosed. Hãy kiểm tra mô-đun OruviaX đã bật chưa</string>
+    <string name="scope_not_ticked">Hãy chọn %1$s trong phạm vi của OruviaX trong LSPosed</string>
+    <string name="scope_not_installed">Ứng dụng cần thiết chưa được cài đặt: %1$s</string>
+    <string name="scope_system_framework">Khung hệ thống</string>
 </resources>

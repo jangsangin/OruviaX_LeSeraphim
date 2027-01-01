@@ -111,8 +111,12 @@ internal fun AppHost.assistantUi() {
             host.named("com.android.systemui.navigationbar.otherbusiness.circlesearch.OplusCircleToSearchManagerEx",
                 "interceptStartAssistInternal", circle) { call ->
                 val source = (call.args.firstOrNull() as? Bundle).source()
-                if ((source == FROM_CIRCLE || source == FROM_CIRCLE_ALTERNATE) &&
-                    AssistantChoice.circle(contextOf(call.thisObject)) && startContextualSearch()) true else call.proceed()
+                if (source != FROM_CIRCLE && source != FROM_CIRCLE_ALTERNATE) return@named call.proceed()
+                val chosen = AssistantChoice.circle(contextOf(call.thisObject))
+                val started = chosen && startContextualSearch()
+                // Without it the system opens the plain assistant for the same gesture.
+                note("circle to search, type $source: chosen=$chosen, started=$started")
+                if (started) true else call.proceed()
             }
         }
     }
@@ -155,7 +159,7 @@ private fun AppHost.startInsideUi() = runCatching {
 private fun AppHost.startContextualSearch() = runCatching {
     val binder = Class.forName("android.os.ServiceManager").getMethod("getService", TEXT).invoke(null, "contextual_search")
     val service = Class.forName("android.app.contextualsearch.IContextualSearchManager\$Stub")
-        .getMethod("asInterface", android.os.IBinder::class.java).invoke(null, checkNotNull(binder))
+        .getMethod("asInterface", android.os.IBinder::class.java).invoke(null, checkNotNull(binder) { "contextual_search is not running" })
     // Without a configuration the system uses its default one, as its public call does.
     service.javaClass.methods.single { it.name == "startContextualSearch" && it.parameterCount == 2 }.invoke(service, 1, null)
 }.onFailure { note("contextual search failed", it) }.isSuccess

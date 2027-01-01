@@ -117,8 +117,9 @@ private suspend fun Context.connectStores(): Boolean = withContext(Dispatchers.M
     val apps = appSettingsStore
     val seraphim = seraphimStore
     val launcher = launcherController
-    if (!apps.state.value.connected) apps.refresh()
-    if (!seraphim.state.value.connected) seraphim.refresh()
+    // Always, because the scope may have changed in LSPosed since the last page.
+    apps.refresh()
+    seraphim.refresh()
     if (!launcher.state.value.editable) launcher.refresh()
     settle(PAGE_WAIT)
     true

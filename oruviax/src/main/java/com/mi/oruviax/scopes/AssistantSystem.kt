@@ -19,6 +19,7 @@ import com.mi.oruviax.launcher.icons.methodsNamed
 private const val VOICE = "com.android.server.voiceinteraction."
 private const val VOICE_SERVICE = VOICE + "VoiceInteractionManagerService"
 private const val VOICE_STUB = "$VOICE_SERVICE\$VoiceInteractionManagerServiceStub"
+private const val CONTEXTUAL_SERVICE = "com.android.server.contextualsearch.ContextualSearchManagerService"
 private const val PACKAGES = "com.android.server.pm."
 private val shutdownStyles = setOf("oplus.software.long_press_powerkey_shutdown", "oplus.software.short_press_powerkey_shutdown")
 
@@ -28,7 +29,10 @@ internal fun AppHost.assistantSystem() {
     val host = SharedHost(this)
     group("assistant power key", power) { AssistantPowerKey(this, host).install() }
     group("assistant session recovery", power, circle) { AssistantSessions(this).install(host, require(VOICE_STUB)) }
-    group("assistant contextual search", circle) { contextualSearch(host) }
+    group("assistant contextual search", circle) {
+        contextualSearch(host)
+        ensureContextualSearch()
+    }
     group("hotword permissions", Option.Hotword) { hotwordPermissions(SharedHost(this)) }
 }
 
@@ -54,7 +58,7 @@ private fun AppHost.contextualSearch(host: SharedHost) {
             Hosts.Ui in checkNotNull(contextOf(null)).packageManager.getPackagesForUid(uid).orEmpty()
         }.getOrDefault(false)
     }
-    val service = require("com.android.server.contextualsearch.ContextualSearchManagerService")
+    val service = require(CONTEXTUAL_SERVICE)
     for (owner in listOf(service) + service.declaredClasses) {
         for (method in owner.methodsNamed("getContextualSearchPackageName")) host.guarded(method, circle) { Hosts.Google }
         for (method in owner.methodsNamed("enforcePermission")) host.guarded(method, circle) { call -> if (trusted()) null else call.proceed() }
@@ -62,6 +66,32 @@ private fun AppHost.contextualSearch(host: SharedHost) {
             if (trusted()) asSystem { call.proceed() } else call.proceed()
         }
     }
+}
+
+/**
+ * The system starts this service only while it boots, and only when it is configured then. An option turned on later,
+ * as by an imported backup, would stay without it until the next restart, and the gesture would open the plain assistant.
+ */
+private fun AppHost.ensureContextualSearch() {
+    fun running() = Class.forName("android.os.ServiceManager").getMethod("getService", TEXT).invoke(null, "contextual_search") != null
+    Thread({
+        bind("contextual search service check") {
+            val booted = Class.forName("android.os.SystemProperties").getMethod("get", TEXT)
+            var left = 150
+            while (booted.invoke(null, "sys.boot_completed") != "1" && left-- > 0) Thread.sleep(2_000)
+            check(left > 0) { "The system did not finish its start" }
+            Handler(Looper.getMainLooper()).post {
+                bind("contextual search service late start") {
+                    if (running()) return@bind note("contextual search service is running")
+                    if (!enabled(Option.AssistantCircle)) return@bind
+                    val manager = require("com.android.server.SystemServiceManager")
+                    val services = HostReflect.callStaticMethod(require("com.android.server.LocalServices"), "getService", manager)
+                    HostReflect.callMethod(services, "startService", CONTEXTUAL_SERVICE)
+                    note("contextual search service started late: ${running()}")
+                }
+            }
+        }
+    }, "OruviaX contextual search").apply { isDaemon = true }.start()
 }
 
 /** What the two settings of the selected assistant must say, as the system's own role observer writes them. */

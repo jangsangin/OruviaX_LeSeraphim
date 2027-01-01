@@ -22,6 +22,8 @@ internal fun AppHost.guarded(target: Method, switch: Option, block: (Call) -> An
 
 /** A host binds each method once. A feature that shares a method with another one brings its own set of bindings. */
 internal class SharedHost(val app: AppHost) : LauncherHost(app.api, app.loader) {
+    override fun unavailable(action: String, failure: Throwable) = app.note("not available: $action", failure)
+
     fun guarded(target: Method, vararg switches: Option, block: (Call) -> Any?) {
         check(!Modifier.isAbstract(target.modifiers))
         FeatureProbe.record(*switches.map { it.key }.toTypedArray()) {

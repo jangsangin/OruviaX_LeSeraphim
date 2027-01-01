@@ -4,4 +4,8 @@
     <string name="launcher_framework_unavailable">此功能暫時無法使用</string>
     <string name="launcher_unsupported">目前的系統桌面版本不支援此功能。</string>
     <string name="launcher_sync_failed">儲存失敗，請重新開啟此頁面再試</string>
+    <string name="scope_not_connected">未連接到 LSPosed，請檢查 OruviaX 模組是否已啟用</string>
+    <string name="scope_not_ticked">請在 LSPosed 的 OruviaX 作用域中勾選 %1$s</string>
+    <string name="scope_not_installed">未安裝所需的應用程式：%1$s</string>
+    <string name="scope_system_framework">系統框架</string>
 </resources>

@@ -27,7 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun DensityControls(kit: UiKit, enabled: Boolean) {
+internal fun DensityControls(kit: UiKit, enabled: Boolean, problem: String?) {
     val context = LocalContext.current.applicationContext
     val store = context.appSettingsStore
     val state by store.state.collectAsStateWithLifecycle()
@@ -51,7 +51,7 @@ internal fun DensityControls(kit: UiKit, enabled: Boolean) {
     val active = state.options.on(Option.Density)
     val adjusting = active && ready
     val summary = when {
-        !ready -> stringResource(R.string.launcher_framework_unavailable)
+        !ready -> problem ?: stringResource(R.string.launcher_framework_unavailable)
         status?.success == false -> stringResource(R.string.launcher_sync_failed)
         else -> "$effective dpi"
     }

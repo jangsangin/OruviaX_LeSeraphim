@@ -7,6 +7,8 @@ import com.highcapable.yukihookapi.hook.factory.preferences
 import com.mi.oruviax.access.MODULE_API
 import com.mi.oruviax.access.OruviaApplication
 import com.mi.oruviax.diagnostics.ConfigTools
+import com.mi.oruviax.scopes.describe
+import com.mi.oruviax.scopes.scopeProblem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +30,8 @@ internal data class SeraphimState(
 ) {
     operator fun <T : Any> get(key: SeraphimKey<T>): T = key.read(values)
     fun editable(host: String) = connected && host in packages
+    /** Null while the rows of [host] can be changed. */
+    fun unavailable(context: Context, host: String) = scopeProblem(connected, packages, listOf(listOf(host)))?.describe(context)
 }
 
 /** Same rules as AppSettingsStore: one writer for all pages, and only the framework's copy counts. */

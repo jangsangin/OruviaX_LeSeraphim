@@ -37,6 +37,7 @@ internal class AppHost(api: XposedInterface, loader: ClassLoader, val name: Stri
     fun note(message: String, failure: Throwable? = null) {
         runCatching { api.log(if (failure == null) Log.INFO else Log.WARN, "OruviaX-Scope", "$name · $message", failure) }
     }
+    override fun unavailable(action: String, failure: Throwable) = note("not available: $action", failure)
     fun deoptimize(method: Method) = bind("caller ${method.name}") { api.deoptimize(method) }
 
     private val initialized = mutableSetOf<Option>()

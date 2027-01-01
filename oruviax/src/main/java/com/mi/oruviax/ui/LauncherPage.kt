@@ -20,6 +20,7 @@ import com.mi.oruviax.launcher.icons.IconSettings
 import com.mi.oruviax.launcher.layout.LayoutSettings
 import com.mi.oruviax.launcher.launcherController
 import com.mi.oruviax.launcher.recents.RecentSettings
+import com.mi.oruviax.scopes.unavailable
 import com.mi.oruviax.ui.navigation.Page
 
 @Composable
@@ -33,12 +34,7 @@ internal fun LauncherPage(kit: UiKit, page: Page, open: (Page) -> Unit, back: ()
         if (access.snapshot.value.framework is FrameworkState.Connected) controller.ensureLoaded()
     }
     val status = state.status
-    val error = when (status) {
-        LauncherStatus.Unavailable, LauncherStatus.ScopeMissing -> R.string.launcher_framework_unavailable
-        LauncherStatus.Unsupported -> R.string.launcher_unsupported
-        LauncherStatus.Failed -> R.string.launcher_sync_failed
-        else -> null
-    }
+    val error = status.unavailable(context)
     LifecycleResumeEffect(error) {
         if (error != null && controller.state.value.status == status)
             Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
