@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mi.oruviax.R
 import com.mi.oruviax.ui.season.Holiday
+import com.mi.oruviax.ui.season.HolidayRegion
 import com.mi.oruviax.ui.season.SeasonDivision
 import com.mi.oruviax.ui.season.SeasonEffects
 import com.mi.oruviax.ui.season.SeasonMode
@@ -51,6 +52,13 @@ internal val holidayLabels = mapOf(
     Holiday.Halloween to (R.string.season_halloween to R.string.season_halloween_dates),
     Holiday.WinterSolstice to (R.string.season_solstice to R.string.season_solstice_dates),
     Holiday.Christmas to (R.string.season_christmas to R.string.season_christmas_dates),
+    Holiday.ChineseNewYear to (R.string.season_cn_spring_festival to R.string.season_cn_spring_festival_dates),
+    Holiday.ChineseLantern to (R.string.season_cn_lantern to R.string.season_lantern_dates),
+    Holiday.ChineseArborDay to (R.string.season_arbor to R.string.season_cn_arbor_dates),
+    Holiday.ChineseChildrensDay to (R.string.season_cn_children to R.string.season_cn_children_dates),
+    Holiday.ChineseDragonBoat to (R.string.season_cn_dragon_boat to R.string.season_dragon_boat_dates),
+    Holiday.ChineseMidAutumn to (R.string.season_cn_mid_autumn to R.string.season_cn_mid_autumn_dates),
+    Holiday.DoubleNinth to (R.string.season_double_ninth to R.string.season_double_ninth_dates),
 )
 
 @Composable
@@ -78,6 +86,7 @@ internal fun HolidaysAndSeasonsPage(
     }
     val modes = listOf(stringResource(R.string.season_auto),
         stringResource(R.string.season_always_on), stringResource(R.string.season_always_off))
+    val regions = listOf(stringResource(R.string.season_region_korea), stringResource(R.string.season_region_china))
     val divisions = SeasonDivision.entries.map {
         stringResource(when (it) {
             SeasonDivision.Auto -> R.string.season_auto
@@ -104,7 +113,13 @@ internal fun HolidaysAndSeasonsPage(
                 }
             }))
             kit.Group(stringResource(R.string.season_holidays), buildList<Slot> {
-                for (holiday in Holiday.entries) add {
+                add {
+                    kit.Dropdown(stringResource(R.string.season_region), regions, settings.region.ordinal,
+                        enabled = settings.enabled, summary = stringResource(R.string.season_region_summary)) {
+                        update(settings.copy(region = HolidayRegion.entries[it]))
+                    }
+                }
+                for (holiday in settings.region.holidays) add {
                     val (title, description) = holidayLabels.getValue(holiday)
                     kit.Dropdown(stringResource(title), modes, settings.holidays[holiday].ordinal,
                         enabled = settings.enabled, summary = stringResource(description)) {

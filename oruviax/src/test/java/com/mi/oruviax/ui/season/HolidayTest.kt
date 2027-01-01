@@ -8,16 +8,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HolidayTest {
-    private fun checkWindow(holiday: Holiday, start: String, last: String = start) {
+    private fun checkWindow(holiday: Holiday, start: String, last: String = start,
+        region: HolidayRegion = HolidayRegion.Korea) {
         var date = LocalDate.parse(start)
         val end = LocalDate.parse(last)
-        assertFalse("$holiday before $start", holiday in Holiday.on(date.minusDays(1)))
+        assertFalse("$holiday before $start", holiday in Holiday.on(date.minusDays(1), region))
         while (date <= end) {
-            assertTrue("$holiday on $date", holiday in Holiday.on(date))
+            assertTrue("$holiday on $date", holiday in Holiday.on(date, region))
             date = date.plusDays(1)
         }
-        assertFalse("$holiday after $last", holiday in Holiday.on(date))
+        assertFalse("$holiday after $last", holiday in Holiday.on(date, region))
     }
+
+    private fun checkChina(holiday: Holiday, start: String, last: String = start) =
+        checkWindow(holiday, start, last, HolidayRegion.China)
 
     @Test fun civilWindowsAreInclusiveAndCanCrossNewYear() {
         checkWindow(Holiday.NewYear, "2026-12-31", "2027-01-03")
@@ -110,7 +114,7 @@ class HolidayTest {
         )
         for ((day, first, second) in overlaps) {
             val calendar = SeasonCalendar(LocalDate.parse(day), SeasonDivision.None)
-            assertEquals(day, listOf(first, second), calendar.holidays)
+            assertEquals(day, listOf(first, second), calendar.holidays(HolidayRegion.Korea))
             assertEquals(day, first, SeasonSettings().resolve(calendar).holiday)
             val fallback = EffectChoices<Holiday>().choose(first, SeasonMode.AlwaysOff)
             assertEquals(day, second, SeasonSettings(holidays = fallback).resolve(calendar).holiday)
@@ -129,5 +133,49 @@ class HolidayTest {
         assertNull(settings.copy(enabled = false).resolve(calendar).holiday)
         val released = pinned.choose(Holiday.Christmas, SeasonMode.Auto)
         assertEquals(Holiday.ChildrensDay, settings.copy(holidays = released).resolve(calendar).holiday)
+    }
+
+    @Test fun chineseDaysFollowTheChineseCalendar() {
+        checkChina(Holiday.NewYear, "2026-12-31", "2027-01-03")
+        checkChina(Holiday.ChineseArborDay, "2026-03-12")
+        checkChina(Holiday.ChineseChildrensDay, "2026-06-01")
+        checkChina(Holiday.Halloween, "2026-10-28", "2026-11-01")
+        checkChina(Holiday.Christmas, "2026-12-24", "2026-12-26")
+        checkChina(Holiday.WinterSolstice, "2025-12-21") // Already the 22nd in Seoul.
+        checkChina(Holiday.WinterSolstice, "2026-12-22")
+        // The eve can be day 29 or 30, and the celebration lasts through the Lantern Festival.
+        checkChina(Holiday.ChineseNewYear, "2024-02-09", "2024-02-24")
+        checkChina(Holiday.ChineseNewYear, "2025-01-28", "2025-02-12")
+        checkChina(Holiday.ChineseNewYear, "2027-02-05", "2027-02-20")
+        checkChina(Holiday.ChineseLantern, "2026-03-03")
+        checkChina(Holiday.ChineseDragonBoat, "2009-05-28")
+        checkChina(Holiday.ChineseDragonBoat, "2026-06-19")
+        checkChina(Holiday.Qixi, "2026-08-19")
+        checkChina(Holiday.ChineseMidAutumn, "2026-09-23", "2026-09-27")
+        checkChina(Holiday.DoubleNinth, "2025-10-29")
+        assertTrue(Holiday.on(LocalDate.of(2009, 6, 27), HolidayRegion.China).isEmpty()) // Leap fifth month.
+    }
+
+    @Test fun everyDayOfACountryIsListedForIt() {
+        for (region in HolidayRegion.entries) {
+            var date = LocalDate.of(2026, 1, 1)
+            val seen = mutableSetOf<Holiday>()
+            while (date.year == 2026) {
+                seen += Holiday.on(date, region)
+                date = date.plusDays(1)
+            }
+            assertEquals("$region", region.holidays.toSet(), seen)
+        }
+        assertEquals(Holiday.entries.toSet(), HolidayRegion.entries.flatMap { it.holidays }.toSet())
+    }
+
+    @Test fun changingTheCountryKeepsEachCountrysChoices() {
+        val calendar = SeasonCalendar(LocalDate.of(2026, 3, 3), SeasonDivision.None)
+        val korea = SeasonSettings(holidays = EffectChoices(pinned = Holiday.Liberation,
+            disabled = setOf(Holiday.ChineseLantern)))
+        assertEquals(Holiday.Liberation, korea.resolve(calendar).holiday)
+        val china = korea.copy(region = HolidayRegion.China)
+        assertEquals(Holiday.ChineseNewYear, china.resolve(calendar).holiday)
+        assertEquals(Holiday.Liberation, china.copy(region = HolidayRegion.Korea).resolve(calendar).holiday)
     }
 }

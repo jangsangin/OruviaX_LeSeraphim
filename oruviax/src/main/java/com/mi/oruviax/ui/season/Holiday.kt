@@ -2,22 +2,30 @@ package com.mi.oruviax.ui.season
 
 import com.tyme.jd.JulianDay
 import com.tyme.lunar.LunarDay
+import com.tyme.solar.SolarDay
 import com.tyme.solar.SolarTerm
 import java.time.LocalDate
 
 /**
- * The days kept in Korea, in calendar order. Entries that came from upstream keep their names,
- * because the saved choices are stored under them: SpringFestival is 설날, LanternFestival 정월 대보름,
- * DragonBoat 단오, Qixi 칠석 and MidAutumn 추석.
+ * Saved choices are stored under these names, so the Korean days that replaced upstream's keep them:
+ * SpringFestival is 설날, LanternFestival 정월 대보름, DragonBoat 단오, Qixi 칠석 and MidAutumn 추석.
+ * A Chinese day with other dates or drawings has its own entry, and its own saved choice.
  */
 internal enum class Holiday {
     NewYear, SpringFestival, LanternFestival, Valentine, IndependenceMovement, ArborDay, LaborDay,
     ChildrensDay, ParentsDay, BuddhasBirthday, MemorialDay, DragonBoat, ConstitutionDay, Qixi,
-    Liberation, MidAutumn, NationalFoundation, HangulDay, Halloween, WinterSolstice, Christmas;
+    Liberation, MidAutumn, NationalFoundation, HangulDay, Halloween, WinterSolstice, Christmas,
+    ChineseNewYear, ChineseLantern, ChineseArborDay, ChineseChildrensDay, ChineseDragonBoat,
+    ChineseMidAutumn, DoubleNinth;
 
     companion object {
+        fun on(date: LocalDate, region: HolidayRegion): List<Holiday> = when (region) {
+            HolidayRegion.Korea -> inKorea(date)
+            HolidayRegion.China -> inChina(date)
+        }
+
         /** Two days can coincide. The lunar one comes first and the other stays as a fallback. */
-        fun on(date: LocalDate): List<Holiday> = buildList {
+        private fun inKorea(date: LocalDate): List<Holiday> = buildList {
             val year = date.year
             fun lunar(month: Int, day: Long) = KoreanLunar.firstDay(year, month).plusDays(day - 1)
             fun around(day: LocalDate) = date in day.minusDays(1)..day.plusDays(1)
@@ -44,6 +52,52 @@ internal enum class Holiday {
                 in 1224..1226 -> add(Christmas)
             }
             if (date.monthValue == 12 && date == KoreanLunar.winterSolstice(year)) add(WinterSolstice)
+        }
+
+        /** A special day can fall inside the long New Year celebration, which stays as a fallback. */
+        private fun inChina(date: LocalDate): List<Holiday> = buildList {
+            // Negative lunar month numbers stand for leap months, which do not repeat festivals.
+            val lunar = SolarDay.fromYmd(date.year, date.monthValue, date.dayOfMonth).lunarDay
+            val eve = lunar.month == 12 && lunar.day == lunar.lunarMonth.dayCount
+            when {
+                eve || (lunar.month == 1 && lunar.day == 1) -> add(ChineseNewYear)
+                lunar.month == 1 && lunar.day == 15 -> add(ChineseLantern)
+                lunar.month == 5 && lunar.day == 5 -> add(ChineseDragonBoat)
+                lunar.month == 7 && lunar.day == 7 -> add(Qixi)
+                lunar.month == 8 && lunar.day in 13..17 -> add(ChineseMidAutumn)
+                lunar.month == 9 && lunar.day == 9 -> add(DoubleNinth)
+            }
+            when (date.monthValue * 100 + date.dayOfMonth) {
+                1231, in 101..103 -> add(NewYear)
+                214 -> add(Valentine)
+                312 -> add(ChineseArborDay)
+                601 -> add(ChineseChildrensDay)
+                in 1028..1101 -> add(Halloween)
+                in 1224..1226 -> add(Christmas)
+            }
+            if (date.monthValue == 12) {
+                // Tyme's term 0 is the solstice preceding the requested calendar year.
+                val solstice = SolarTerm.fromIndex(date.year + 1, 0).julianDay.solarDay
+                if (date.dayOfMonth == solstice.day) add(WinterSolstice)
+            }
+            if (lunar.month == 1 && lunar.day in 2..15) add(ChineseNewYear)
+        }
+    }
+}
+
+/** The country whose days are listed and followed, each in calendar order. */
+internal enum class HolidayRegion {
+    Korea, China;
+
+    val holidays: List<Holiday> by lazy {
+        when (this) {
+            Korea -> Holiday.entries.filter { it < Holiday.ChineseNewYear }
+            China -> listOf(
+                Holiday.NewYear, Holiday.ChineseNewYear, Holiday.ChineseLantern, Holiday.Valentine,
+                Holiday.ChineseArborDay, Holiday.ChineseChildrensDay, Holiday.ChineseDragonBoat, Holiday.Qixi,
+                Holiday.ChineseMidAutumn, Holiday.DoubleNinth, Holiday.Halloween, Holiday.WinterSolstice,
+                Holiday.Christmas,
+            )
         }
     }
 }

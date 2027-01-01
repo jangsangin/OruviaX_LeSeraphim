@@ -32,7 +32,7 @@ class LocalSettingsTest {
             "materialSpec" to 2025, "materialSeed" to 0xFF332211L, "materialFloating" to true,
             "couiMonet" to true, "couiKeyColor" to 0xFF334455.toInt(), "couiPalette" to 8, "couiSpec" to 2,
             "couiPalette2026" to "Content", "couiAccent" to "Purple", "flowBackground" to false,
-            "seasons.enabled" to true, "seasons.division" to "SolarTerms", "seasons.snowAmount" to "Heavy",
+            "seasons.enabled" to true, "seasons.holidayRegion" to "China", "seasons.division" to "SolarTerms", "seasons.snowAmount" to "Heavy",
             "seasons.springFestival" to "AlwaysOn", "seasons.winter" to "AlwaysOff", "seasons.newYear" to "Auto",
             "app_visual_outline_mode" to "On", "app_switch_haptics" to false,
         )

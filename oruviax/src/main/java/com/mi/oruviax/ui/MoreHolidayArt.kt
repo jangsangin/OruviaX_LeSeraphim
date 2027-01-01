@@ -7,10 +7,39 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 
 /** Static illustrations, built once by the card decoration's draw cache. */
+internal fun lanternBowl(dark: Boolean): Ornament {
+    val steam = contour("M22 11 C26 7 20 6 23 2 M45 9 C48 6 43 5 46 2")
+    val wisp = Stroke(2.7f, cap = StrokeCap.Round)
+    val mist = if (dark) Color(0xA6FFF4DA) else Color(0x99836C68)
+    val soup = contour("M5 24 Q10 52 37 50 Q64 52 69 24 Q37 32 5 24 Z")
+    val glaze = Brush.linearGradient(listOf(Color(0xFFFF8059), Color(0xFFF33D38), Color(0xFFBB192A)),
+        Offset(22f, 26f), Offset(35f, 50f))
+    val tangyuan = Brush.verticalGradient(listOf(Color.White, Color(0xFFFFEDDA), Color(0xFFF6C296)),
+        startY = 12f, endY = 30f)
+    val border = if (dark) Color(0xFFEFBD7C) else Color(0xFFD8894C)
+    val rim = contour("M6 25 Q37 33 68 25 M10 34 Q37 41 64 34")
+    val gilt = Stroke(2.4f, cap = StrokeCap.Round)
+    return {
+        drawPath(steam, mist, style = wisp)
+        drawRoundRect(Color(0xFFEFA549), Offset(24f, 47f), Size(26f, 5f), CornerRadius(2.5f))
+        drawOval(Color(0xFFE67836), Offset(5f, 17f), Size(64f, 15f))
+        drawOval(Color(0xFFFFD394), Offset(8f, 20f), Size(58f, 10f))
+        drawCircle(border, 10.5f, Offset(35f, 18f))
+        drawCircle(tangyuan, 9f, Offset(35f, 18f))
+        drawCircle(border, 9.5f, Offset(19f, 22f))
+        drawCircle(tangyuan, 8.2f, Offset(19f, 22f))
+        drawCircle(Color(0xFFFFA3A1), 9.3f, Offset(52f, 21f))
+        drawCircle(Color(0xFFFFDEDC), 2.4f, Offset(49f, 17f))
+        drawPath(soup, glaze)
+        drawPath(rim, Color(0xFFFFDF8C), style = gilt)
+    }
+}
+
 internal fun loveEnvelope(dark: Boolean): Ornament {
     val back = contour("M6 24 L32 8 Q37 5 42 8 L68 24 V48 H6 Z")
     val heart = contour("M37 38 C29 32 16 22 16 12 C16 1 30 -3 37 8 " +
@@ -114,6 +143,26 @@ internal fun magpiePair(dark: Boolean): Ornament {
         drawPath(heart, Color(0xFFFF547D))
         bird()
         scale(-1f, 1f, pivot = Offset(38f, 0f)) { bird() }
+    }
+}
+
+internal fun chrysanthemum(dark: Boolean): Ornament {
+    val leaves = contour("M36 52 Q12 52 4 31 Q27 30 36 52 Z M37 52 Q45 30 71 30 Q62 52 37 52 Z")
+    val foliage = Brush.horizontalGradient(listOf(Color(0xFF71B956), Color(0xFF198D57), Color(0xFF8BCF58)),
+        startX = 4f, endX = 71f)
+    val petal = contour("M36 26 C32 21 25 2 36 1 C47 2 40 21 36 26 Z")
+    val outer = Brush.verticalGradient(
+        listOf(if (dark) Color(0xFFFFDB4E) else Color(0xFFFFB623), Color(0xFFE86B0E)), startY = 1f, endY = 24f)
+    val inner = Brush.verticalGradient(listOf(Color(0xFFFFF1A3), Color(0xFFFFAB13)), startY = 1f, endY = 24f)
+    val center = Offset(36f, 25f)
+    return {
+        drawPath(leaves, foliage)
+        repeat(12) { i -> rotate(i * 30f, center) { drawPath(petal, outer) } }
+        scale(.7f, .7f, center) {
+            repeat(9) { i -> rotate(15f + i * 40f, center) { drawPath(petal, inner) } }
+        }
+        drawCircle(Color(0xFFE9840B), 7f, center)
+        drawCircle(Color(0xFFFFC02D), 4.8f, Offset(35f, 24f))
     }
 }
 

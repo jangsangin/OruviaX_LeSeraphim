@@ -15,6 +15,7 @@ import com.mi.oruviax.ui.coui.SwitchHaptics
 import com.mi.oruviax.ui.coui.VisualEffectMode
 import com.mi.oruviax.ui.season.EffectAmount
 import com.mi.oruviax.ui.season.Holiday
+import com.mi.oruviax.ui.season.HolidayRegion
 import com.mi.oruviax.ui.season.SeasonDivision
 import com.mi.oruviax.ui.season.SeasonMode
 import com.mi.oruviax.ui.season.SolarSeason
@@ -59,6 +60,7 @@ internal object LocalSettings {
         choice("barMode", BarMode.entries)
         choice("collapse", CouiOpen17BottomBarAutoCollapse.entries)
         choice("ORUVIA.collapse", CouiOpen17BottomBarAutoCollapse.entries)
+        choice("seasons.holidayRegion", HolidayRegion.entries)
         choice("seasons.division", SeasonDivision.entries)
         choice("seasons.snowAmount", EffectAmount.entries)
         for (season in Holiday.entries + SolarSeason.entries)

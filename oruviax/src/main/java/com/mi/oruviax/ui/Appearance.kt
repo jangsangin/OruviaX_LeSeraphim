@@ -9,6 +9,7 @@ import com.mi.couiopen17.CouiOpen17AccentPreset
 import com.mi.oruviax.ui.coui.SwitchHaptics
 import com.mi.oruviax.ui.season.EffectChoices
 import com.mi.oruviax.ui.season.Holiday
+import com.mi.oruviax.ui.season.HolidayRegion
 import com.mi.oruviax.ui.season.SeasonDivision
 import com.mi.oruviax.ui.season.SeasonMode
 import com.mi.oruviax.ui.season.SeasonSettings
@@ -176,6 +177,7 @@ internal class AppearanceStore(private val prefs: SharedPreferences) {
             switchHaptics = flag(SwitchHaptics.Key, true),
             seasons = SeasonSettings(
                 enabled = flag("seasons.enabled", true),
+                region = p["seasons.holidayRegion"].enumOr(HolidayRegion.Korea),
                 holidays = choices(Holiday.entries),
                 division = p["seasons.division"].enumOr(SeasonDivision.Auto),
                 ambient = choices(SolarSeason.entries),
@@ -223,6 +225,7 @@ internal class AppearanceStore(private val prefs: SharedPreferences) {
             putBoolean("predictiveBack", predictiveBack)
             putBoolean(SwitchHaptics.Key, switchHaptics)
             putBoolean("seasons.enabled", seasons.enabled)
+            putString("seasons.holidayRegion", seasons.region.name)
             Holiday.entries.forEach { putString(it.effectKey, seasons.holidays[it].name) }
             putString("seasons.division", seasons.division.name)
             SolarSeason.entries.forEach { putString(it.effectKey, seasons.ambient[it].name) }
