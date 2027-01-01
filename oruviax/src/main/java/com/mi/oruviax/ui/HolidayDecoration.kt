@@ -43,15 +43,22 @@ internal fun BoxScope.HolidayDecoration(holiday: Holiday, dark: Boolean, inset: 
 
 internal fun Holiday.mainArt(dark: Boolean): Ornament = when (this) {
     Holiday.NewYear -> partyPopper(dark)
-    Holiday.SpringFestival -> redLantern(dark)
-    Holiday.LanternFestival -> lanternBowl(dark)
+    Holiday.SpringFestival -> luckyPouch(dark)
+    Holiday.LanternFestival -> fullMoonPine(dark)
     Holiday.Valentine -> loveEnvelope(dark)
+    Holiday.IndependenceMovement, Holiday.Liberation -> nationalFlag(dark)
     Holiday.ArborDay -> treeSapling(dark)
+    Holiday.LaborDay -> hardHat(dark)
     Holiday.ChildrensDay -> toyTrain(dark)
-    Holiday.DragonBoat -> riceDumpling(dark)
+    Holiday.ParentsDay -> carnation(dark)
+    Holiday.BuddhasBirthday -> lotusLantern(dark)
+    Holiday.MemorialDay -> whiteChrysanthemum(dark)
+    Holiday.DragonBoat -> danoFan(dark)
+    Holiday.ConstitutionDay -> constitutionBook(dark)
     Holiday.Qixi -> magpiePair(dark)
     Holiday.MidAutumn -> moonRabbit(dark)
-    Holiday.DoubleNinth -> chrysanthemum(dark)
+    Holiday.NationalFoundation -> skyAltar(dark)
+    Holiday.HangulDay -> hangulBook(dark)
     Holiday.Halloween -> jackOLantern(dark)
     Holiday.WinterSolstice -> winterDumplings(dark)
     Holiday.Christmas -> christmasHat(dark)
@@ -84,47 +91,6 @@ private fun partyPopper(dark: Boolean): Ornament {
         drawPath(sparks, Color(0xFFFF5B69))
         drawCircle(gold, 2.2f, Offset(55f, 42f))
         drawCircle(Color(0xFF9884FF), 2.4f, Offset(15f, 12f))
-    }
-}
-
-private fun redLantern(dark: Boolean): Ornament {
-    val gold = if (dark) Color(0xFFFFDB79) else Color(0xFFED9F22)
-    val brass = Brush.horizontalGradient(listOf(Color(0xFFCD661B), Color(0xFFFFE896), Color(0xFFF09A19)),
-        startX = 25f, endX = 49f)
-    val silk = Brush.radialGradient(listOf(Color(0xFFFF9B55), Color(0xFFFF413C), Color(0xFFBE062A)),
-        Offset(33f, 22f), 31f)
-    val ribs = contour("M30 11 C10 16 10 42 30 47 M33 11 C24 18 24 40 33 47 " +
-        "M41 11 C50 18 50 40 41 47 M44 11 C64 16 64 42 44 47")
-    val edge = Stroke(1.7f)
-    val gleam = contour("M14 26 Q15 18 24 16 Q17 20 14 26 Z")
-    return {
-        drawCircle(gold, 5.5f, Offset(37f, 8f), style = Stroke(3f))
-        drawOval(silk, Offset(7f, 9f), Size(60f, 40f))
-        drawPath(ribs, Color(0x80FFD593), style = edge)
-        drawPath(gleam, Color(0xB3FFFFFF))
-        drawRoundRect(brass, Offset(25f, 7f), Size(24f, 6f), CornerRadius(3f))
-        drawRoundRect(brass, Offset(25f, 45f), Size(24f, 7f), CornerRadius(3f))
-    }
-}
-
-private fun riceDumpling(dark: Boolean): Ornament {
-    val rice = contour("M10 37 Q26 2 35 2 Q46 2 63 36 L40 45 Z")
-    val leaf = contour("M11 23 Q39 35 60 26 Q69 39 63 46 Q60 52 52 52 H17 Q3 52 7 38 Z")
-    val wrap = contour("M8 44 Q37 34 60 17 Q76 44 58 51 Q55 52 50 52 H17 Q10 52 8 44 Z")
-    val jade = Brush.linearGradient(listOf(Color(0xFF8CCB4A), Color(0xFF239858), Color(0xFF126953)),
-        Offset(38f, 25f), Offset(47f, 52f))
-    val cord = contour("M28 28 Q35 39 36 50.8 M9 33 Q35 45 66 34 " +
-        "M34 39 C24 31 18 41 34 39 C46 30 49 40 34 39")
-    val straw = Stroke(2.4f, cap = StrokeCap.Round)
-    val edge = if (dark) Color(0xFFF5D6A1) else Color(0xFFDCA663)
-    return {
-        drawPath(rice, edge, style = Stroke(2f))
-        drawPath(rice, Color(0xFFFFF6D9))
-        drawOval(Color(0xFFFFDDA3), Offset(30f, 12f), Size(4f, 7f))
-        drawOval(Color(0xFFFFDDA3), Offset(38f, 18f), Size(6f, 4f))
-        drawPath(leaf, Color(0xFF198762))
-        drawPath(wrap, jade)
-        drawPath(cord, Color(0xFFFFDC72), style = straw)
     }
 }
 
