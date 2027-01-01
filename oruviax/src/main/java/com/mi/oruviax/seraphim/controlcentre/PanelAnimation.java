@@ -1,6 +1,7 @@
 package com.mi.oruviax.seraphim.controlcentre;
 
 import android.view.View;
+import com.mi.oruviax.seraphim.HookLog;
 import io.github.libxposed.api.XposedInterface.HookHandle;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -96,11 +97,11 @@ final class PanelAnimation {
             }));
         }
         if (swipeTargets == null) {
-            com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(android.util.Log.INFO, ControlCentreModule.TAG,
+            HookLog.write(android.util.Log.INFO, ControlCentreModule.TAG,
                     "Swipe targets: stock getExtraAnimationViews not found, tiles cannot follow the sideways slide", null);
             return;
         }
-        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(android.util.Log.INFO, ControlCentreModule.TAG,
+        HookLog.write(android.util.Log.INFO, ControlCentreModule.TAG,
                 "Swipe targets: hooking " + swipeTargets.getDeclaringClass().getName() + "." + swipeTargets.getName(), null);
         hooks.add(module.hook(swipeTargets).intercept(chain -> {
             Object result = chain.proceed();
@@ -147,7 +148,7 @@ final class PanelAnimation {
     private void swipeDiagnostic(String message) {
         if (message.equals(lastSwipeDiagnostic)) return;
         lastSwipeDiagnostic = message;
-        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(android.util.Log.INFO, ControlCentreModule.TAG, message, null);
+        HookLog.write(android.util.Log.INFO, ControlCentreModule.TAG, message, null);
     }
 
     /** How many views of a stock group sit under the stock upper and lower tile panels. */

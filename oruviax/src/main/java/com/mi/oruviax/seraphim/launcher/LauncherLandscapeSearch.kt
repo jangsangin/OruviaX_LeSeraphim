@@ -1,5 +1,6 @@
 package com.mi.oruviax.seraphim.launcher
 
+import com.mi.oruviax.launcher.layout.SearchProvider
 import com.mi.oruviax.seraphim.HookLog
 import android.animation.ValueAnimator
 import android.content.Context
@@ -24,21 +25,17 @@ internal object LauncherLandscapeSearch {
     private const val NATIVE_BAR = "com.android.launcher.bottomsearch.BottomSearchBoxContainerView"
     private var ref: WeakReference<Gate>? = null
 
-    private fun mode() = LspConfig.getLauncherSearchBarModeXposed()
-
     /**
      * 순정 도크 검색창. OruviaX 기능과 홈 화면 설정의 도크 검색이 켜져 있을 때 런처가 만들어 둠.
      */
     fun nativeBar(layer: ViewGroup?): View? {
-        if (layer == null || mode() == LspConfig.LAUNCHER_SEARCH_BAR_MODE_OFF) return null
+        if (layer == null || DockSearch.provider == SearchProvider.Off) return null
         return (0 until layer.childCount).map(layer::getChildAt)
             .firstOrNull { it.javaClass.name == NATIVE_BAR && it.visibility != View.GONE }
     }
 
     /** OruviaX 의 검색창 너비 설정 → 세로 모양에서는 굵기. */
-    fun scale(): Float {
-        return LspConfig.searchWidthPercent() / 100f
-    }
+    fun scale(): Float = DockSearch.widthPercent / 100f
 
     /** 드래그 레이어 배치 뒤에 호출. 좌표는 드래그 레이어 안쪽. */
     fun sync(layer: ViewGroup, dock: View, left: Int, top: Int, width: Int, height: Int) {

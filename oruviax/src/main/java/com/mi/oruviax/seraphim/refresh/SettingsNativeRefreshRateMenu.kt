@@ -1,11 +1,9 @@
 package com.mi.oruviax.seraphim.refresh
 
+import com.mi.oruviax.seraphim.FeatureHost
 import com.mi.oruviax.seraphim.HookLog
-import com.mi.oruviax.seraphim.compat.HookInterceptor
-import com.mi.oruviax.seraphim.compat.HookCall
 import android.content.Context
-import com.mi.oruviax.seraphim.compat.ModernHookRegistry
-import com.mi.oruviax.seraphim.compat.ModernReflect
+import com.mi.oruviax.scopes.HostReflect
 import java.lang.reflect.Method
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -15,15 +13,15 @@ internal object SettingsNativeRefreshRateMenu {
     private const val FRAGMENT = "com.oplus.settings.feature.display.ScreenRefreshRateFragment"
     private val reportedFailure = AtomicBoolean(false)
 
-    fun hook(loader: ClassLoader, utils: Class<*>) {
-        val fragment = ModernReflect.findClass(FRAGMENT, loader)
-        val preferenceClass = ModernReflect.findClass("androidx.preference.Preference", loader)
-        val menuClass = ModernReflect.findClass(
+    fun FeatureHost.install(utils: Class<*>) {
+        val fragment = HostReflect.findClass(FRAGMENT, loader)
+        val preferenceClass = HostReflect.findClass("androidx.preference.Preference", loader)
+        val menuClass = HostReflect.findClass(
             "com.oplus.settings.feature.display.RefreshRateMenuPreference", loader,
         )
         val intType = Int::class.javaPrimitiveType!!
         fun method(type: Class<*>, name: String, result: Class<*>, vararg args: Class<*>): Method =
-            ModernReflect.findMethodExact(type, name, args).also { check(it.returnType == result) }
+            HostReflect.findMethodExact(type, name, args).also { check(it.returnType == result) }
 
         // Resolve the complete contract first: partial menu interception could silently apply 120 Hz.
         val setup = method(fragment, "setupRefreshRateSettingEntries", Void.TYPE, intType)
@@ -48,7 +46,7 @@ internal object SettingsNativeRefreshRateMenu {
         val contextField = fragment.getDeclaredField("mContext").apply { isAccessible = true }
         val menuField = fragment.getDeclaredField("mRefreshRateSettingPreference").apply { isAccessible = true }
         val currentRates = utils.getDeclaredField("sCurrentDisplayRefreshRateList").apply { isAccessible = true }
-        val groups = ModernReflect.findClass("com.coui.appcompat.preference.COUIMenuPreference", loader)
+        val groups = HostReflect.findClass("com.coui.appcompat.preference.COUIMenuPreference", loader)
             .getDeclaredField("mGroupIds").apply { isAccessible = true }
 
         fun native90Mapped(): Boolean =
@@ -56,7 +54,7 @@ internal object SettingsNativeRefreshRateMenu {
                 indexToHz.invoke(null, SettingsRefreshRateMenuRules.NATIVE_90_INDEX) == SettingsRefreshRateMenuRules.RATE_90
 
         fun enabled(context: Context): Boolean {
-            if (!RefreshRateSettings.unlocked() || !native90Mapped()) return false
+            if (!app.unlocksRates() || !native90Mapped()) return false
             val display = context.display
             fun android.view.Display.Mode.spec() = SettingsRefreshRateMenuRules.Mode(
                 physicalWidth, physicalHeight, refreshRate,
@@ -77,90 +75,73 @@ internal object SettingsNativeRefreshRateMenu {
             }
         }
 
-        val prefix = "settings-native-90:${System.identityHashCode(loader)}:"
-        try {
-            ModernHookRegistry.installFast(prefix + "entries", setup, HookInterceptor(
-                after = fun(param: HookCall) {
-                    if (param.throwable != null) return
-                    safely {
-                        val owner = param.thisObject ?: return@safely
-                        val context = contextField.get(owner) as? Context ?: return@safely
-                        if (!enabled(context)) return@safely
-                        val menu = menuField.get(owner) ?: return@safely
-                        // A different firmware's grouped menu requires its own matching group array.
-                        if (groups.get(menu) != null) return@safely
-                        val labels = getEntries.invoke(menu) as? Array<*> ?: return@safely
-                        val values = getValues.invoke(menu) as? Array<*> ?: return@safely
-                        if (labels.any { it !is String } || values.any { it !is String }) return@safely
-                        val merged = SettingsRefreshRateMenuRules.expose90(
-                            labels.filterIsInstance<CharSequence>(), values.filterIsInstance<CharSequence>(),
-                            nativeLabel(context) ?: return@safely,
-                        ) ?: return@safely
-                        setEntries.invoke(menu, merged.labels.toTypedArray() as Any)
-                        setValues.invoke(menu, merged.values.toTypedArray() as Any)
-                    }
-                },
-            ))
-            ModernHookRegistry.installFast(prefix + "selection", selection, HookInterceptor(
-                before = fun(param: HookCall) {
-                    if (param.argOrNull(2) != SettingsRefreshRateMenuRules.VALUE_90) return
-                    // A stale popup after disabling the feature must not fall through to OEM's 120 default.
-                    param.result = false
-                    safely {
-                        val owner = param.thisObject ?: return@safely
-                        val context = contextField.get(owner) as? Context ?: return@safely
-                        if (!enabled(context)) return@safely
-                        apply.invoke(owner, SettingsRefreshRateMenuRules.RATE_90)
-                        param.result = true
-                        HookLog.i(TAG, "native 90 Hz selection applied")
-                    }
-                },
-            ))
-            ModernHookRegistry.installFast(prefix + "classification", classify, HookInterceptor(
-                after = fun(param: HookCall) {
-                    if (param.throwable != null || param.result != false ||
-                        param.argOrNull(0) != SettingsRefreshRateMenuRules.NATIVE_90_INDEX ||
-                        !RefreshRateSettings.unlocked()
-                    ) return
-                    safely {
-                        // This context-free OEM method uses the list reloaded for the current display.
-                        val rates = currentRates.get(null) as? List<*> ?: return@safely
-                        if (native90Mapped() && rates.contains(SettingsRefreshRateMenuRules.NATIVE_90_INDEX)) {
-                            param.result = true
-                        }
-                    }
-                },
-            ))
-            ModernHookRegistry.installFast(prefix + "summary", summary, HookInterceptor(
-                after = fun(param: HookCall) {
-                    if (param.throwable != null || param.argOrNull(1) != SettingsRefreshRateMenuRules.RATE_90) return
-                    safely {
-                        val owner = param.thisObject ?: return@safely
-                        val context = contextField.get(owner) as? Context ?: return@safely
-                        if (!enabled(context)) return@safely
-                        val menu = menuField.get(owner) ?: return@safely
-                        val values = getValues.invoke(menu) as? Array<*> ?: return@safely
-                        if (values.none { it == SettingsRefreshRateMenuRules.VALUE_90 }) return@safely
-                        setAssignment.invoke(menu, nativeLabel(context) ?: return@safely)
-                        setValue.invoke(menu, SettingsRefreshRateMenuRules.VALUE_90)
-                    }
-                },
-            ))
-            ModernHookRegistry.installFast(prefix + "return-to-high", normalize, HookInterceptor(
-                after = fun(param: HookCall) {
-                    if (param.throwable != null || (param.argOrNull(1) as? Int ?: 0) < 3) return
-                    safely {
-                        val context = param.argOrNull(0) as? Context ?: return@safely
-                        if (enabled(context) && choice.invoke(null, context) == SettingsRefreshRateMenuRules.RATE_90) {
-                            param.result = SettingsRefreshRateMenuRules.NATIVE_90_INDEX
-                        }
-                    }
-                },
-            ))
-            HookLog.i(TAG, "native 90 Hz menu hooks installed")
-        } catch (error: Throwable) {
-            ModernHookRegistry.unhookPrefix(prefix)
-            throw error
+        around(setup) { call ->
+            val result = call.proceed()
+            safely {
+                val owner = call.thisObject ?: return@safely
+                val context = contextField.get(owner) as? Context ?: return@safely
+                if (!enabled(context)) return@safely
+                val menu = menuField.get(owner) ?: return@safely
+                // A different firmware's grouped menu requires its own matching group array.
+                if (groups.get(menu) != null) return@safely
+                val labels = getEntries.invoke(menu) as? Array<*> ?: return@safely
+                val values = getValues.invoke(menu) as? Array<*> ?: return@safely
+                if (labels.any { it !is String } || values.any { it !is String }) return@safely
+                val merged = SettingsRefreshRateMenuRules.expose90(
+                    labels.filterIsInstance<CharSequence>(), values.filterIsInstance<CharSequence>(),
+                    nativeLabel(context) ?: return@safely,
+                ) ?: return@safely
+                setEntries.invoke(menu, merged.labels.toTypedArray() as Any)
+                setValues.invoke(menu, merged.values.toTypedArray() as Any)
+            }
+            result
         }
+        around(selection) { call ->
+            if (call.getArg(2) != SettingsRefreshRateMenuRules.VALUE_90) return@around call.proceed()
+            // A stale popup after disabling the feature must not fall through to OEM's 120 default.
+            var applied = false
+            safely {
+                val owner = call.thisObject ?: return@safely
+                val context = contextField.get(owner) as? Context ?: return@safely
+                if (!enabled(context)) return@safely
+                apply.invoke(owner, SettingsRefreshRateMenuRules.RATE_90)
+                applied = true
+                HookLog.i(TAG, "native 90 Hz selection applied")
+            }
+            applied
+        }
+        around(classify) { call ->
+            val high = call.proceed()
+            if (high != false || call.getArg(0) != SettingsRefreshRateMenuRules.NATIVE_90_INDEX || !app.unlocksRates()) {
+                return@around high
+            }
+            // This context-free OEM method uses the list reloaded for the current display.
+            native90Mapped() && (currentRates.get(null) as? List<*>)?.contains(SettingsRefreshRateMenuRules.NATIVE_90_INDEX) == true
+        }
+        around(summary) { call ->
+            val result = call.proceed()
+            if (call.getArg(1) == SettingsRefreshRateMenuRules.RATE_90) safely {
+                val owner = call.thisObject ?: return@safely
+                val context = contextField.get(owner) as? Context ?: return@safely
+                if (!enabled(context)) return@safely
+                val menu = menuField.get(owner) ?: return@safely
+                val values = getValues.invoke(menu) as? Array<*> ?: return@safely
+                if (values.none { it == SettingsRefreshRateMenuRules.VALUE_90 }) return@safely
+                setAssignment.invoke(menu, nativeLabel(context) ?: return@safely)
+                setValue.invoke(menu, SettingsRefreshRateMenuRules.VALUE_90)
+            }
+            result
+        }
+        around(normalize) { call ->
+            val gear = call.proceed()
+            val context = call.getArg(0) as? Context
+            // Returning to high refresh goes back to the chosen 90 Hz, not to the OEM's highest gear.
+            if (context != null && (call.getArg(1) as? Int ?: 0) >= 3 && enabled(context) &&
+                choice.invoke(null, context) == SettingsRefreshRateMenuRules.RATE_90
+            ) SettingsRefreshRateMenuRules.NATIVE_90_INDEX else gear
+        }
+        HookLog.i(TAG, "native 90 Hz menu hooks installed")
     }
 }
+
+internal fun FeatureHost.native90Menu(utils: Class<*>) = with(SettingsNativeRefreshRateMenu) { install(utils) }

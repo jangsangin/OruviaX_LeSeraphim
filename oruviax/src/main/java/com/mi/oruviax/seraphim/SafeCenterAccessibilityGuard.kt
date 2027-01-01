@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import com.mi.oruviax.BuildConfig
-import com.mi.oruviax.seraphim.compat.ModernHookRegistry
 
 /**
  * ColorOS SafeCenter keeps showing "accessibility service enabled for this app" for the notification panel.
@@ -16,15 +15,13 @@ internal object SafeCenterAccessibilityGuard {
     private const val TAG = "A11yGuard"
     private const val ACTIVITY = "com.oplus.safecenter.accessibility.AccessibilityGuideCloseActivity"
 
-    fun hook(loader: ClassLoader) {
-        val activity = HostClassLookup.load(ACTIVITY, loader)
-        ModernHookRegistry.installFast("$TAG:onCreate", activity.getDeclaredMethod("onCreate", Bundle::class.java)) { chain ->
-            (chain.thisObject as? Activity)?.intent?.let { strip(it, "onCreate") }
-            chain.proceed()
+    fun install(host: FeatureHost) {
+        val activity = host.require(ACTIVITY)
+        host.before(activity.getDeclaredMethod("onCreate", Bundle::class.java)) { call ->
+            (call.thisObject as? Activity)?.intent?.let { strip(it, "onCreate") }
         }
-        ModernHookRegistry.installFast("$TAG:onNewIntent", activity.getDeclaredMethod("onNewIntent", Intent::class.java)) { chain ->
-            (chain.getArg(0) as? Intent)?.let { strip(it, "onNewIntent") }
-            chain.proceed()
+        host.before(activity.getDeclaredMethod("onNewIntent", Intent::class.java)) { call ->
+            (call.getArg(0) as? Intent)?.let { strip(it, "onNewIntent") }
         }
         HookLog.i(TAG, "SafeCenter accessibility warning skips ${BuildConfig.APPLICATION_ID}")
     }

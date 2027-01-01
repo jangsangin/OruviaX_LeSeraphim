@@ -15,7 +15,6 @@ import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
 import com.mi.oruviax.launcher.icons.methodsNamed
-import com.mi.oruviax.seraphim.compat.ModernReflect
 
 private const val VOICE = "com.android.server.voiceinteraction."
 private const val VOICE_SERVICE = VOICE + "VoiceInteractionManagerService"
@@ -44,7 +43,7 @@ private fun AppHost.contextualSearch(host: SharedHost) {
     host.withContextualSearch("android.app.ApplicationPackageManager", PACKAGES + "PackageManagerService",
         PACKAGES + "PackageManagerService\$IPackageManagerImpl", PACKAGES + "ComputerEngine")
     host.bind("contextual search service start") {
-        val name = ModernReflect.getStaticIntField(require("com.android.internal.R\$string"), "config_defaultContextualSearchPackageName")
+        val name = HostReflect.getStaticIntField(require("com.android.internal.R\$string"), "config_defaultContextualSearchPackageName")
         host.named("com.android.server.SystemServer", "deviceHasConfigString", circle) { call ->
             if (call.args.getOrNull(1) == name) true else call.proceed()
         }
@@ -91,7 +90,7 @@ private class AssistantPowerKey(private val app: AppHost, private val host: Shar
             host.named("com.android.server.policy.StrategyShutdown", "refreshShutdownStyle", power) { call ->
                 val source = call.thisObject
                 if (source != null && app.enabled(Option.AssistantChord))
-                    for (name in listOf("mShutdownByPowerEnabled", "mShutDownByLongPressPowerEnabled")) ModernReflect.setObjectField(source, name, false)
+                    for (name in listOf("mShutdownByPowerEnabled", "mShutDownByLongPressPowerEnabled")) HostReflect.setObjectField(source, name, false)
                 call.proceed()
             }
         }
@@ -121,10 +120,10 @@ private class AssistantPowerKey(private val app: AppHost, private val host: Shar
     /** The stock handler reads these fields and starts the selected assistant with type 6 by itself. */
     @Suppress("UNCHECKED_CAST")
     private fun select(owner: Any, context: Context) = host.bind("assistant power configuration") {
-        ModernReflect.setObjectField(owner, "mSpeechAsssistForBreeno", false)
-        ModernReflect.setObjectField(owner, "mhasGoogleAssistant", AssistantChoice.selected(context))
-        val user = ModernReflect.getObjectField(owner, "mCurrentUserId") as? Int ?: 0
-        (ModernReflect.getObjectField(owner, "mSpeechEnabledMap") as? MutableMap<Any?, Any?>)?.set(user, AssistantChoice.international(context))
+        HostReflect.setObjectField(owner, "mSpeechAsssistForBreeno", false)
+        HostReflect.setObjectField(owner, "mhasGoogleAssistant", AssistantChoice.selected(context))
+        val user = HostReflect.getObjectField(owner, "mCurrentUserId") as? Int ?: 0
+        (HostReflect.getObjectField(owner, "mSpeechEnabledMap") as? MutableMap<Any?, Any?>)?.set(user, AssistantChoice.international(context))
     }
 
     /** ColorOS' power key page writes one setting and the international route reads the other. Keep both alike. */
@@ -154,7 +153,7 @@ private class AssistantPowerKey(private val app: AppHost, private val host: Shar
         select(owner, context)
         if (on && before == false) {
             repair(context, currentUser())
-            voice?.let { ModernReflect.callMethod(it, "switchImplementationIfNeeded", true) }
+            voice?.let { HostReflect.callMethod(it, "switchImplementationIfNeeded", true) }
         }
     }
 

@@ -13,7 +13,7 @@ import android.widget.FrameLayout
 import android.widget.ScrollView
 import com.mi.oruviax.scopes.esim.ModernHookRegistry
 import com.mi.oruviax.scopes.esim.ModernHookRuntime
-import com.mi.oruviax.scopes.esim.ModernReflect
+import com.mi.oruviax.scopes.esim.HostReflect
 import com.mi.oruviax.scopes.esim.HotReloadLifecycle
 import io.github.libxposed.api.XposedInterface
 import java.lang.ref.WeakReference
@@ -399,7 +399,7 @@ internal object EuiccRegionRestrictionHooker {
         }
         runCatching {
             couiBuilder?.let { builder ->
-                ModernReflect.callMethod(builder, "updateViewAfterShown")
+                HostReflect.callMethod(builder, "updateViewAfterShown")
             }
         }
         return true
@@ -426,15 +426,15 @@ internal object EuiccRegionRestrictionHooker {
     ): DialogResult {
         val builderClass = findClass(COUI_DIALOG_BUILDER_CLASS, activity.classLoader)
             ?: throw ClassNotFoundException(COUI_DIALOG_BUILDER_CLASS)
-        val builder = ModernReflect.newInstance(builderClass, activity)
-        runCatching { ModernReflect.callMethod(builder, "setBlurBackgroundDrawable", true) }
-        ModernReflect.callMethod(builder, "setTitle", strings.title)
-        ModernReflect.callMethod(builder, "setMessage", strings.message)
-        ModernReflect.callMethod(builder, "setView", inputView)
-        ModernReflect.callMethod(builder, "setPositiveButton", strings.continueLabel, null)
-        ModernReflect.callMethod(builder, "setNegativeButton", strings.cancelLabel, null)
-        ModernReflect.callMethod(builder, "setCancelable", false)
-        val dialog = ModernReflect.callMethod(builder, "create") as? Dialog
+        val builder = HostReflect.newInstance(builderClass, activity)
+        runCatching { HostReflect.callMethod(builder, "setBlurBackgroundDrawable", true) }
+        HostReflect.callMethod(builder, "setTitle", strings.title)
+        HostReflect.callMethod(builder, "setMessage", strings.message)
+        HostReflect.callMethod(builder, "setView", inputView)
+        HostReflect.callMethod(builder, "setPositiveButton", strings.continueLabel, null)
+        HostReflect.callMethod(builder, "setNegativeButton", strings.cancelLabel, null)
+        HostReflect.callMethod(builder, "setCancelable", false)
+        val dialog = HostReflect.callMethod(builder, "create") as? Dialog
             ?: error("COUIAlertDialogBuilder.create() returned no Dialog")
         return DialogResult(dialog = dialog, couiBuilder = builder)
     }
@@ -462,10 +462,10 @@ internal object EuiccRegionRestrictionHooker {
         val inputViewClass = findClass(COUI_INPUT_VIEW_CLASS, activity.classLoader)
         if (inputViewClass != null) {
             runCatching {
-                val container = ModernReflect.newInstance(inputViewClass, activity) as View
-                ModernReflect.callMethod(container, "setTitle", strings.fieldTitle)
-                ModernReflect.callMethod(container, "setHint", strings.hint)
-                val editText = ModernReflect.callMethod(container, "getEditText") as EditText
+                val container = HostReflect.newInstance(inputViewClass, activity) as View
+                HostReflect.callMethod(container, "setTitle", strings.fieldTitle)
+                HostReflect.callMethod(container, "setHint", strings.hint)
+                val editText = HostReflect.callMethod(container, "getEditText") as EditText
                 configureConfirmationEditText(editText, strings)
                 return ConfirmationInput(wrapLikeC17InputLayout(activity, container), editText)
             }.onFailure { error ->
@@ -476,7 +476,7 @@ internal object EuiccRegionRestrictionHooker {
         val editText = findClass(COUI_EDIT_TEXT_CLASS, activity.classLoader)
             ?.let { editTextClass ->
                 runCatching {
-                    ModernReflect.newInstance(editTextClass, activity) as EditText
+                    HostReflect.newInstance(editTextClass, activity) as EditText
                 }.getOrNull()
             }
             ?: EditText(activity)
@@ -568,7 +568,7 @@ internal object EuiccRegionRestrictionHooker {
         listOf(classLoader, null, ClassLoader.getSystemClassLoader())
             .distinct()
             .forEach { loader ->
-                ModernReflect.findClassIfExists(className, loader)?.let { return it }
+                HostReflect.findClassIfExists(className, loader)?.let { return it }
             }
         return null
     }

@@ -7,7 +7,6 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.MotionEvent
 import com.mi.oruviax.launcher.icons.methodsNamed
-import com.mi.oruviax.seraphim.compat.ModernReflect
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 
@@ -149,8 +148,8 @@ private fun AppHost.assistantGuide(host: SharedHost) {
 
 private fun AppHost.startInsideUi() = runCatching {
     val dependency = require("com.android.systemui.Dependency").getDeclaredField("sDependency").apply { isAccessible = true }.get(null)
-    val manager = ModernReflect.callMethod(dependency, "getDependencyInner", require(UI_ASSIST))
-    ModernReflect.callMethod(manager, "startAssist\$1", Bundle().apply { putInt(INVOKE, FROM_CIRCLE) })
+    val manager = HostReflect.callMethod(dependency, "getDependencyInner", require(UI_ASSIST))
+    HostReflect.callMethod(manager, "startAssist\$1", Bundle().apply { putInt(INVOKE, FROM_CIRCLE) })
 }.onFailure { note("assistant request failed", it) }.isSuccess
 
 private fun AppHost.startContextualSearch() = runCatching {
@@ -229,16 +228,16 @@ private fun AppHost.gestureEntry(host: SharedHost) {
         val source = if (call.getArg(0) == 93) FROM_CIRCLE else FROM_CIRCLE_ALTERNATE
         val start = Runnable {
             host.bind("assistant start from the launcher") {
-                val proxy = ModernReflect.callMethod(static("com.android.quickstep.pb", "T"), "get", context)
-                ModernReflect.callMethod(proxy, "startAssistant", Bundle().apply { putInt(INVOKE, source) })
+                val proxy = HostReflect.callMethod(static("com.android.quickstep.pb", "T"), "get", context)
+                HostReflect.callMethod(proxy, "startAssistant", Bundle().apply { putInt(INVOKE, source) })
             }
         }
         // Like the launcher itself, wait for the end of a running recents animation.
         val waits = runCatching {
             if (static("com.android.quickstep.s5", "f19468r") != false) return@runCatching false
             val running = static("com.android.quickstep.OplusBaseTouchInteractionService", "f18246c0") ?: return@runCatching false
-            val state = ModernReflect.callMethod(running, "t") ?: return@runCatching false
-            ModernReflect.callMethod(state, "x", start)
+            val state = HostReflect.callMethod(running, "t") ?: return@runCatching false
+            HostReflect.callMethod(state, "x", start)
             true
         }.getOrDefault(false)
         if (!waits) start.run()

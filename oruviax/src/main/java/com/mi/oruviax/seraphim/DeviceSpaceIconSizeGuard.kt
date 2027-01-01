@@ -4,7 +4,6 @@ import android.content.res.Resources
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.DrawableWrapper
 import android.util.TypedValue
-import com.mi.oruviax.seraphim.compat.ModernHookRegistry
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -50,7 +49,6 @@ internal object DeviceSpaceIconSizeRules {
  * size; bounds, state, level and drawing still go to the theme's own artwork.
  */
 internal object DeviceSpaceIconSizeGuard {
-    private const val KEY = "systemui:device-space-icon-size"
     private const val TAG = "DeviceIconSize"
 
     private val failed = AtomicBoolean()
@@ -61,17 +59,17 @@ internal object DeviceSpaceIconSizeGuard {
         override fun getIntrinsicHeight() = height
     }
 
-    fun hook() {
+    fun install(host: FeatureHost) {
         val load = HostClassLookup.load("android.content.res.ResourcesImpl").declaredMethods.single {
             it.name == "loadDrawable" && it.parameterTypes.contentEquals(arrayOf(
                 Resources::class.java, TypedValue::class.java, Int::class.javaPrimitiveType,
                 Int::class.javaPrimitiveType, Resources.Theme::class.java))
         }
-        ModernHookRegistry.installFast("$KEY:load", load) { chain ->
-            val result = chain.proceed()
+        host.around(load) { call ->
+            val result = call.proceed()
             val drawable = result as? Drawable
             if (drawable == null || drawable is ClampedIcon) result
-            else guard(chain.getArg(0) as? Resources, chain.getArg(2) as? Int, drawable) ?: result
+            else guard(call.getArg(0) as? Resources, call.getArg(2) as? Int, drawable) ?: result
         }
     }
 

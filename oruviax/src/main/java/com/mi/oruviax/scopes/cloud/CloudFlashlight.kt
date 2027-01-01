@@ -7,7 +7,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.DrawableWrapper
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
-import com.mi.oruviax.seraphim.compat.ModernReflect as Reflect
+import com.mi.oruviax.scopes.HostReflect as Reflect
 import java.util.WeakHashMap
 
 /** Keep PathCornerDrawable visible to the native launch controller; change only color inputs. */

@@ -1,15 +1,15 @@
 package dev.glass.soundbar
 
+import com.mi.oruviax.launcher.icons.Call
+import com.mi.oruviax.scopes.Hosts
+import com.mi.oruviax.seraphim.FeatureHost
+import com.mi.oruviax.seraphim.SeraphimHost
+import com.mi.oruviax.seraphim.SeraphimKeys
 import android.content.Context
 import android.util.Log
 import android.view.KeyEvent
-import com.mi.oruviax.seraphim.SystemUiHookActivation
-import com.mi.oruviax.seraphim.compat.HotReloadLifecycle
-import com.mi.oruviax.seraphim.compat.ModernHookBridge
-import io.github.libxposed.api.XposedInterface
 import java.lang.reflect.Executable
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
 
 /** The ROM owns the dialog, materials, rows, gestures and audio policy. */
 internal data class InstantContainerFields(
@@ -72,44 +72,34 @@ internal object InstantContainerFieldScanner {
     }
 }
 
-/**
- * Installs the glass engine in OruviaX's hook session. Upstream is a module of its own; here its
- * callbacks are entered from the shared dispatchers once the glass page's master switch is on.
- */
+/** Installs the glass engine. Plugins and drawables add more hooks as they appear, all in the host of [follow]. */
 internal object SoundbarModule {
-    private const val STATE = "colorglass"
-    private val slots = ConcurrentHashMap<Executable, AtomicInteger>()
+    @Volatile private lateinit var host: FeatureHost
 
-    private class HookTarget(private val executable: Executable) {
-        fun intercept(hooker: XposedInterface.Hooker) {
-            // Own ids per method keep the positional ids of the module's other adapters in place.
-            val slot = slots.computeIfAbsent(executable) { AtomicInteger() }.getAndIncrement()
-            ModernHookBridge.hookMethodFast(executable, "oruviax.$STATE.v1:$slot", hooker)
-        }
-    }
-
-    private fun hook(executable: Executable) = HookTarget(executable)
+    private fun around(executable: Executable, handle: (Call) -> Any?) = host.around(executable, handle)
 
     /**
      * SystemUI, the launcher and the game space. Nothing is hooked until the master switch is on, or in SystemUI
-     * one of the light effects, which have their own switches on the Control Center page.
+     * one of the light effects, which have their own switches on the Control Center page. The views and drawables
+     * made by this engine stay in those apps, so its hooks stay as well and read the switches on each call.
      */
-    fun install(packageName: String, classLoader: ClassLoader) {
-        val lights = packageName == "com.android.systemui"
-        val keys = setOf(PanelSettings.MASTER_KEY) + if (lights) PanelSettings.LIGHT_KEYS else emptySet()
-        SystemUiHookActivation.install("$STATE:$packageName", keys,
-            enabled = { PanelSettings.read().let { it.enabled || lights && (it.lightsWanted || it.planeFlight) } }) {
-            // Views, drawables and plugin hooks made by this engine stay in SystemUI and the launcher for
-            // the life of the process. A new APK waits for a restart there, and this one keeps running.
-            if (packageName != GameMultiAppVolume.packageName) {
-                HotReloadLifecycle.register("$STATE:resources", canPrepare = { false })
-            }
-            onPackageReady(packageName, classLoader)
+    fun follow(app: SeraphimHost) {
+        val lights = app.name == Hosts.Ui
+        PanelSettings.follow(app)
+        app.group("Glass", *listOfNotNull(SeraphimKeys.Glass, SeraphimKeys.GlassLightSpread.takeIf { lights },
+            SeraphimKeys.GlassSparkles.takeIf { lights }, SeraphimKeys.GlassPlane.takeIf { lights }).toTypedArray(),
+            wanted = { PanelSettings.read().let { it.enabled || lights && (it.lightsWanted || it.planeFlight) } }, lasting = true) {
+            host = this
+            onPackageReady(app.name, loader)
         }
     }
 
-    /** One volume key hook that reads the settings on each key, so the framework can hot reload. */
-    fun installSystemServer(classLoader: ClassLoader) = onSystemServerStarting(classLoader)
+    /** One volume key hook that reads the settings on each key. */
+    fun installSystemServer(feature: FeatureHost) {
+        PanelSettings.follow(feature.app)
+        host = feature
+        onSystemServerStarting(feature.loader)
+    }
 
     private val hookedBaseDrawableClasses = java.util.Collections.synchronizedSet(
         java.util.Collections.newSetFromMap(java.util.WeakHashMap<Class<*>, Boolean>())
@@ -132,7 +122,7 @@ internal object SoundbarModule {
             clockTextClass.declaredMethods.filter {
                 it.name == "onDraw" && it.parameterTypes.contentEquals(arrayOf(android.graphics.Canvas::class.java))
             }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val view = chain.thisObject as? android.view.View
                     val canvas = chain.getArg(0) as? android.graphics.Canvas
                     val handled = if (view != null && canvas != null) {
@@ -170,7 +160,7 @@ internal object SoundbarModule {
                 .filter { it.name == "init" || it.name == "onStateChanged" || it.name == "setStateImmediately" }
                 .forEach { method ->
                     hooks++
-                    hook(method).intercept { chain ->
+                    around(method) { chain ->
                         val before = (chain.thisObject as? android.view.View)?.let(GlassPlaneFlight::lastState)
                         val result = chain.proceed()
                         runCatching {
@@ -190,7 +180,7 @@ internal object SoundbarModule {
                 .filter { it.parameterTypes.firstOrNull()?.name?.contains("State") == true }
                 .forEach { method ->
                     hooks++
-                    hook(method).intercept { chain ->
+                    around(method) { chain ->
                         val holder = chain.thisObject as? android.view.View
                         val before = holder?.let(GlassPlaneFlight::lastState)
                         val result = chain.proceed()
@@ -216,7 +206,7 @@ internal object SoundbarModule {
             drawableClass.declaredMethods.filter {
                 it.name == "draw" && it.parameterTypes.contentEquals(arrayOf(android.graphics.Canvas::class.java))
             }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     if (NativeSystemUiGlass.shouldHideFluidCloudStroke(null)) null else chain.proceed()
                 }
             }
@@ -234,7 +224,7 @@ internal object SoundbarModule {
             pageBgClass.declaredMethods.filter {
                 it.name == "setMultiLightParams" && it.parameterCount == 1
             }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val view = chain.thisObject as? android.view.View
                     if (NativeSystemUiGlass.shouldHideFluidCloudStroke(view?.context)) {
                         chain.proceed(arrayOf(emptyList<Any>()))
@@ -267,7 +257,7 @@ internal object SoundbarModule {
             cardOverlayClass.declaredMethods.filter {
                 it.name == "a" && it.parameterCount == 2
             }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val view = chain.thisObject as? android.view.View
                     if (NativeSystemUiGlass.shouldHideFluidCloudStroke(view?.context)) {
                         view?.visibility = android.view.View.GONE
@@ -289,7 +279,7 @@ internal object SoundbarModule {
                 (it.name == "onAttachedToWindow" && it.parameterCount == 0) ||
                     (it.name == "onConfigurationChanged" && it.parameterCount == 1)
             }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val result = chain.proceed()
                     (chain.thisObject as? android.view.View)?.let { cardBgView ->
                         runCatching {
@@ -308,7 +298,7 @@ internal object SoundbarModule {
             cardBgClass.declaredMethods.filter {
                 it.name == "draw" && it.parameterTypes.contentEquals(arrayOf(android.graphics.Canvas::class.java))
             }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     (chain.thisObject as? android.view.View)?.let { cardBgView ->
                         runCatching { NativeSystemUiGlass.syncFluidCardBlur(cardBgView) }
                             .onFailure { ModuleDebugLog.w("GlassSoundbar", "CardBackgroundView draw sync failed", it) }
@@ -319,7 +309,7 @@ internal object SoundbarModule {
             cardBgClass.declaredMethods.filter {
                 it.name == "onDetachedFromWindow" && it.parameterCount == 0
             }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     (chain.thisObject as? android.view.View)?.let { cardBgView ->
                         runCatching { NativeSystemUiGlass.detachFluidCardBlur(cardBgView) }
                     }
@@ -330,7 +320,7 @@ internal object SoundbarModule {
                 it.name == "setBlurRadiusFollowAlpha" && it.parameterCount == 1 &&
                     it.parameterTypes[0] == Float::class.javaPrimitiveType
             }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val cardBgView = chain.thisObject as? android.view.View
                     if (cardBgView != null && NativeSystemUiGlass.isFluidCardBlurActive(cardBgView)) {
                         val f = (chain.getArg(0) as Float).coerceIn(0f, 1f)
@@ -361,7 +351,7 @@ internal object SoundbarModule {
                 }
             }
             candidates.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val result = chain.proceed()
                     val targetView = chain.getArg(0) as? android.view.View
                     val vrm = chain.getArg(1)
@@ -389,7 +379,7 @@ internal object SoundbarModule {
             instantContainerClass.declaredMethods.filter {
                 it.name == "dispatchDraw" && it.parameterTypes.contentEquals(arrayOf(android.graphics.Canvas::class.java))
             }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val container = chain.thisObject
                     if (container != null) {
                         val fields = InstantContainerFieldScanner.resolve(container)
@@ -406,7 +396,7 @@ internal object SoundbarModule {
             instantContainerClass.declaredMethods.filter {
                 it.name == "onDetachedFromWindow" && it.parameterCount == 0
             }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val container = chain.thisObject
                     if (container != null) {
                         val targetView = InstantContainerFieldScanner.resolve(container)?.targetViewField
@@ -435,7 +425,7 @@ internal object SoundbarModule {
             baseDrawableClass.declaredMethods.filter {
                 it.name == "draw" && it.parameterTypes.contentEquals(arrayOf(android.graphics.Canvas::class.java))
             }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val drawable = chain.thisObject as? android.graphics.drawable.Drawable
                     val canvas = chain.getArg(0) as? android.graphics.Canvas
                     val handled = if (drawable != null && canvas != null) {
@@ -471,12 +461,12 @@ internal object SoundbarModule {
             val eventIndex = intercept.parameterTypes.indexOf(KeyEvent::class.java)
             val booleanResult = intercept.returnType == Boolean::class.javaPrimitiveType
             var loggingInitialized = false
-            hook(intercept).intercept { chain ->
+            around(intercept) { chain ->
                 // Native policy handles combinations, delays and consumed keys first.
                 val result = chain.proceed()
                 val event = chain.getArg(eventIndex) as KeyEvent
                 if (event.keyCode != KeyEvent.KEYCODE_VOLUME_UP && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN &&
-                    event.keyCode != KeyEvent.KEYCODE_VOLUME_MUTE) return@intercept result
+                    event.keyCode != KeyEvent.KEYCODE_VOLUME_MUTE) return@around result
                 runCatching {
                     if (!loggingInitialized) {
                         ModuleDebugLog.initialize(Reflect.field(chain.thisObject!!, "mContext") as Context)
@@ -499,7 +489,7 @@ internal object SoundbarModule {
             runCatching {
                 val show = Class.forName(GameMultiAppVolume.automaticShow, false, classLoader)
                 check(show.getDeclaredField("label").type == Int::class.javaPrimitiveType)
-                hook(show.getDeclaredMethod("invokeSuspend", Any::class.java)).intercept { chain ->
+                around(show.getDeclaredMethod("invokeSuspend", Any::class.java)) { chain ->
                     val seed: Any? = chain.getArg(0)
                     val suppress = runCatching { GameMultiAppVolume.shouldSuppress(chain.thisObject!!, seed) }
                         .onFailure { ModuleDebugLog.e("GlassSoundbar", "Game app-volume overlay check failed", it) }
@@ -518,7 +508,7 @@ internal object SoundbarModule {
                     when {
                         method.name in GameMultiAppVolume.disabledBooleanMethods &&
                             method.returnType == Boolean::class.javaPrimitiveType -> {
-                            hook(method).intercept { chain ->
+                            around(method) { chain ->
                                 val disable = runCatching { GameMultiAppVolume.shouldDisableNewVolumeBar() }
                                     .onFailure { ModuleDebugLog.e("GlassSoundbar", "Game volume bar gate check failed", it) }
                                     .getOrDefault(false)
@@ -528,7 +518,7 @@ internal object SoundbarModule {
                         }
                         method.name in GameMultiAppVolume.suppressedVoidMethods &&
                             method.returnType == Void.TYPE -> {
-                            hook(method).intercept { chain ->
+                            around(method) { chain ->
                                 val disable = runCatching { GameMultiAppVolume.shouldDisableNewVolumeBar() }
                                     .onFailure { ModuleDebugLog.e("GlassSoundbar", "Game volume bar intercept check failed", it) }
                                     .getOrDefault(false)
@@ -542,7 +532,7 @@ internal object SoundbarModule {
             }.onFailure { hookLog(Log.INFO, "GlassSoundbar", "Game new volume bar feature not present: ${it.message}") }
             runCatching {
                 val legacy = Class.forName(GameMultiAppVolume.legacyFeature, false, classLoader)
-                hook(legacy.getDeclaredMethod("onSystemVolumeChanged")).intercept { chain ->
+                around(legacy.getDeclaredMethod("onSystemVolumeChanged")) { chain ->
                     val suppress = runCatching { GameMultiAppVolume.shouldHideAutomaticMultiVolume() }
                         .onFailure { ModuleDebugLog.e("GlassSoundbar", "Legacy game multi-volume check failed", it) }
                         .getOrDefault(false)
@@ -561,7 +551,7 @@ internal object SoundbarModule {
                 start()
             }
             runCatching {
-                hook(LauncherBackdropBlur.method()).intercept { chain ->
+                around(LauncherBackdropBlur.method()) { chain ->
                     runCatching { chain.getArg(0)?.let(LauncherBackdropBlur::onParam) }
                         .onFailure { ModuleDebugLog.w("GlassSoundbar", "Launcher backdrop blur kept as it is", it) }
                     chain.proceed()
@@ -569,7 +559,7 @@ internal object SoundbarModule {
             }.onFailure { ModuleDebugLog.w("GlassSoundbar", "Launcher backdrop blur hook unavailable", it) }
             runCatching {
                 val scrim = Class.forName("com.android.launcher3.graphics.Scrim", false, classLoader)
-                hook(scrim.getDeclaredMethod("draw", android.graphics.Canvas::class.java)).intercept { chain ->
+                around(scrim.getDeclaredMethod("draw", android.graphics.Canvas::class.java)) { chain ->
                     val handled = runCatching {
                         RecentsBackdrop.drawScrim(chain.thisObject!!, chain.getArg(0) as android.graphics.Canvas)
                     }.onFailure { ModuleDebugLog.w("GlassSoundbar", "Overview scrim failed", it) }.getOrDefault(false)
@@ -583,7 +573,7 @@ internal object SoundbarModule {
                     "setBackgroundBlurRadius", android.view.SurfaceControl.Transaction::class.java,
                     android.view.SurfaceControl::class.java, Int::class.javaPrimitiveType, blurParam,
                 )
-                hook(setter).intercept { chain ->
+                around(setter) { chain ->
                     val stock = chain.getArg(2) as Int
                     val radius = RecentsBackdrop.transactionRadius(stock)
                     if (radius == stock) chain.proceed()
@@ -596,8 +586,7 @@ internal object SoundbarModule {
                 val depth = Class.forName(
                     "com.android.launcher3.uioverrides.states.OplusDepthController", false, classLoader,
                 )
-                hook(depth.getDeclaredMethod("setBlur", Float::class.javaPrimitiveType, Boolean::class.javaPrimitiveType))
-                    .intercept { chain ->
+                around(depth.getDeclaredMethod("setBlur", Float::class.javaPrimitiveType, Boolean::class.javaPrimitiveType)) { chain ->
                         val controller = chain.thisObject!!
                         val factor = runCatching { RecentsBackdrop.depthFactor(controller) }.getOrDefault(1f)
                         val staticBlur = runCatching {
@@ -623,7 +612,7 @@ internal object SoundbarModule {
                 layerBlurClass.declaredMethods.filter {
                     it.name == "draw" && it.parameterTypes.contentEquals(arrayOf(android.graphics.Canvas::class.java))
                 }.forEach { method ->
-                    hook(method).intercept { chain ->
+                    around(method) { chain ->
                         val drawable = chain.thisObject as? android.graphics.drawable.Drawable
                         val canvas = chain.getArg(0) as? android.graphics.Canvas
                         val handled = if (drawable != null && canvas != null) {
@@ -646,7 +635,7 @@ internal object SoundbarModule {
                 renderEffectClass.declaredMethods.filter {
                     it.name == "draw" && it.parameterTypes.contentEquals(arrayOf(android.graphics.Canvas::class.java))
                 }.forEach { method ->
-                    hook(method).intercept { chain ->
+                    around(method) { chain ->
                         val drawable = chain.thisObject as? android.graphics.drawable.Drawable
                         val canvas = chain.getArg(0) as? android.graphics.Canvas
                         val handled = if (drawable != null && canvas != null) {
@@ -665,7 +654,7 @@ internal object SoundbarModule {
                         it.parameterTypes[0] == android.graphics.RenderEffect::class.java &&
                         it.parameterTypes[1] == Int::class.javaPrimitiveType
                 }.forEach { method ->
-                    hook(method).intercept { chain ->
+                    around(method) { chain ->
                         val drawable = chain.thisObject as? android.graphics.drawable.Drawable
                         val incoming = chain.getArg(0) as? android.graphics.RenderEffect
                         val replacement = if (drawable != null && incoming != null) {
@@ -693,7 +682,7 @@ internal object SoundbarModule {
                         it.parameterTypes[0] == android.view.View::class.java &&
                         it.parameterTypes[1] == Float::class.javaPrimitiveType
                 }.forEach { method ->
-                    hook(method).intercept { chain ->
+                    around(method) { chain ->
                         val targetView = chain.getArg(0) as? android.view.View
                         val progress = chain.getArg(1) as? Float ?: 0f
                         val handled = if (targetView != null) {
@@ -716,7 +705,7 @@ internal object SoundbarModule {
                 categoryTabClass.declaredMethods.filter {
                     it.name == "getCustomBackgroundPaint" && it.parameterCount == 0
                 }.forEach { method ->
-                    hook(method).intercept { chain ->
+                    around(method) { chain ->
                         val tabView = chain.thisObject as? android.view.View
                         if (NativeLauncherGlass.isLauncherGlassEnabled(tabView?.context)) {
                             transparentPaintArray
@@ -733,7 +722,7 @@ internal object SoundbarModule {
                 segmentLayoutClass.declaredMethods.filter {
                     it.name == "onDraw" && it.parameterTypes.contentEquals(arrayOf(android.graphics.Canvas::class.java))
                 }.forEach { method ->
-                    hook(method).intercept { chain ->
+                    around(method) { chain ->
                         val tabView = chain.thisObject as? android.view.View
                         if (tabView != null && categoryTabClass.isInstance(tabView)) {
                             runCatching { NativeLauncherGlass.syncCategoryTabGlass(tabView) }
@@ -747,7 +736,7 @@ internal object SoundbarModule {
                         ((it.name == "setMaterialEffectEnabled" || it.name == "setIsDrawMaterialEffect") &&
                             it.parameterTypes.contentEquals(arrayOf(Boolean::class.javaPrimitiveType)))
                 }.forEach { method ->
-                    hook(method).intercept { chain ->
+                    around(method) { chain ->
                         val result = chain.proceed()
                         val tabView = chain.thisObject as? android.view.View
                         if (tabView != null && categoryTabClass.isInstance(tabView)) {
@@ -776,7 +765,7 @@ internal object SoundbarModule {
         runCatching {
             val dispatch = android.view.ViewGroup::class.java
                 .getDeclaredMethod("dispatchTouchEvent", android.view.MotionEvent::class.java)
-            hook(dispatch).intercept { chain ->
+            around(dispatch) { chain ->
                 runCatching {
                     GlassTouchEffects.onDispatch(
                         chain.thisObject as android.view.ViewGroup, chain.getArg(0) as android.view.MotionEvent,
@@ -805,7 +794,7 @@ internal object SoundbarModule {
             check(row.getDeclaredField("isMultiMediaVolume").type == Boolean::class.javaPrimitiveType)
             val visible = dialog.getDeclaredMethod("shouldBeVisibleH", row, row, Boolean::class.javaPrimitiveType)
             check(visible.returnType == Boolean::class.javaPrimitiveType)
-            hook(visible).intercept { chain ->
+            around(visible) { chain ->
                 val result = chain.proceed()
                 val hide = runCatching {
                     NativeMultiAppVolume.shouldHideRow(chain.thisObject!!, chain.getArg(0), chain.getArg(2) as Boolean)
@@ -826,7 +815,7 @@ internal object SoundbarModule {
             val filter = adapter.getDeclaredMethod("filterSideList")
             check(filter.returnType == Boolean::class.javaPrimitiveType)
             check(List::class.java.isAssignableFrom(adapter.getDeclaredField("sideShowList").type))
-            hook(filter).intercept { chain ->
+            around(filter) { chain ->
                 val result = chain.proceed()
                 val removed = runCatching { NativeMultiAppVolume.filterSideRows(chain.thisObject!!) }
                     .onFailure { ModuleDebugLog.e("GlassSoundbar", "App-volume side-list filter failed; keeping native rows", it) }
@@ -841,7 +830,7 @@ internal object SoundbarModule {
             check(adapter.getDeclaredField("panelShowList").type == java.util.ArrayList::class.java)
             val coldSelect = adapter.declaredMethods.filter { it.name == "switchToColdPanelExpand" && it.parameterCount == 1 }
             (listOf(select) + coldSelect).forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val owner = chain.thisObject!!
                     val selection = runCatching { NativePanelRows.prepare(owner) }
                         .onFailure { ModuleDebugLog.e("GlassSoundbar", "Call panel row selection unavailable; keeping native list", it) }
@@ -866,7 +855,7 @@ internal object SoundbarModule {
                 }
                 iconType = iconType.superclass
             }
-            hook(checkNotNull(draw) { "Animated icon draw entry missing" }).intercept { chain ->
+            around(checkNotNull(draw) { "Animated icon draw entry missing" }) { chain ->
                 NativeVolumeIconColors.draw(chain.thisObject as android.view.View,
                     chain.getArg(0) as android.graphics.Canvas) { chain.proceed() }
             }
@@ -874,7 +863,7 @@ internal object SoundbarModule {
             val updates = ability.declaredMethods.filter { it.name == "updateVolumeRowH" && it.parameterCount == 3 }
             check(updates.isNotEmpty()) { "Volume icon update entry missing" }
             updates.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val result = chain.proceed()
                     runCatching { NativeVolumeIconColors.update(chain.getArg(0)) }
                         .onFailure { ModuleDebugLog.e("GlassSoundbar", "Volume icon color update failed", it) }
@@ -889,7 +878,7 @@ internal object SoundbarModule {
             val stockRight = sideMethod.invoke(null) as Boolean
             var onRight = stockRight
             val layoutSides = java.util.WeakHashMap<Any, Boolean>()
-            hook(sideMethod).intercept { onRight }
+            around(sideMethod) { onRight }
             val type = Class.forName("com.oplus.systemui.volume.OplusVolumeDialogImpl", false, classLoader)
             val dialogHooks = type.declaredMethods.filter {
                 it.name == "showH" || it.name == "expandPanel" || it.name == "expandPanelFromExternal"
@@ -898,7 +887,7 @@ internal object SoundbarModule {
                 "Required native volume dialog hooks were not found"
             }
             dialogHooks.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val isExpand = method.name == "expandPanel" || method.name == "expandPanelFromExternal"
                     val directExternalExpand = method.name == "showH" && method.parameterCount >= 3 && chain.getArg(2) != null
                     var native: Any? = null
@@ -984,11 +973,11 @@ internal object SoundbarModule {
                 }
             }
             type.declaredMethods.filter { it.name == "startThickAnim" && it.parameterCount == 1 }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     if (chain.getArg(0) as Boolean) {
                         val context = Reflect.field(chain.thisObject!!, "mContext") as Context
                         val settings = PanelSettings.read(context)
-                        if (settings.enabled && !settings.autoThin) return@intercept null
+                        if (settings.enabled && !settings.autoThin) return@around null
                     }
                     chain.proceed()
                 }
@@ -998,7 +987,7 @@ internal object SoundbarModule {
             type.declaredMethods.filter {
                 it.name == "isNeedToShowToastUi" && it.parameterTypes.contentEquals(arrayOf(Int::class.javaPrimitiveType))
             }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val enabled = runCatching {
                         PanelSettings.read(Reflect.field(chain.thisObject!!, "mContext") as Context).enabled
                     }.onFailure { ModuleDebugLog.e("GlassSoundbar", "Alert-slider tip settings read failed", it) }
@@ -1007,7 +996,7 @@ internal object SoundbarModule {
                 }
             }
             type.declaredMethods.filter { it.name == "inRangeOfView" && it.parameterCount == 2 }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val stock = chain.proceed() as Boolean
                     if (stock) true else runCatching {
                         NativeActions.isActionHit(
@@ -1019,18 +1008,18 @@ internal object SoundbarModule {
             }
             val util = Class.forName("com.oplus.systemui.volume.utils.VolumeLayoutUtil", false, classLoader)
             util.declaredMethods.filter { it.name == "getVolumePanelWidth" }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     NativePanelLayout.activeRoot?.layoutParams?.width ?: chain.proceed()
                 }
             }
             val animator = Class.forName("com.oplus.systemui.volume.anim.VolumeItemAnimator", false, classLoader)
             animator.declaredMethods.filter { it.name == "getTranslationY" }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     if (NativePanelLayout.activeRoot != null) 0f else chain.proceed()
                 }
             }
             animator.declaredMethods.filter { it.name == "getEndX" }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     if (NativePanelLayout.activeRoot == null) {
                         chain.proceed()
                     } else {
@@ -1051,7 +1040,7 @@ internal object SoundbarModule {
             }
             val adapter = Class.forName("com.oplus.systemui.volume.VolumeListAdapter", false, classLoader)
             adapter.declaredMethods.filter { it.name == "onBindViewHolder" && !it.isBridge }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val result = chain.proceed()
                     runCatching {
                         val itemView = Reflect.field(chain.getArg(0), "itemView") as android.view.View
@@ -1074,7 +1063,7 @@ internal object SoundbarModule {
                 }
             }
             type.declaredMethods.filter { it.name in listOf("onStateChangedH", "onConnectionStateChanged", "onActiveDeviceChanged", "onBluetoothStateChanged") }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val result = chain.proceed()
                     runCatching {
                         val target = chain.thisObject!!
@@ -1097,7 +1086,7 @@ internal object SoundbarModule {
                 NativeSystemUiGlass.onPluginClassLoaderDiscovered = ::installSystemUiPluginHooks
                 installAccessoryHostsHook(view)
                 val platform = Class.forName("com.oplusos.systemui.common.blurability.platformblur.PlatformBlurDrawable", false, classLoader)
-                hook(platform.getDeclaredMethod("draw", android.graphics.Canvas::class.java)).intercept { chain ->
+                around(platform.getDeclaredMethod("draw", android.graphics.Canvas::class.java)) { chain ->
                     val actual = chain.thisObject as android.graphics.drawable.Drawable
                     val canvas = chain.getArg(0) as android.graphics.Canvas
                     val handled = runCatching {
@@ -1121,7 +1110,7 @@ internal object SoundbarModule {
                         it.name == "draw" && it.parameterCount == 2 &&
                             it.parameterTypes[0] == android.graphics.Canvas::class.java
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             runCatching {
                                 NativeSystemUiGlass.prepareNotification(
                                     chain.thisObject!!,
@@ -1136,7 +1125,7 @@ internal object SoundbarModule {
                             it.parameterCount == 0 &&
                             it.returnType == Int::class.javaPrimitiveType
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val suppress = runCatching {
                                 NativeSystemUiGlass.shouldSuppressStackedMask(chain.thisObject!!)
                             }.getOrDefault(false)
@@ -1157,7 +1146,7 @@ internal object SoundbarModule {
                             it.parameterTypes[0] == android.graphics.Canvas::class.java &&
                             it.parameterTypes[1] == android.graphics.Rect::class.java
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val suppress = runCatching {
                                 NativeSystemUiGlass.shouldSuppressStackedControl(chain.thisObject!!)
                             }.getOrDefault(false)
@@ -1177,7 +1166,7 @@ internal object SoundbarModule {
                             it.parameterCount == 1 &&
                             it.parameterTypes[0] == Int::class.javaPrimitiveType
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             runCatching {
                                 NativeSystemUiGlass.onStatusBarStateChanged(chain.getArg(0) as Int)
                             }
@@ -1197,7 +1186,7 @@ internal object SoundbarModule {
                             android.view.View::class.java.isAssignableFrom(it.parameterTypes[0]) &&
                             it.parameterTypes[1] == Boolean::class.javaPrimitiveType
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val targetView = chain.getArg(0) as? android.view.View
                             val isPinning = chain.getArg(1) as Boolean
                             val handled = targetView != null &&
@@ -1210,7 +1199,7 @@ internal object SoundbarModule {
                         it.name == "cancelBlurForHeadsUp" && it.parameterCount == 2 &&
                             android.view.View::class.java.isAssignableFrom(it.parameterTypes[0])
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val result = chain.proceed()
                             (chain.getArg(0) as? android.view.View)?.let { targetView ->
                                 NativeSystemUiGlass.onHeadsUpBlurCancelled(chain.thisObject!!, targetView)
@@ -1222,7 +1211,7 @@ internal object SoundbarModule {
                     viewBlurManagerClass.declaredMethods.filter {
                         it.name == "refreshHeadsUpMotionMixByProgress" && it.parameterCount == 2
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val result = chain.proceed()
                             runCatching {
                                 val proxy = chain.getArg(0) ?: return@runCatching
@@ -1241,7 +1230,7 @@ internal object SoundbarModule {
                         it.name == "applyColorTransition" && it.parameterCount == 3 &&
                             it.parameterTypes[2] == Float::class.javaPrimitiveType
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val result = chain.proceed()
                             runCatching {
                                 val row = chain.getArg(0) ?: return@runCatching
@@ -1265,7 +1254,7 @@ internal object SoundbarModule {
                         it.name == "pauseBlur" && it.parameterCount == 2 &&
                             it.parameterTypes[1] == Boolean::class.javaPrimitiveType
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             NativeSystemUiGlass.capturePlatformBlurManager(chain.thisObject)
                             val force = chain.getArg(1) as Boolean
                             if (!force && NativeSystemUiGlass.hasActiveFloatingPlatformBlur()) {
@@ -1279,7 +1268,7 @@ internal object SoundbarModule {
                     platformBlurMgrClass.declaredMethods.filter {
                         it.name == "updatePlatformBlurState" && it.parameterCount == 1
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             NativeSystemUiGlass.capturePlatformBlurManager(chain.thisObject)
                             val result = chain.proceed()
                             if (NativeSystemUiGlass.hasActiveFloatingPlatformBlur()) {
@@ -1292,7 +1281,7 @@ internal object SoundbarModule {
                         (it.name == "setPlatformBlurMode" && it.parameterCount == 1) ||
                             (it.name == "applyVolumeMotionFrequency" && it.parameterCount == 0)
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             NativeSystemUiGlass.capturePlatformBlurManager(chain.thisObject)
                             val result = chain.proceed()
                             if (NativeSystemUiGlass.hasActiveFloatingPlatformBlur() ||
@@ -1317,7 +1306,7 @@ internal object SoundbarModule {
                             (it.name == "setSeedlingPlugin" && it.parameterCount == 1) ||
                             (it.name == "getSeedlingPlugin" && it.parameterCount == 0)
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             if (method.parameterCount >= 1) {
                                 chain.getArg(0)?.javaClass?.classLoader?.let(::installSystemUiPluginHooks)
                             }
@@ -1340,7 +1329,7 @@ internal object SoundbarModule {
                         (it.name == "getBlurDrawable" && it.parameterCount == 1) ||
                             (it.name == "getStackBlurDrawable" && it.parameterCount == 2)
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val result = chain.proceed()
                             if (result is android.graphics.drawable.Drawable) {
                                 runCatching { NativeSystemUiGlass.registerPlatformBlur(chain.thisObject!!, result) }
@@ -1359,7 +1348,7 @@ internal object SoundbarModule {
                     scrimEx.declaredMethods.filter {
                         it.name == "updateBehindMixConfig" && it.parameterCount == 0
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val result = chain.proceed()
                             runCatching { NativeSystemUiGlass.onScrimBehindUpdated(chain.thisObject!!) }
                                 .onFailure { ModuleDebugLog.w("GlassSoundbar", "Scrim backdrop overlay sync failed", it) }
@@ -1378,7 +1367,7 @@ internal object SoundbarModule {
                         it.name == "setBlurAmount" && it.parameterCount == 2 &&
                             it.parameterTypes[0] == Float::class.javaPrimitiveType
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val result = chain.proceed()
                             runCatching {
                                 NativeSystemUiGlass.onScrimBlurAmount(
@@ -1400,7 +1389,7 @@ internal object SoundbarModule {
                     scrimViewClass.declaredMethods.filter {
                         it.name == "onDraw" && it.parameterTypes.contentEquals(arrayOf(android.graphics.Canvas::class.java))
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val view = chain.thisObject as android.view.View
                             val canvas = chain.getArg(0) as android.graphics.Canvas
                             val handled = runCatching {
@@ -1427,7 +1416,7 @@ internal object SoundbarModule {
                             it.parameterTypes[1] == android.graphics.Rect::class.java &&
                             it.parameterTypes[2] == Long::class.javaPrimitiveType
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val drawable = chain.getArg(0)
                             val rect = chain.getArg(1) as? android.graphics.Rect
                             if (drawable != null && rect != null) {
@@ -1448,7 +1437,7 @@ internal object SoundbarModule {
                     pinHolderClass.declaredMethods.filter {
                         it.name == "applyAllParams" && it.parameterCount == 2
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val result = chain.proceed()
                             val blurDrawable = chain.getArg(0) as? android.graphics.drawable.Drawable
                             if (blurDrawable != null) {
@@ -1471,7 +1460,7 @@ internal object SoundbarModule {
                             it.parameterTypes[0] == android.view.View::class.java &&
                             it.parameterTypes[1] == android.graphics.Canvas::class.java
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val host = chain.getArg(0) as? android.view.View
                             if (host != null) {
                                 runCatching { NativeSystemUiGlass.prepareLockscreenCapsule(chain.thisObject!!, host) }
@@ -1491,7 +1480,7 @@ internal object SoundbarModule {
                     capsuleStrokeViewClass.declaredMethods.filter {
                         it.name == "onDraw" && it.parameterTypes.contentEquals(arrayOf(android.graphics.Canvas::class.java))
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val view = chain.thisObject as? android.view.View
                             if (NativeSystemUiGlass.shouldHideLockscreenStroke(view?.context)) null else chain.proceed()
                         }
@@ -1508,7 +1497,7 @@ internal object SoundbarModule {
                         it.name == "showView" && it.parameterCount >= 1 &&
                             android.view.View::class.java.isAssignableFrom(it.parameterTypes[0])
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val targetView = chain.getArg(0) as? android.view.View
                             if (targetView != null) {
                                 discoverPluginClassLoaderInSubtree(targetView)
@@ -1529,7 +1518,7 @@ internal object SoundbarModule {
                             android.view.View::class.java.isAssignableFrom(it.parameterTypes[0])) ||
                             (it.name == "onAttachedToWindow" && it.parameterCount == 0)
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             if (method.name == "setNewSeedlingView") {
                                 (chain.getArg(0) as? android.view.View)?.let { discoverPluginClassLoaderInSubtree(it) }
                                 chain.proceed()
@@ -1554,7 +1543,7 @@ internal object SoundbarModule {
                             it.parameterTypes[1] == android.graphics.Canvas::class.java &&
                             it.returnType == Void.TYPE
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val row = chain.getArg(0) as? android.view.View
                             if (row != null && customRowClass.isInstance(row) &&
                                 NativeSystemUiGlass.shouldHideStrokeForView(row)
@@ -1572,7 +1561,7 @@ internal object SoundbarModule {
                         it.name == "access\$updateButton" && it.parameterCount >= 3 &&
                             android.widget.ImageView::class.java.isAssignableFrom(it.parameterTypes[2])
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val button = chain.getArg(2) as? android.view.View
                             if (button != null) {
                                 installBaseDrawableDrawHook(button.javaClass.classLoader)
@@ -1583,7 +1572,7 @@ internal object SoundbarModule {
                     bottomAreaBinder.declaredMethods.filter {
                         it.name == "bind" && it.parameterCount >= 5
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val result = chain.proceed()
                             val styleController = chain.getArg(4)
                             if (styleController != null) {
@@ -1610,7 +1599,7 @@ internal object SoundbarModule {
                             (it.name == "setAlpha" && it.parameterCount == 1) ||
                             (it.name == "setInnerAlpha" && it.parameterCount == 1)
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val result = chain.proceed()
                             if (hookedClockLoaders.isEmpty()) {
                                 val clockRoot = chain.thisObject as? android.view.View
@@ -1632,7 +1621,7 @@ internal object SoundbarModule {
                     strokeClass.declaredMethods.filter {
                         it.name == "draw" && it.parameterTypes.contentEquals(arrayOf(android.graphics.Canvas::class.java))
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val proxy = runCatching { Reflect.call(chain.thisObject!!, "getViewBlurProxy") }.getOrNull()
                             val host = runCatching { proxy?.let { Reflect.call(it, "getView") as? android.view.View } }.getOrNull()
                             val hasStrokeProxy = runCatching { Reflect.field(chain.thisObject!!, "strokeShaderProxy") != null }.getOrDefault(false)
@@ -1657,7 +1646,7 @@ internal object SoundbarModule {
                             (it.name == "access\$drawInternal" && it.parameterCount >= 3 &&
                                 it.parameterTypes[1] == android.view.View::class.java)
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val viewArgIdx = if (method.name == "access\$drawInternal") 1 else 0
                             val view = chain.getArg(viewArgIdx) as? android.view.View
                             if (NativeSystemUiGlass.shouldHideStrokeForView(view)) null else chain.proceed()
@@ -1674,7 +1663,7 @@ internal object SoundbarModule {
                     shadowEdgeClass.declaredMethods.filter {
                         it.name == "draw" && it.parameterTypes.contentEquals(arrayOf(android.graphics.Canvas::class.java))
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val drawable = chain.thisObject as? android.graphics.drawable.Drawable
                             val host = drawable?.callback as? android.view.View
                             val isVolume = host != null && host.javaClass.name.startsWith("com.oplus.systemui.volume.")
@@ -1694,7 +1683,7 @@ internal object SoundbarModule {
                         it.name == "isShadowEdgeEnabled" && it.parameterCount == 1 &&
                             it.returnType == Boolean::class.javaPrimitiveType
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val ctx = chain.getArg(0) as? Context
                             if (NativeSystemUiGlass.shouldHideNotificationStroke(ctx)) false else chain.proceed()
                         }
@@ -1710,7 +1699,7 @@ internal object SoundbarModule {
                     couiSpotLightClass.declaredMethods.filter {
                         it.name == "draw" && it.parameterTypes.contentEquals(arrayOf(android.graphics.Canvas::class.java))
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val drawable = chain.thisObject as? android.graphics.drawable.Drawable
                             // The light can sit inside another drawable of the tile.
                             var owner: Any? = drawable?.callback
@@ -1744,7 +1733,7 @@ internal object SoundbarModule {
                             it.name == "updateGradientStrokeLineParamsForNotificationSize" ||
                             it.name == "updateInnerShadowParamsForNotificationSize"
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val hide = if (method.name == "applyAodProgressToCapsule" ||
                                 method.name.startsWith("getKeyguardStacking")
                             ) {
@@ -1772,14 +1761,14 @@ internal object SoundbarModule {
                         it.name == "applyShadowAndOutlineLight" && it.parameterCount == 2 &&
                             it.parameterTypes[0] == Int::class.javaPrimitiveType
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val color = chain.getArg(0) as Int
                             runCatching { NativeSystemUiGlass.onMediaCoverColor(color) }
                             chain.proceed()
                         }
                     }
                     mediaBgClass.declaredMethods.filter { it.name.startsWith("clearLight") }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             runCatching { NativeSystemUiGlass.onMediaCoverCleared() }
                             chain.proceed()
                         }
@@ -1792,7 +1781,7 @@ internal object SoundbarModule {
                     multiLightClass.declaredMethods.filter {
                         it.name == "draw" && it.parameterTypes.contentEquals(arrayOf(android.graphics.Canvas::class.java))
                     }.forEach { method ->
-                        hook(method).intercept { chain ->
+                        around(method) { chain ->
                             val ctx = runCatching { Reflect.field(chain.thisObject!!, "context") as? Context }.getOrNull()
                                 ?: runCatching {
                                     val activityThread = Class.forName("android.app.ActivityThread")
@@ -1806,14 +1795,14 @@ internal object SoundbarModule {
                 val button = Class.forName("com.oplus.systemui.volume.view.OplusVolumeSideAccessoryButton", false, classLoader)
                 // These icons keep QS animation colors and the active DND tint.
                 // Let the native control own touch/light, but only stock icons use its tint writer.
-                hook(button.getDeclaredMethod("refreshIconTintForPlatformBlur")).intercept { chain ->
+                around(button.getDeclaredMethod("refreshIconTintForPlatformBlur")) { chain ->
                     if (NativeActions.isAddedNativeButton(chain.thisObject)) null else chain.proceed()
                 }
                 view.declaredMethods.filter {
                     it.name == "refreshVolumeSpotLightType" || it.name == "access\$refreshVolumeSpotLight" ||
                         it.name == "access\$refreshVolumeBlurLight"
                 }.forEach { method ->
-                    hook(method).intercept { chain ->
+                    around(method) { chain ->
                         val result = chain.proceed()
                         runCatching {
                             val native = if (java.lang.reflect.Modifier.isStatic(method.modifiers)) chain.getArg(0) else chain.thisObject!!
@@ -1828,7 +1817,7 @@ internal object SoundbarModule {
                         it.name == "writeProgressPlatform" || it.name == "writeSideAccessoryPlatform" ||
                         it.name == "writeSettingsPlatform"
                 }.forEach { method ->
-                    hook(method).intercept { chain ->
+                    around(method) { chain ->
                         val result = chain.proceed()
                         runCatching { NativePanelLayout.restoreMaterialAfterNativeRefresh(chain.getArg(0)) }
                             .onFailure { ModuleDebugLog.e("GlassSoundbar", "Panel material restore after native refresh failed", it) }
@@ -1840,7 +1829,7 @@ internal object SoundbarModule {
                     (it.name == "ensureProgressPlatformBlur" || it.name == "assignProgressPlatformBlur") &&
                         it.parameterCount == 0
                 }.forEach { method ->
-                    hook(method).intercept { chain ->
+                    around(method) { chain ->
                         val result = chain.proceed()
                         runCatching {
                             val seekBar = chain.thisObject as android.view.View
@@ -1864,7 +1853,7 @@ internal object SoundbarModule {
                     it.name == "onDraw" && it.parameterTypes.contentEquals(arrayOf(android.graphics.Canvas::class.java))
                 }
                 if (drawMethod != null) {
-                    hook(drawMethod).intercept { chain ->
+                    around(drawMethod) { chain ->
                         val result = chain.proceed()
                         runCatching {
                             val seekBar = chain.thisObject as android.view.View
@@ -1888,7 +1877,7 @@ internal object SoundbarModule {
                     it.name == "onDraw" && it.parameterTypes.contentEquals(arrayOf(android.graphics.Canvas::class.java))
                 }
                 if (drawMethod != null) {
-                    hook(drawMethod).intercept { chain ->
+                    around(drawMethod) { chain ->
                         val seekBar = chain.thisObject as? android.view.View
                         val canvas = chain.getArg(0) as? android.graphics.Canvas
                         if (seekBar == null || canvas == null) {
@@ -1929,7 +1918,7 @@ internal object SoundbarModule {
                 quickEntrance.declaredMethods.filter {
                     it.name in targetNames || it.name.startsWith("updateVisibility")
                 }.forEach { method ->
-                    hook(method).intercept { chain ->
+                    around(method) { chain ->
                         val result = chain.proceed()
                         runCatching {
                             chain.thisObject?.let(NativeControlCenterHeader::syncQuickEntrance)
@@ -1952,7 +1941,7 @@ internal object SoundbarModule {
                     "updateActionViews",
                 )
                 qsFooter.declaredMethods.filter { it.name in targetNames }.forEach { method ->
-                    hook(method).intercept { chain ->
+                    around(method) { chain ->
                         val result = chain.proceed()
                         runCatching {
                             (chain.thisObject as? android.view.View)?.let(NativeControlCenterHeader::syncFooter)
@@ -1963,7 +1952,7 @@ internal object SoundbarModule {
             }.onFailure { ModuleDebugLog.w("GlassSoundbar", "QS footer hook unavailable", it) }
             val blurDrawable = Class.forName("com.oplusos.systemui.common.blurability.drawable.AutoBlurDrawable", false, classLoader)
             blurDrawable.declaredMethods.filter { it.name == "draw" && it.parameterCount == 1 }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val background = chain.thisObject as android.graphics.drawable.Drawable
                     val canvas = chain.getArg(0) as android.graphics.Canvas
                     runCatching { NativeSystemUiGlass.prepareAutoBlur(background) }
@@ -1977,7 +1966,7 @@ internal object SoundbarModule {
                 }
             }
             view.declaredMethods.filter { it.name == "showOrHideAnimation" }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val result = chain.proceed()
                     runCatching {
                         val native = chain.thisObject!!
@@ -1995,7 +1984,7 @@ internal object SoundbarModule {
                 }
             }
             view.declaredMethods.filter { it.name == "initDialog" }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val native = chain.thisObject!!
                     val settings = PanelSettings.read(Reflect.field(native, "context") as Context)
                     onRight = if (settings.enabled) !settings.leftSide else stockRight
@@ -2014,7 +2003,7 @@ internal object SoundbarModule {
                 }
             }
             view.declaredMethods.filter { it.name == "updateAppVolumeAdjust" }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val native = chain.thisObject!!
                     val collapsed = NativePanelLayout.activeNative !== native
                     // The ROM recalculates its own landscape length here. Start from
@@ -2034,7 +2023,7 @@ internal object SoundbarModule {
                 classLoader
             )
             insetsListener.declaredMethods.filter { it.name == "onComputeInternalInsets" && it.parameterCount == 1 }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     val result = chain.proceed()
                     runCatching {
                         val owner = Reflect.field(chain.thisObject!!, "this\$0") ?: return@runCatching
@@ -2045,14 +2034,14 @@ internal object SoundbarModule {
                 }
             }
             view.declaredMethods.filter { it.name == "showSliderVolume" }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     runCatching { NativeActions.setWindowTouchThrough(chain.thisObject!!, false) }
                         .onFailure { ModuleDebugLog.e("GlassSoundbar", "Window touch restore failed", it) }
                     chain.proceed()
                 }
             }
             view.declaredMethods.filter { it.name == "dismissH" }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     runCatching {
                         val native = chain.thisObject!!
                         val root = Reflect.field(native, "mDialogView") as android.view.View
@@ -2066,7 +2055,7 @@ internal object SoundbarModule {
                 }
             }
             view.declaredMethods.filter { it.name == "doAfterHide" }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     runCatching {
                         val native = chain.thisObject!!
                         (Reflect.field(native, "mDialogView") as? android.view.View)?.let(NativePanelMotion::cancel)
@@ -2082,13 +2071,13 @@ internal object SoundbarModule {
                 }
             }
             view.declaredMethods.filter { it.name == "setExpandSuperVolumeAnim" }.forEach { method ->
-                hook(method).intercept { chain ->
+                around(method) { chain ->
                     if (NativePanelLayout.activeNative === chain.thisObject) null else chain.proceed()
                 }
             }
             runCatching {
                 view.declaredMethods.filter { it.name == "watchPanelExpandCompletion" && it.parameterCount == 0 }.forEach { method ->
-                    hook(method).intercept { chain ->
+                    around(method) { chain ->
                         val result = chain.proceed()
                         runCatching {
                             val native = chain.thisObject!!
@@ -2204,7 +2193,7 @@ internal object SoundbarModule {
                 }.getOrNull()
             } ?: error("Native side accessory host contract missing")
             val (method, owner) = hosts
-            hook(method).intercept { chain ->
+            around(method) { chain ->
                 @Suppress("UNCHECKED_CAST")
                 val stock = chain.proceed() as List<android.view.View>
                 runCatching {

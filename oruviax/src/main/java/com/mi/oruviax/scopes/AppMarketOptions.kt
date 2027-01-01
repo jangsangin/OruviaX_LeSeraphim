@@ -2,7 +2,6 @@ package com.mi.oruviax.scopes
 
 import android.app.Activity
 import com.mi.oruviax.launcher.icons.methodsNamed
-import com.mi.oruviax.seraphim.compat.ModernReflect
 import java.util.Locale
 
 // Names of the current market build. Its obfuscator uses Greek and Armenian letters.
@@ -47,7 +46,7 @@ internal fun marketManagementPage(classNames: Sequence<String>) = classNames.any
         simple in setOf("DownloadManageFragment", "DownloadManageActivity", "DownloadListAdapter")
 }
 
-private fun read(owner: Any?, getter: String): Any? = owner?.let { runCatching { ModernReflect.callMethod(it, getter) }.getOrNull() }
+private fun read(owner: Any?, getter: String): Any? = owner?.let { runCatching { HostReflect.callMethod(it, getter) }.getOrNull() }
 
 private fun promoted(card: Any?, kind: MarketCards) = kind.matches((read(card, "getCode") as? Number)?.toInt(),
     (read(card, "getKey") as? Number)?.toInt(), read(card, "getTitle") as? String)
@@ -64,7 +63,7 @@ private fun AppHost.filterLayer(layer: Any?, where: String, remove: (Any?) -> Bo
     for (part in listOf(layer, read(layer, "getViewFoot"))) {
         val cards = read(part, "getCards") as? List<*> ?: continue
         val kept = filter(cards, where, remove)
-        if (kept !== cards) ModernReflect.callMethod(part, "setCards", kept)
+        if (kept !== cards) HostReflect.callMethod(part, "setCards", kept)
     }
 }
 
@@ -97,7 +96,7 @@ internal fun AppHost.marketOptions() {
         guarded(submit, clean) { call ->
             // The first card is the account and service header.
             val cards = read(call.getArg(0), "getCards") as? List<*>
-            if (cards != null && cards.size > 1) ModernReflect.callMethod(call.getArg(0), "setCards", ArrayList(cards.take(1)))
+            if (cards != null && cards.size > 1) HostReflect.callMethod(call.getArg(0), "setCards", ArrayList(cards.take(1)))
             call.proceed()
         }
     }
@@ -239,8 +238,8 @@ private fun AppHost.regionSwitch() {
     val checker = require(REGION_CHECKER)
     val result = require(REGION + "c")
     fun allow(answer: Any, message: String): Any = answer.also {
-        ModernReflect.callMethod(it, SET_CODE, 0)
-        ModernReflect.callMethod(it, SET_MESSAGE, message)
+        HostReflect.callMethod(it, SET_CODE, 0)
+        HostReflect.callMethod(it, SET_MESSAGE, message)
     }
     bind("market region check") {
         val checks = checker.methodsNamed("\u0560").also { check(it.isNotEmpty()) }
@@ -248,7 +247,7 @@ private fun AppHost.regionSwitch() {
             val region = marketRegion(call.args.firstOrNull() as? String)
             if (region == null) call.proceed() else {
                 note("allowed switch to $region")
-                allow(ModernReflect.newInstance(result), "success")
+                allow(HostReflect.newInstance(result), "success")
             }
         }
     }
@@ -271,16 +270,16 @@ private fun AppHost.regionSwitch() {
             val activity = call.thisObject as? Activity ?: return@after
             val target = activity.intent?.getStringExtra("targetRegion")?.trim().orEmpty()
             if (!enabled(option) || target.isEmpty()) return@after
-            val runtime = checkNotNull(ModernReflect.callStaticMethod(runtimeType, "\u052b"))
-            val regions = ModernReflect.getObjectField(runtime, "\u0529") as? Map<*, *>
+            val runtime = checkNotNull(HostReflect.callStaticMethod(runtimeType, "\u052b"))
+            val regions = HostReflect.getObjectField(runtime, "\u0529") as? Map<*, *>
             val code = checkNotNull(marketRegion(regions?.entries?.firstOrNull { it.value?.toString() == target }?.key))
-            val original = runCatching { ModernReflect.callStaticMethod(checker, "\u058f", activity) as? String }.getOrNull().orEmpty()
-            val answer = allow(ModernReflect.newInstance(result), "User selected region")
-            ModernReflect.callMethod(answer, "\u0560", hashMapOf("selectedRegionCode" to code,
+            val original = runCatching { HostReflect.callStaticMethod(checker, "\u058f", activity) as? String }.getOrNull().orEmpty()
+            val answer = allow(HostReflect.newInstance(result), "User selected region")
+            HostReflect.callMethod(answer, "\u0560", hashMapOf("selectedRegionCode" to code,
                 "selectedRegionName" to target, "originalRegion" to original))
-            ModernReflect.callMethod(runtime, "\u052e", answer)
-            ModernReflect.callStaticMethod(manager, "\u0528")
-            ModernReflect.callMethod(runtime, "\u0528")
+            HostReflect.callMethod(runtime, "\u052e", answer)
+            HostReflect.callStaticMethod(manager, "\u0528")
+            HostReflect.callMethod(runtime, "\u0528")
             note("continued a rejected switch to $code")
         }
     }

@@ -12,7 +12,6 @@ import android.os.Parcel
 import android.os.SystemClock
 import android.provider.Settings
 import com.mi.oruviax.launcher.icons.methodsNamed
-import com.mi.oruviax.seraphim.compat.ModernReflect
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 
@@ -57,7 +56,7 @@ internal class AssistantSessions(private val app: AppHost) {
         }
     }
 
-    private fun read(owner: Any?, name: String): Any? = owner?.let { runCatching { ModernReflect.getObjectField(it, name) }.getOrNull() }
+    private fun read(owner: Any?, name: String): Any? = owner?.let { runCatching { HostReflect.getObjectField(it, name) }.getOrNull() }
     private fun component(stub: Any?) = read(read(stub, "mImpl"), "mComponent") as? ComponentName
     private fun activeToken(stub: Any?) = stub?.let { synchronized(it) { read(read(read(it, "mImpl"), "mActiveSession"), "mToken") } }
     private fun wanted(source: Int) = source == FROM_POWER && app.enabled(Option.AssistantPower) ||
@@ -79,7 +78,7 @@ internal class AssistantSessions(private val app: AppHost) {
         val stub = read(impl, "mServiceStub") ?: return
         synchronized(stub) {
             val token = read(read(impl, "mActiveSession"), "mToken") as? IBinder ?: return
-            ModernReflect.callMethod(impl, "finishLocked", token, false)
+            HostReflect.callMethod(impl, "finishLocked", token, false)
         }
     }
 
@@ -112,7 +111,7 @@ internal class AssistantSessions(private val app: AppHost) {
     private fun selected(attempt: Attempt) = runCatching {
         synchronized(attempt.stub) {
             val context = read(read(attempt.stub, "mImpl"), "mContext") as Context
-            val chosen = ModernReflect.callStaticMethod(Settings.Secure::class.java, "getStringForUser",
+            val chosen = HostReflect.callStaticMethod(Settings.Secure::class.java, "getStringForUser",
                 context.contentResolver, AssistantChoice.SERVICE, attempt.user) as? String
             wanted(attempt.source) && read(attempt.stub, "mCurUser") == attempt.user && component(attempt.stub) == attempt.service &&
                 chosen?.let(ComponentName::unflattenFromString) == attempt.service && read(attempt.stub, "mTemporarilyDisabled") != true
@@ -123,7 +122,7 @@ internal class AssistantSessions(private val app: AppHost) {
         if (!selected(attempt)) return
         pending = attempt
         app.note("assistant did not answer, connecting again")
-        asCaller { synchronized(attempt.stub) { ModernReflect.callMethod(attempt.stub, "switchImplementationIfNeeded", true) } }
+        asCaller { synchronized(attempt.stub) { HostReflect.callMethod(attempt.stub, "switchImplementationIfNeeded", true) } }
             .onFailure { app.note("assistant connection failed", it); pending = null }
             .onSuccess { retry(attempt, SystemClock.uptimeMillis() + BIND_TIMEOUT) }
     }

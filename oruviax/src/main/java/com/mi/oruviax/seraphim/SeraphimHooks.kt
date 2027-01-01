@@ -2,15 +2,13 @@ package com.mi.oruviax.seraphim
 
 import android.content.SharedPreferences
 import com.mi.oruviax.diagnostics.DiagnosticData
-import com.mi.oruviax.diagnostics.FeatureProbe
 import com.mi.oruviax.launcher.LAUNCHER_GROUP
 import com.mi.oruviax.launcher.LAUNCHER_PACKAGE
 import com.mi.oruviax.launcher.LIBRARY_KEY
 import com.mi.oruviax.scopes.Hosts
 import com.mi.oruviax.seraphim.addon.SettingsAddonHost
-import com.mi.oruviax.seraphim.compat.HookConfigSnapshot
-import com.mi.oruviax.seraphim.compat.ModernHookRuntime
 import com.mi.oruviax.seraphim.controlcentre.ControlCentreModule
+import com.mi.oruviax.seraphim.launcher.DockSearch
 import com.mi.oruviax.seraphim.launcher.LandscapeWallpaperHooker
 import com.mi.oruviax.seraphim.launcher.LauncherCategoryPageHooker
 import com.mi.oruviax.seraphim.launcher.LauncherDexResolver
@@ -24,7 +22,7 @@ import com.mi.oruviax.seraphim.launcher.LauncherSearchReturnAnimation
 import com.mi.oruviax.seraphim.launcher.LauncherStatusBarHandoffHooker
 import com.mi.oruviax.seraphim.oled.OledBlackHooker
 import com.mi.oruviax.seraphim.refresh.RefreshRateIdleHooker
-import com.mi.oruviax.seraphim.refresh.SettingsRefreshRateHooker
+import com.mi.oruviax.seraphim.refresh.refreshRateMenu
 import dev.glass.soundbar.SoundbarModule
 import io.github.libxposed.api.XposedInterface
 
@@ -35,79 +33,61 @@ internal fun ownsLibrary(api: XposedInterface): Boolean = runCatching {
 
 /** Entry for the features of this fork. Upstream code only calls this one function per host. */
 internal fun installSeraphim(api: XposedInterface, host: String, process: String?, loader: ClassLoader, apk: String? = null) {
-    ModernHookRuntime.attach(api)
-    if (host == Hosts.SafeCenter) attempt("Accessibility warning") { SafeCenterAccessibilityGuard.hook(loader) }
-    val settings = ModernHookRuntime.remotePreferences(SERAPHIM_GROUP) ?: return
-    HookConfigSnapshot.attach(settings)
-    // The features below follow their own switches while the host runs.
+    HookLog.attach(api)
+    val settings = runCatching { api.getRemotePreferences(SERAPHIM_GROUP) }
+        .onFailure { HookLog.w("Seraphim", "Preferences unavailable: $SERAPHIM_GROUP", it) }.getOrNull() ?: return
+    if (host == Hosts.Ui || host == LAUNCHER_PACKAGE) DiagnosticData.track(SERAPHIM_GROUP, settings)
+    val app = SeraphimHost(api, loader, host, settings, apk).also { it.attach() }
     when (host) {
         Hosts.Ui -> {
-            DiagnosticData.track(SERAPHIM_GROUP, settings)
-            feature(SeraphimKeys.ControlCentre) { installControlCentre(loader, settings) }
-            attempt("Glass") { SoundbarModule.install(host, loader) }
-            attempt("Landscape wallpaper") { LandscapeWallpaperHooker.hook(loader) }
-            attempt("Launcher status bar") { LauncherStatusBarHandoffHooker.hook(loader) }
+            app.controlCentre(settings)
+            app.follow("Glass") { SoundbarModule.follow(app) }
+            app.feature("Landscape wallpaper", SeraphimKeys.HomeRotation) { LandscapeWallpaperHooker.install(this) }
+            app.follow("Launcher status bar") { LauncherStatusBarHandoffHooker.follow(app) }
         }
         Hosts.System -> {
-            attempt("Glass") { SoundbarModule.installSystemServer(loader) }
-            attempt("165 Hz idle") { RefreshRateIdleHooker.observe(loader) }
+            app.feature("Glass", SeraphimKeys.Glass) { SoundbarModule.installSystemServer(this) }
+            app.follow("165 Hz idle") { RefreshRateIdleHooker.follow(app) }
         }
         Hosts.Settings -> {
-            attempt("Refresh rate menu") { SettingsRefreshRateHooker.hook(loader) }
-            attempt("Settings add-on") {
-                SystemUiHookActivation.installReversible("settings:addon", setOf(SeraphimKeys.SettingsAddon.key),
-                    enabled = { HookConfigSnapshot.boolean(SeraphimKeys.SettingsAddon.key, false) == true }) { SettingsAddonHost.hook(loader) }
-            }
+            app.follow("Refresh rate menu") { app.refreshRateMenu() }
+            app.group("Settings add-on", SeraphimKeys.SettingsAddon) { SettingsAddonHost.install(this) }
         }
         LAUNCHER_PACKAGE -> {
-            DiagnosticData.track(SERAPHIM_GROUP, settings)
-            installLauncher(api, loader, checkNotNull(apk))
-            attempt("Glass") { SoundbarModule.install(host, loader) }
+            app.follow("Launcher") {
+                LauncherDexResolver.bind(app.sourceApk)
+                LauncherDexResolver.shared { app.launcher() }
+            }
+            app.follow("Glass") { SoundbarModule.follow(app) }
         }
-        Hosts.Game -> attempt("Glass") { SoundbarModule.install(host, loader) }
-        Hosts.Notifications -> attempt("Number badges") {
-            LauncherNumberBadgeHooker.hookNotificationManager(loader, checkNotNull(apk))
-        }
+        Hosts.Game -> app.follow("Glass") { SoundbarModule.follow(app) }
+        Hosts.Notifications -> app.follow("Number badges") { LauncherNumberBadgeHooker.followNotificationManager(app) }
+        Hosts.SafeCenter -> app.feature("Accessibility warning") { SafeCenterAccessibilityGuard.install(this) }
     }
-    if (process != null) attempt("OLED black") { OledBlackHooker.hook(host, process, loader) }
+    if (process != null) app.follow("OLED black") { OledBlackHooker.follow(app, process) }
 }
 
-private fun installLauncher(api: XposedInterface, loader: ClassLoader, apk: String) {
-    LauncherDexResolver.bind(apk)
-    LauncherDexResolver.shared { installLauncherFeatures(api, loader) }
-}
-
-private fun installLauncherFeatures(api: XposedInterface, loader: ClassLoader) {
-    attempt("Home rotation") { LauncherHomeRotation.install(loader) }
-    attempt("Landscape app motion") { LauncherLandscapeAppMotion.hook(loader) }
-    attempt("Landscape drawer search") { LauncherLandscapeDrawerSearch.hook(loader) }
+private fun SeraphimHost.launcher() {
+    DockSearch.read(api)
+    feature("Home rotation", SeraphimKeys.HomeRotation) { LauncherHomeRotation.install(this) }
+    LauncherLandscapeAppMotion.follow(this)
+    LauncherLandscapeDrawerSearch.follow(this)
     // With upstream's library in this process, a change of the switch waits for a launcher restart.
     val upstream = runCatching { api.getRemotePreferences(LAUNCHER_GROUP).getBoolean(LIBRARY_KEY, false) }.getOrDefault(false)
-    if (ownsLibrary(api) || !upstream) attempt("App library") { LauncherCategoryPageHooker.hook(loader) }
-    attempt("Free folder") { LauncherFreeFolder.hook(loader) }
-    attempt("Number badges") { LauncherNumberBadgeHooker.hookLauncher(loader) }
-    attempt("HyperOS motion") { LauncherHyperMotionHooker.hook(loader) }
-    attempt("Search return animation") { LauncherSearchReturnAnimation.hook(loader) }
+    if (ownsLibrary(api) || !upstream) LauncherCategoryPageHooker.follow(this)
+    LauncherFreeFolder.follow(this)
+    LauncherNumberBadgeHooker.followLauncher(this)
+    LauncherHyperMotionHooker.follow(this)
+    feature("Search return animation") { LauncherSearchReturnAnimation.install(this) }
 }
 
-private fun attempt(name: String, install: () -> Unit) {
+/** What prepares a live group may fail as well, and must not stop the next feature or the host. */
+private fun SeraphimHost.follow(name: String, prepare: () -> Unit) {
     try {
-        install()
+        prepare()
     } catch (failure: Throwable) {
         DiagnosticData.failure(name, failure)
         HookLog.w("Seraphim", "$name unavailable", failure)
-    }
-}
-
-/** One feature's failure is logged and must not stop the next feature or the host. */
-private fun feature(key: SeraphimFlag, install: () -> Unit) {
-    val settings = ModernHookRuntime.remotePreferences(SERAPHIM_GROUP) ?: return
-    if (!key.read(settings.all)) return
-    try {
-        FeatureProbe.record(key.key, install = install)
-    } catch (failure: Throwable) {
-        DiagnosticData.failure(key.key, failure)
-        HookLog.w("Seraphim", "${key.key} unavailable", failure)
     }
 }
 
@@ -116,10 +96,12 @@ private fun feature(key: SeraphimFlag, install: () -> Unit) {
  * pencil menu. Installed only when the switch is on at SystemUI start. Turning it off later returns
  * the panel to the stock layout right away.
  */
-private fun installControlCentre(loader: ClassLoader, settings: SharedPreferences) {
-    val error = ControlCentreModule(settings).install(loader)
-    if (error != null) HookLog.w("ControlCentreGrid", "Control Centre grid unavailable: $error")
-    else HookLog.i("ControlCentreGrid", "Control Centre grid installed")
-    runCatching { DeviceSpaceIconSizeGuard.hook() }
-        .onFailure { HookLog.w("DeviceIconSize", "Device icon size guard unavailable", it) }
+private fun SeraphimHost.controlCentre(settings: SharedPreferences) {
+    if (!enabled(SeraphimKeys.ControlCentre)) return
+    feature("Control Centre grid", SeraphimKeys.ControlCentre) {
+        val error = ControlCentreModule(this, settings).install(loader)
+        if (error != null) HookLog.w("ControlCentreGrid", "Control Centre grid unavailable: $error")
+        else HookLog.i("ControlCentreGrid", "Control Centre grid installed")
+    }
+    feature("Device icon size") { DeviceSpaceIconSizeGuard.install(this) }
 }

@@ -8,6 +8,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import com.mi.oruviax.seraphim.HookLog;
 import io.github.libxposed.api.XposedInterface.HookHandle;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -88,7 +89,7 @@ final class StockExpandedPlayer extends FrameLayout {
                 return chain.proceed();
             }));
             // Both are made once, early, and the compact panel may be attached before these hooks exist (a
-            // SystemUI started with the module already in place, or a hot reload): then neither hook above
+            // SystemUI that was already running): then neither hook above
             // fires and the rail fell back to the drawn player for good (12-09 logs). Any later call on either
             // controller hands the dialog controller over too.
             int watched = 0;
@@ -1526,7 +1527,7 @@ final class StockExpandedPlayer extends FrameLayout {
 
     private static void moduleLog(int priority, String message, Throwable error) {
         Log.println(priority, ControlCentreModule.TAG, message);
-        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(priority, ControlCentreModule.TAG, message, error);
+        HookLog.write(priority, ControlCentreModule.TAG, message, error);
     }
 
     void release() {

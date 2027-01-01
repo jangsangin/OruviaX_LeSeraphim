@@ -1,6 +1,7 @@
 package com.mi.oruviax.seraphim.controlcentre;
 
 import android.util.Log;
+import com.mi.oruviax.seraphim.HookLog;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Collection;
@@ -166,7 +167,7 @@ final class CatalogDiag {
 
     private void log(int depth, String text) {
         lines++;
-        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG,
+        HookLog.write(Log.INFO, ControlCentreModule.TAG,
                 "Catalog: " + "  ".repeat(depth) + text, null);
     }
 }

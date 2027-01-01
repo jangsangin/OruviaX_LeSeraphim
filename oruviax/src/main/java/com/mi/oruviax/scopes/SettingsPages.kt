@@ -9,7 +9,6 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import com.mi.oruviax.launcher.icons.methodsNamed
-import com.mi.oruviax.seraphim.compat.ModernReflect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +45,7 @@ private class UpdateCard(private val host: AppHost) {
         val binds = host.require(UPDATE_CARD).methodsNamed("onBindViewHolder")
         check(binds.isNotEmpty())
         for (method in binds) host.around(method) { call ->
-            val root = runCatching { ModernReflect.getObjectField(call.getArg(0), "itemView") as? ViewGroup }.getOrNull()
+            val root = runCatching { HostReflect.getObjectField(call.getArg(0), "itemView") as? ViewGroup }.getOrNull()
             // The system must find its own views as it left them.
             root?.let(::clear)
             call.proceed().also { root?.let(::decorate) }

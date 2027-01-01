@@ -61,7 +61,7 @@ internal open class LauncherHost(val api: XposedInterface, val loader: ClassLoad
         }
     }
 
-    fun around(member: Executable, handle: (Call) -> Any?) {
+    open fun around(member: Executable, handle: (Call) -> Any?) {
         if (Modifier.isAbstract(member.modifiers) || !bound.add(member)) return
         bind(member.toString()) {
             try {
@@ -77,7 +77,7 @@ internal open class LauncherHost(val api: XposedInterface, val loader: ClassLoad
 
     fun installed(vararg members: Executable) = members.all { it in bound }
 
-    fun after(member: Executable, inspect: (Call, Any?) -> Unit) = around(member) { call ->
+    open fun after(member: Executable, inspect: (Call, Any?) -> Unit) = around(member) { call ->
         val result = call.proceed()
         runCatching { inspect(call, result) }.onFailure {
             if (reported.add(member.name)) {

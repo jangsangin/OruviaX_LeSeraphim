@@ -1,14 +1,12 @@
 package com.mi.oruviax.seraphim.controlcentre;
 
 import android.content.SharedPreferences;
-import android.os.Handler;
-import android.os.Looper;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
-import com.mi.oruviax.seraphim.compat.ModernHookRuntime;
-import com.mi.oruviax.seraphim.compat.ModernHotReloadSession;
+import com.mi.oruviax.seraphim.FeatureHost;
+import com.mi.oruviax.seraphim.HookLog;
 import io.github.libxposed.api.XposedInterface;
 import io.github.libxposed.api.XposedInterface.HookHandle;
 import java.lang.reflect.Executable;
@@ -19,17 +17,14 @@ import java.util.List;
 import java.util.WeakHashMap;
 
 /**
- * SystemUI side of the Control Centre grid (ported from Yamada's ControlCentreModule). In OruviaX it is not
- * an XposedModule of its own: hooks go through {@link com.mi.oruviax.seraphim.compat.ModernHotReloadSession}, settings come from OruviaX's
- * LSPosed preferences. OruviaX has no hot reload, so capture and restore are unused.
+ * SystemUI side of the Control Centre grid (ported from Yamada's ControlCentreModule). Its hooks belong to the
+ * {@link FeatureHost} it is installed by, and its settings come from OruviaX's LSPosed preferences.
  */
 public final class ControlCentreModule {
     static final String TAG = "ControlCentreGrid";
     private final WeakHashMap<FrameLayout, PanelSession> sessions = new WeakHashMap<>();
+    private final FeatureHost host;
     private final SharedPreferences settings;
-    private final List<Object> pendingControllers = new ArrayList<>();
-    private PanelSession.Api api;
-    private volatile boolean retiring;
     private String panelInstallError;
 
     /**
@@ -46,7 +41,8 @@ public final class ControlCentreModule {
         return false;
     }
 
-    public ControlCentreModule(SharedPreferences settings) {
+    public ControlCentreModule(FeatureHost host, SharedPreferences settings) {
+        this.host = host;
         this.settings = settings;
     }
 
@@ -59,8 +55,7 @@ public final class ControlCentreModule {
         }
 
         public HookHandle intercept(XposedInterface.Hooker hooker) {
-            executable.setAccessible(true);
-            return ModernHotReloadSession.INSTANCE.install(executable, hooker);
+            return host.hook(executable, hooker);
         }
     }
 
@@ -69,59 +64,23 @@ public final class ControlCentreModule {
     }
 
     void log(int priority, String tag, String message) {
-        ModernHookRuntime.INSTANCE.log(priority, tag, message, null);
+        HookLog.write(priority, tag, message, null);
     }
 
     void log(int priority, String tag, String message, Throwable error) {
-        ModernHookRuntime.INSTANCE.log(priority, tag, message, error);
+        HookLog.write(priority, tag, message, error);
     }
 
     /** Installs the grid in SystemUI; returns an error message, or null when installed. */
     public String install(ClassLoader loader) {
-        api = installPanel(loader);
-        if (api == null) return panelInstallError;
-        for (Object controller : pendingControllers) ensureSession(api, controller);
-        pendingControllers.clear();
-        return null;
-    }
-
-    /** Hot reload: the open panels' controllers, for the next generation. Runs on the main thread. */
-    public Object capture() {
-        List<Object> controllers = new ArrayList<>();
-        for (PanelSession session : sessions.values()) controllers.add(session.controller());
-        return controllers;
-    }
-
-    /** Hot reload: closes this generation's panels (their hooks are replaced by the session). */
-    public void detach() {
-        runOnMain(() -> {
-            retiring = true;
-            for (PanelSession session : sessions.values()) session.close();
-            sessions.clear();
-        });
-    }
-
-    /** Hot reload: re-attaches the panels the previous generation had open. */
-    public void restore(Object state) {
-        if (!(state instanceof List<?> controllers)) return;
-        runOnMain(() -> {
-            for (Object controller : controllers) {
-                if (api == null) pendingControllers.add(controller);
-                else ensureSession(api, controller);
-            }
-        });
-    }
-
-    private static void runOnMain(Runnable work) {
-        if (Looper.myLooper() == Looper.getMainLooper()) work.run();
-        else new Handler(Looper.getMainLooper()).post(work);
+        return installPanel(loader) == null ? panelInstallError : null;
     }
 
     private PanelSession.Api installPanel(ClassLoader loader) {
         List<HookHandle> hooks = new ArrayList<>();
         String stage = "resolving ColorOS classes and members";
         try {
-            PanelSession.Api api = new PanelSession.Api(loader);
+            PanelSession.Api api = new PanelSession.Api(host, loader);
             Method attach = api.controller.getDeclaredMethod("onViewAttached");
             Method detach = api.controller.getDeclaredMethod("onViewDetached");
             Method expand = api.controller.getDeclaredMethod("updatePanelExpanded", boolean.class);
@@ -222,12 +181,10 @@ public final class ControlCentreModule {
 
     /** SystemUI rebuilt its QS materials (theme change): let the grid's native tiles take the new ones. */
     void refreshTileMaterials() {
-        if (retiring) return;
         for (PanelSession session : sessions.values()) session.refreshTileMaterials();
     }
 
     private void ensureSession(PanelSession.Api api, Object controller) {
-        if (retiring) return;
         try {
             FrameLayout root = (FrameLayout) api.root.get(controller);
             if (root.isAttachedToWindow() && !sessions.containsKey(root)) {
@@ -279,7 +236,7 @@ public final class ControlCentreModule {
             // The only caller is compiled ahead of time and may carry the short method inside it.
             for (Method caller : loader.loadClass(detail + "binder.QSDetailHeaderBinder$collectSwitchState$5")
                     .getDeclaredMethods()) {
-                if (caller.getName().equals("emit")) ModernHookRuntime.INSTANCE.requireModule().deoptimize(caller);
+                if (caller.getName().equals("emit")) host.deoptimize(caller);
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
             log(Log.WARN, TAG, "Tile detail: the stock switch-on at opening could not be stopped", unavailable);

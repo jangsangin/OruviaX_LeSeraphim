@@ -1,7 +1,12 @@
 package com.mi.oruviax.seraphim.oled
 
+import com.mi.oruviax.launcher.icons.Call
+import com.mi.oruviax.launcher.icons.methodsNamed
+import com.mi.oruviax.seraphim.FeatureHost
 import com.mi.oruviax.seraphim.HookLog
-import com.mi.oruviax.seraphim.SystemUiHookActivation
+import com.mi.oruviax.seraphim.SeraphimHost
+import com.mi.oruviax.seraphim.SeraphimKeys
+import com.mi.oruviax.seraphim.proceedReplacing
 import android.graphics.BlendMode
 import android.graphics.BlendModeColorFilter
 import android.graphics.Color
@@ -14,12 +19,8 @@ import android.graphics.RadialGradient
 import android.graphics.SweepGradient
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
-import com.mi.oruviax.seraphim.compat.ModernHookRegistry
-import com.mi.oruviax.seraphim.compat.ModernHookRuntime
-import com.mi.oruviax.seraphim.compat.ModernReflect
-import io.github.libxposed.api.XposedInterface
+import com.mi.oruviax.scopes.HostReflect
 import org.lsposed.hiddenapibypass.HiddenApiBypass
-import java.lang.reflect.Executable
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.util.concurrent.atomic.AtomicBoolean
@@ -31,7 +32,6 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal object OledBlackHooker {
     private const val TAG = "OruviaX-OledBlack"
-    private const val KEY = "oled-black"
     private val shapes = setOf(
         "drawRect", "drawRoundRect", "drawDoubleRoundRect", "drawPath", "drawPaint", "drawCircle", "drawOval", "drawArc",
     )
@@ -42,31 +42,23 @@ internal object OledBlackHooker {
     /** The app's own Paint is never changed: a copy with the new colour is passed on. */
     private val scratch = ThreadLocal.withInitial { Paint() }
 
-    fun hook(packageName: String, processName: String, loader: ClassLoader) {
+    fun follow(app: SeraphimHost, processName: String) {
         if (!decided.compareAndSet(false, true)) return
-        if (OledBlackRules.isExcluded(packageName) || OledBlackRules.isExcluded(processName)) return
-        SystemUiHookActivation.installReversible(
-            KEY, setOf(OledBlackSettings.ENABLED, OledBlackSettings.PACKAGES),
-            enabled = { OledBlackSettings.selectedXposed(packageName) },
-        ) { install(packageName, loader) }
+        if (OledBlackRules.isExcluded(app.name) || OledBlackRules.isExcluded(processName)) return
+        app.group("OLED black", SeraphimKeys.OledBlack, SeraphimKeys.OledPackages,
+            wanted = { app.enabled(SeraphimKeys.OledBlack) && app.name in app.value(SeraphimKeys.OledPackages) }) { install() }
     }
 
-    private fun install(packageName: String, loader: ClassLoader) {
-        val canvas = ModernReflect.findClass("android.graphics.BaseRecordingCanvas", loader)
-        val methods = drawMethods(canvas)
-        var count = 0
-        fun add(target: Executable, hooker: XposedInterface.Hooker) {
-            ModernHookRegistry.installFast("$KEY:${target.toGenericString()}", target, hooker)
-            count++
-        }
-        methods.forEach { add(it, if (it.name == "drawColor") colorHook else paintHook) }
-        listOf(LinearGradient::class.java, RadialGradient::class.java, SweepGradient::class.java)
-            .flatMap { it.declaredConstructors.asList() }.forEach { add(it, gradientHook) }
+    private fun FeatureHost.install() {
+        val methods = drawMethods(HostReflect.findClass("android.graphics.BaseRecordingCanvas", loader))
+        methods.forEach { around(it, if (it.name == "drawColor") ::blackColor else ::blackPaint) }
+        val gradients = listOf(LinearGradient::class.java, RadialGradient::class.java, SweepGradient::class.java)
+            .flatMap { it.declaredConstructors.asList() }
+        gradients.forEach { around(it, ::blackGradient) }
         // Precompiled callers may have the draw calls inlined, which would bypass the hooks.
-        listOf(ColorDrawable::class.java, GradientDrawable::class.java)
-            .flatMap { type -> type.declaredMethods.filter { it.name == "draw" } }
-            .forEach { runCatching { ModernHookRuntime.requireModule().deoptimize(it) } }
-        HookLog.i(TAG, "$packageName 적용, 후킹 ${count}개")
+        listOf(ColorDrawable::class.java, GradientDrawable::class.java).flatMap { it.methodsNamed("draw") }
+            .forEach { runCatching { deoptimize(it) } }
+        HookLog.i(TAG, "${app.name} 적용, 후킹 ${methods.size + gradients.size}개")
     }
 
     private fun drawMethods(canvas: Class<*>): List<Method> {
@@ -77,34 +69,26 @@ internal object OledBlackHooker {
             .also { check(it.isNotEmpty()) { "Recording canvas draw methods unavailable" } }
     }
 
-    private val paintHook = XposedInterface.Hooker { chain ->
-        val black = runCatching { toBlack(chain.args.lastOrNull() as? Paint) }.getOrNull()
-        if (black == null) chain.proceed() else {
-            val args = chain.args.toTypedArray()
-            args[args.size - 1] = black
-            chain.proceed(args)
-        }
+    private fun blackPaint(call: Call): Any? {
+        val black = runCatching { toBlack(call.args.lastOrNull() as? Paint) }.getOrNull() ?: return call.proceed()
+        return call.proceedReplacing(call.args.lastIndex to black)
     }
 
-    private val colorHook = XposedInterface.Hooker { chain ->
-        val args = chain.args
-        val replacement: Any? = if (args.size > 1 && !isPlainMode(args[1])) null else when (val color = args.firstOrNull()) {
+    private fun blackColor(call: Call): Any? {
+        if (call.args.size > 1 && !isPlainMode(call.getArg(1))) return call.proceed()
+        val black: Any = when (val color = call.args.firstOrNull()) {
             is Int -> if (OledBlackRules.matches(color)) OledBlackRules.blacken(color) else null
             is Long -> runCatching { Color.toArgb(color) }.getOrNull()
                 ?.takeIf(OledBlackRules::matches)?.let { Color.pack(OledBlackRules.blacken(it)) }
             else -> null
-        }
-        if (replacement == null) chain.proceed() else {
-            val changed = args.toTypedArray()
-            changed[0] = replacement
-            chain.proceed(changed)
-        }
+        } ?: return call.proceed()
+        return call.proceedReplacing(0 to black)
     }
 
     /** Fades from the background colour to transparent must meet the now pure black background. */
-    private val gradientHook = XposedInterface.Hooker { chain ->
+    private fun blackGradient(call: Call): Any? {
         var changed: Array<Any?>? = null
-        chain.args.forEachIndexed { index, arg ->
+        call.args.forEachIndexed { index, arg ->
             val next: Any? = when (arg) {
                 is Int -> if (OledBlackRules.matches(arg)) OledBlackRules.blacken(arg) else null
                 is IntArray -> if (arg.none(OledBlackRules::matches)) null else IntArray(arg.size) {
@@ -112,9 +96,9 @@ internal object OledBlackHooker {
                 }
                 else -> null
             }
-            if (next != null) (changed ?: chain.args.toTypedArray().also { changed = it })[index] = next
+            if (next != null) (changed ?: call.args.toTypedArray().also { changed = it })[index] = next
         }
-        changed?.let { chain.proceed(it) } ?: chain.proceed()
+        return changed?.let { call.proceed(it) } ?: call.proceed()
     }
 
     /** A black Paint when the drawn colour should change, else null. */

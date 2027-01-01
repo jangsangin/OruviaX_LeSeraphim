@@ -1,7 +1,7 @@
 package com.mi.oruviax.scopes.cloud
 
 import android.view.View
-import com.mi.oruviax.seraphim.compat.ModernReflect as Reflect
+import com.mi.oruviax.scopes.HostReflect as Reflect
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 

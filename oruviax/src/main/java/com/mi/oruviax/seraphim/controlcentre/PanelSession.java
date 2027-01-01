@@ -11,6 +11,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
+import com.mi.oruviax.seraphim.FeatureHost;
+import com.mi.oruviax.seraphim.HookLog;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -25,6 +27,7 @@ final class PanelSession implements ViewTreeObserver.OnPreDrawListener {
     static final class Api {
         private static final String QS = "com.oplus.systemui.plugins.qs.";
         private static final String CUSTOM = QS + "customize.";
+        final FeatureHost host;
         final Class<?> controller, tileViewModel;
         final Field root, stub, tilePanel, personal, other, landscapeOther, indicator, personalComponent, otherComponent;
         final Field mountLeft, mountRight, mountTop;
@@ -50,7 +53,8 @@ final class PanelSession implements ViewTreeObserver.OnPreDrawListener {
         final PanelAnimation animation;
         final NativeReflow reflow;
 
-        Api(ClassLoader loader) throws ReflectiveOperationException {
+        Api(FeatureHost host, ClassLoader loader) throws ReflectiveOperationException {
+            this.host = host;
             controller = loader.loadClass(QS + "OplusQSRootViewComponent");
             root = ControlCentreModule.field(controller.getSuperclass(), "mView");
             stub = ControlCentreModule.field(controller, "stub");
@@ -268,7 +272,7 @@ final class PanelSession implements ViewTreeObserver.OnPreDrawListener {
             PanelSettings.Appearance previousAppearance = appearance;
             appearance = PanelSettings.readAppearanceWithStockCorners(settings);
             if (!appearance.equals(previousAppearance)) {
-                com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG,
+                HookLog.write(Log.INFO, ControlCentreModule.TAG,
                         "Grid tile corners (x/900, -1 = system): " + appearance.radii(), null);
             }
             folderSpan = PanelSettings.readFolderSpan(settings);
@@ -470,7 +474,6 @@ final class PanelSession implements ViewTreeObserver.OnPreDrawListener {
         return anchor;
     }
 
-    Object controller() { return controller; }
 
     boolean usePersonalCatalog() {
         return enabled && active && !landscape && !isLockScreenShowing()
@@ -565,7 +568,7 @@ final class PanelSession implements ViewTreeObserver.OnPreDrawListener {
     private final java.util.Set<String> loggedEntries = new java.util.HashSet<>();
 
     private void catalogLog(String message) {
-        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG,
+        HookLog.write(Log.INFO, ControlCentreModule.TAG,
                 message + " [session " + Integer.toHexString(System.identityHashCode(this)) + "]", null);
     }
 
@@ -641,7 +644,7 @@ final class PanelSession implements ViewTreeObserver.OnPreDrawListener {
         if (spec != null) {
             if (!loggedSpecMatch) {
                 loggedSpecMatch = true;
-                com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG,
+                HookLog.write(Log.INFO, ControlCentreModule.TAG,
                         "Rail catalog: entries matched by spec (" + spec + ")", null);
             }
             boolean inPanel = panelSpecs.contains(spec);
@@ -754,14 +757,14 @@ final class PanelSession implements ViewTreeObserver.OnPreDrawListener {
         try {
             Method intercept = base.getDeclaredMethod("onInterceptTouchEvent", android.view.MotionEvent.class);
             intercept.setAccessible(true);
-            com.mi.oruviax.seraphim.compat.ModernHotReloadSession.INSTANCE.install(intercept, chain -> {
+            api.host.hook(intercept, chain -> {
                 PanelSession session = catalogSession;
                 if (session != null && chain.getThisObject() instanceof ViewGroup view
                         && chain.getArg(0) instanceof android.view.MotionEvent event) {
                     try {
                         if (session.catalogClassTouch(view, event)) return true;
                     } catch (RuntimeException failed) {
-                        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.WARN, ControlCentreModule.TAG,
+                        HookLog.write(Log.WARN, ControlCentreModule.TAG,
                                 "Rail catalog: list tap failed", failed);
                     }
                 }
@@ -1250,7 +1253,7 @@ final class PanelSession implements ViewTreeObserver.OnPreDrawListener {
                 : panelShown ? "the shown rail panel" : "the main grid tiles";
         if (!moved.equals(swipeLoggedPanel)) {
             swipeLoggedPanel = moved;
-            com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG,
+            HookLog.write(Log.INFO, ControlCentreModule.TAG,
                     "Rail swipe: native horizontal swipe moves " + moved
                     + " with the rail (" + all.size() + " targets)", null);
         }
@@ -1517,7 +1520,7 @@ final class PanelSession implements ViewTreeObserver.OnPreDrawListener {
             rail.setVisibility(View.VISIBLE);
             rail.animate().alpha(railVerticalAlpha).setDuration(250).start();
         }
-        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG,
+        HookLog.write(Log.INFO, ControlCentreModule.TAG,
                 "Rail media: rail " + (hidden ? "hidden" : "shown") + " for the output page", null);
     }
     private boolean stockEditingNow;
@@ -1837,7 +1840,7 @@ final class PanelSession implements ViewTreeObserver.OnPreDrawListener {
                 && !(scroll.showsPanelView() && scroll.viewOfPanel(scroll.currentPanel()) == railMedia)) {
             // The drawn player was only a stand-in until SystemUI's media dialog controller showed up: now the
             // rail can embed the stock card, as it should (immo PR 20).
-            com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG,
+            HookLog.write(Log.INFO, ControlCentreModule.TAG,
                     "Rail media: stock card now available, replacing the drawn player", null);
             releaseRailMedia();
         }
@@ -1852,12 +1855,12 @@ final class PanelSession implements ViewTreeObserver.OnPreDrawListener {
             } else {
                 RailExpandedPlayer expanded = new RailExpandedPlayer(other.getContext());
                 railMedia = new RailMediaPanel(root.getContext(), expanded, this::mediaPlayerHeight);
-                com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG,
+                HookLog.write(Log.INFO, ControlCentreModule.TAG,
                         "Rail media: using the drawn player (RailExpandedPlayer) for now", null);
             }
         } catch (RuntimeException | LinkageError error) {
             Log.w(ControlCentreModule.TAG, "Rail media: expanded player unavailable", error);
-            com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.WARN, ControlCentreModule.TAG, "Rail media: expanded player unavailable", error);
+            HookLog.write(Log.WARN, ControlCentreModule.TAG, "Rail media: expanded player unavailable", error);
             NativeWidgets.StandalonePlayer player = NativeWidgets.StandalonePlayer.create(
                     api.widgets, stub, other.getContext());
             if (player == null) {

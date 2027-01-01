@@ -1,5 +1,8 @@
 package com.mi.oruviax.seraphim.launcher
 
+import com.mi.oruviax.diagnostics.DiagnosticData
+import com.mi.oruviax.seraphim.FeatureHost
+import com.mi.oruviax.seraphim.SeraphimKeys
 import com.mi.oruviax.seraphim.HookLog
 import com.mi.oruviax.seraphim.SystemUiWindowViews
 import android.graphics.RenderEffect
@@ -8,8 +11,6 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
-import com.mi.oruviax.seraphim.compat.HotReloadLifecycle
-import com.mi.oruviax.seraphim.compat.ModernHookRegistry
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
@@ -19,7 +20,6 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import com.mi.oruviax.seraphim.launcher.LauncherHyperMotionProfile as Profile
-import com.mi.oruviax.seraphim.launcher.LauncherHyperMotionSettings as Settings
 
 /**
  * Shows a widget stack as a fanned pile of cards while it is swiped.
@@ -41,7 +41,7 @@ internal object LauncherHyperStackMotion {
     /** Main thread only. */
     private val decks = WeakHashMap<View, Deck>()
 
-    fun install(loader: ClassLoader, late: Boolean) {
+    fun install(host: FeatureHost) = with(host) {
         val int = Int::class.javaPrimitiveType!!
         val group = loader.loadClass("com.android.launcher3.stack.view.StackGroupView")
         val list = group.getDeclaredField("mStackRecyclerView").type
@@ -59,52 +59,48 @@ internal object LauncherHyperStackMotion {
                 View::class.java.isAssignableFrom(params[0]) && params[1] == int && params[2] == int && params[3] == int &&
                 params[4] == Boolean::class.javaPrimitiveType
         }
-        fun rebind() = SystemUiWindowViews.find(loader, list::isInstance).forEach { attach(it as ViewGroup, targets) }
-        HotReloadLifecycle.register(TAG,
-            detach = { decks.values.toList().forEach { it.detach() }; decks.clear() },
-            restore = { rebind() },
-            resumeAfterRejection = { rebind() },
-        )
+        fun rebind() = SystemUiWindowViews.find(loader, list::isInstance).forEach { attach(host, it as ViewGroup, targets) }
+        host.own { decks.values.toList().forEach { it.detach() }; decks.clear() }
 
         // hideOtherItemView(card, index, current index, card count, only show the current card)
-        ModernHookRegistry.installFast("$TAG:hide", hide) { chain ->
-            val card = chain.getArg(0) as? View ?: return@installFast chain.proceed()
+        around(hide) { chain ->
+            val card = chain.getArg(0) as? View ?: return@around chain.proceed()
             val index = chain.getArg(1) as Int
             val current = chain.getArg(2) as Int
             val count = chain.getArg(3) as Int
-            if (count <= 1 || index == current) return@installFast chain.proceed()
+            if (count <= 1 || index == current) return@around chain.proceed()
             if (chain.getArg(4) == true) {
                 // Right after a swipe the pile is still open. The deck hides these cards once it has closed.
                 val deck = decks[card.parent as? View]
                 if (deck?.active == true && neighbor(index, current, count)) null else chain.proceed()
-            } else if ((index == (current + 2) % count || index == (current - 2).mod(count)) && Settings.active(Settings.STACK)) {
+            } else if ((index == (current + 2) % count || index == (current - 2).mod(count)) && host.enabled(SeraphimKeys.HyperStack)) {
                 // Stock only shows the direct neighbours. The pile has a third card, in either direction.
                 card.visibility = View.VISIBLE
                 null
             } else chain.proceed()
         }
-        ModernHookRegistry.installFast("$TAG:attach", list.getDeclaredMethod("onAttachedToWindow")) { chain ->
+        around(list.getDeclaredMethod("onAttachedToWindow")) { chain ->
             val result = chain.proceed()
-            (chain.thisObject as? ViewGroup)?.let { attach(it, targets) }
+            (chain.thisObject as? ViewGroup)?.let { attach(host, it, targets) }
             result
         }
-        ModernHookRegistry.installFast("$TAG:detach", list.getDeclaredMethod("onDetachedFromWindow")) { chain ->
+        around(list.getDeclaredMethod("onDetachedFromWindow")) { chain ->
             decks.remove(chain.thisObject)?.detach()
             chain.proceed()
         }
-        if (late) HotReloadLifecycle.afterCommit { rebind() }
+        if (late) onMain { rebind() }
     }
 
     private fun neighbor(index: Int, current: Int, count: Int) =
         listOf(1, 2, -1, -2).any { index == (current + it).mod(count) }
 
-    private fun attach(list: ViewGroup, targets: Targets) {
+    private fun attach(host: FeatureHost, list: ViewGroup, targets: Targets) {
         if (list in decks || !list.isAttachedToWindow) return
         val group = generateSequence(list.parent) { it.parent }.firstOrNull(targets.group::isInstance) as? ViewGroup ?: return
-        decks[list] = Deck(list, group, targets).also { it.attach() }
+        decks[list] = Deck(host, list, group, targets).also { it.attach() }
     }
 
-    private class Deck(private val list: ViewGroup, private val group: ViewGroup, private val targets: Targets) :
+    private class Deck(private val host: FeatureHost, private val list: ViewGroup, private val group: ViewGroup, private val targets: Targets) :
         ViewTreeObserver.OnPreDrawListener {
         private val density = list.resources.displayMetrics.density
         private val screenHeight get() = list.resources.displayMetrics.heightPixels
@@ -149,19 +145,19 @@ internal object LauncherHyperStackMotion {
         }
 
         override fun onPreDraw(): Boolean {
-            if (!failed) HotReloadLifecycle.withHook(fallback = {}, action = {
+            if (!failed && !DiagnosticData.paused) {
                 runCatching(::frame).onFailure {
                     failed = true
                     HookLog.w(TAG, "Stack motion stopped; stock look retained", it)
                     if (active) runCatching { finish(hideOthers = true) }
                 }
-            })
+            }
             return true
         }
 
         private fun frame() {
             val scrolling = targets.scrollState.invoke(list) as Int != 0
-            if (!active && (!scrolling || !Settings.active(Settings.STACK))) return
+            if (!active && (!scrolling || !host.enabled(SeraphimKeys.HyperStack))) return
             if (targets.editing.invoke(group) == true) {
                 if (active) finish(hideOthers = false)
                 return
@@ -259,8 +255,8 @@ internal object LauncherHyperStackMotion {
             val blend = ((now - blendStart) / BLEND_MS).coerceIn(0f, 1f)
             if (blend >= 1f) blendFrom = emptyMap() else list.postInvalidateOnAnimation()
             val size = Profile.StackSize(group.width / density, step / density, screenHeight / density,
-                Settings.value(Settings.stackAmount) / 100f)
-            val blur = Settings.active(Settings.STACK_BLUR)
+                host.app.value(SeraphimKeys.HyperStackAmount) / 100f)
+            val blur = host.enabled(SeraphimKeys.HyperStackBlur)
             for (index in 0 until list.childCount) {
                 val view = list.getChildAt(index)
                 val position = targets.position.invoke(list, view) as Int

@@ -1,7 +1,7 @@
 package com.mi.oruviax.seraphim.launcher
 
 import android.content.Context
-import com.mi.oruviax.seraphim.compat.ModernReflect
+import com.mi.oruviax.scopes.HostReflect
 import java.lang.reflect.Modifier
 
 internal object LauncherDynamicTargets {
@@ -18,7 +18,7 @@ internal object LauncherDynamicTargets {
     }
 
     fun executor(loader: ClassLoader): java.lang.reflect.Field {
-        val legacy = ModernReflect.findClassIfExists("ej.a", loader)?.declaredFields?.singleOrNull {
+        val legacy = HostReflect.findClassIfExists("ej.a", loader)?.declaredFields?.singleOrNull {
             it.name == "a" && Modifier.isStatic(it.modifiers) &&
                 java.util.concurrent.ExecutorService::class.java.isAssignableFrom(it.type)
         }

@@ -4,10 +4,6 @@ import com.mi.oruviax.launcher.LAUNCHER_PACKAGE
 import com.mi.oruviax.launcher.recents.validRecentPackage
 import com.mi.oruviax.scopes.Hosts
 import com.mi.oruviax.seraphim.controlcentre.PanelSettings
-import com.mi.oruviax.seraphim.launcher.LauncherHyperMotionSettings as HyperSettings
-import com.mi.oruviax.seraphim.launcher.LspConfig.LauncherFeature
-import com.mi.oruviax.seraphim.oled.OledBlackSettings
-import com.mi.oruviax.seraphim.refresh.RefreshRateSettings
 import dev.glass.soundbar.PanelSettings as GlassSettings
 
 /** Preferences of this fork's features, apart from upstream's groups so that neither touches the other. */
@@ -81,31 +77,29 @@ internal object SeraphimKeys {
     val GlassSparkles = SeraphimFlag(GlassSettings.SPARKLES_KEY)
     val GlassPlane = SeraphimFlag(GlassSettings.PLANE_KEY)
 
-    val HomeRotation = launcher(LauncherFeature.HomeRotation)
-    val Library = launcher(LauncherFeature.RightmostCategories)
-    val FreeFolder = launcher(LauncherFeature.FreeFolder)
-    val AllNumberBadge = launcher(LauncherFeature.AllNumberBadge)
-    val HyperMotion = hyper(HyperSettings.ENABLED)
-    val HyperStack = hyper(HyperSettings.STACK)
-    val HyperStackBlur = hyper(HyperSettings.STACK_BLUR)
-    val HyperDepth = hyper(HyperSettings.DEPTH)
-    val HyperWindow = hyper(HyperSettings.WINDOW)
-    val HyperStackAmount = hyper(HyperSettings.stackAmount)
-    val HyperDepthScale = hyper(HyperSettings.depthScale)
-    val HyperSpeed = hyper(HyperSettings.speed)
-    val OledBlack = SeraphimFlag(OledBlackSettings.ENABLED)
-    val OledPackages = SeraphimPackages(OledBlackSettings.PACKAGES)
+    val HomeRotation = launcher("launcher_home_rotation")
+    val Library = launcher("launcher_rightmost_categories")
+    val FreeFolder = launcher("launcher_free_folder")
+    val AllNumberBadge = launcher("launcher_all_number_badge")
+    // The parts of the HyperOS motion do nothing without the first switch, see LauncherHyperMotionHooker.
+    val HyperMotion = launcher("launcher_hyper_motion")
+    val HyperStack = launcher("launcher_hyper_motion_stack", true)
+    val HyperStackBlur = launcher("launcher_hyper_motion_stack_blur", true)
+    val HyperDepth = launcher("launcher_hyper_motion_depth", true)
+    val HyperWindow = launcher("launcher_hyper_motion_window", true)
+    val HyperStackAmount = SeraphimNumber("launcher_hyper_stack_amount", 50..200, 100, LAUNCHER_PACKAGE)
+    val HyperDepthScale = SeraphimNumber("launcher_hyper_depth_scale", 75..100, 85, LAUNCHER_PACKAGE)
+    val HyperSpeed = SeraphimNumber("launcher_hyper_speed", 50..200, 100, LAUNCHER_PACKAGE)
+    val OledBlack = SeraphimFlag("oled_black_enabled")
+    val OledPackages = SeraphimPackages("oled_black_packages")
 
-    val RefreshUnlock = SeraphimFlag(RefreshRateSettings.UNLOCK, host = Hosts.Settings)
-    val Refresh165 = SeraphimFlag(RefreshRateSettings.UNLOCK_165, host = Hosts.Settings)
+    val RefreshUnlock = SeraphimFlag("settings_unlock_refresh_rate", host = Hosts.Settings)
+    val Refresh165 = SeraphimFlag("refresh_165_idle_downshift_enabled", host = Hosts.Settings)
 
     /** Opens the entry on the Settings home as pages inside Settings instead of this app. */
     val SettingsAddon = SeraphimFlag("settings_home_entry_addon", host = Hosts.Settings)
 
-    private fun launcher(feature: LauncherFeature) = SeraphimFlag(feature.key, host = LAUNCHER_PACKAGE)
-    private fun hyper(key: String) = SeraphimFlag(key, HyperSettings.defaults.getValue(key), LAUNCHER_PACKAGE)
-    private fun hyper(number: HyperSettings.Number) =
-        SeraphimNumber(number.key, number.min..number.max, number.default, LAUNCHER_PACKAGE)
+    private fun launcher(key: String, default: Boolean = false) = SeraphimFlag(key, default, LAUNCHER_PACKAGE)
 
     /** Everything a backup may hold. A new key belongs here too. */
     val all: Map<String, SeraphimKey<*>> = listOf(

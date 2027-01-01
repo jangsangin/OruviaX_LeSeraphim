@@ -2,7 +2,7 @@ package com.mi.oruviax.seraphim
 
 import android.view.View
 import android.view.ViewGroup
-import com.mi.oruviax.seraphim.compat.ModernReflect as Reflect
+import com.mi.oruviax.scopes.HostReflect as Reflect
 
 /** Find already-attached controls when a hook is first enabled after SystemUI startup. */
 internal object SystemUiWindowViews {

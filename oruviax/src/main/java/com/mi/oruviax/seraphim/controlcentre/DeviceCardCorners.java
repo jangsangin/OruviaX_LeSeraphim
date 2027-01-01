@@ -7,6 +7,7 @@ import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
+import com.mi.oruviax.seraphim.HookLog;
 import io.github.libxposed.api.XposedInterface.HookHandle;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -84,12 +85,12 @@ final class DeviceCardCorners {
                     }));
                     hooked++;
                 } catch (RuntimeException | LinkageError unavailable) {
-                    com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG,
+                    HookLog.write(Log.INFO, ControlCentreModule.TAG,
                             "My Devices corner: cannot follow " + name + "." + method.getName(), unavailable);
                 }
             }
         }
-        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG,
+        HookLog.write(Log.INFO, ControlCentreModule.TAG,
                 "My Devices corner: following " + hooked + " stock card updates", null);
     }
 
@@ -164,12 +165,12 @@ final class DeviceCardCorners {
                         + (in == null ? null : in.getClass().getName())
                         + " innerClip=" + (inner != null && inner.getClipToOutline());
                 if (diagnosed.add(text)) {
-                    com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG, text, null);
+                    HookLog.write(Log.INFO, ControlCentreModule.TAG, text, null);
                 }
             } catch (ReflectiveOperationException | RuntimeException unavailable) {
                 String text = "My Devices shape: " + card.getClass().getSimpleName() + " unavailable: " + unavailable;
                 if (diagnosed.add(text)) {
-                    com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG, text, null);
+                    HookLog.write(Log.INFO, ControlCentreModule.TAG, text, null);
                 }
             }
         }
@@ -396,6 +397,6 @@ final class DeviceCardCorners {
         if (message.equals(lastTrace)) return;
         lastTrace = message;
         traces++;
-        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG, message, null);
+        HookLog.write(Log.INFO, ControlCentreModule.TAG, message, null);
     }
 }

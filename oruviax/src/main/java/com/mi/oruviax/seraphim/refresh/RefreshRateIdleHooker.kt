@@ -4,14 +4,13 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Display
 import android.view.MotionEvent
+import com.mi.oruviax.diagnostics.DiagnosticData
+import com.mi.oruviax.launcher.icons.slot
+import com.mi.oruviax.seraphim.FeatureHost
 import com.mi.oruviax.seraphim.HookLog
-import com.mi.oruviax.seraphim.SystemUiHookActivation
-import com.mi.oruviax.seraphim.compat.HotReloadLifecycle
-import com.mi.oruviax.seraphim.compat.ModernHookRegistry
-import com.mi.oruviax.seraphim.compat.ModernHookRuntime
-import com.mi.oruviax.seraphim.compat.ModernReflect
-import com.mi.oruviax.seraphim.compat.SafeModeRuntime
-import io.github.libxposed.api.XposedInterface
+import com.mi.oruviax.seraphim.SeraphimHost
+import com.mi.oruviax.seraphim.SeraphimKeys
+import com.mi.oruviax.scopes.HostReflect
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 
@@ -21,57 +20,45 @@ internal object RefreshRateIdleHooker {
     private const val POLICY = "com.android.server.wm.OplusRefreshRatePolicyImpl"
     private const val PICK = "defaultPickPreferredId"
     private const val LISTENER = "android.view.WindowManagerPolicyConstants\$PointerEventListener"
-    private const val OWNER = "system:165-idle"
-    private const val BINDING = "$OWNER:display"
     private const val REASON = "oruviax-165-idle"
 
-    fun observe(loader: ClassLoader?) {
-        SystemUiHookActivation.installReversible(
-            OWNER, setOf(RefreshRateSettings.UNLOCK, RefreshRateSettings.UNLOCK_165),
-            enabled = { !SafeModeRuntime.blocked && RefreshRateSettings.active165() },
-        ) { Runtime(loader).install() }
-    }
+    fun follow(app: SeraphimHost) = app.group("165 Hz idle", SeraphimKeys.RefreshUnlock, SeraphimKeys.Refresh165,
+        wanted = { !DiagnosticData.paused && app.allows165() }) { Runtime(this).install() }
 
-    private class Runtime(loader: ClassLoader?) {
-        private val policyType = ModernReflect.findClass(POLICY, loader)
-        private val displayId = generateSequence<Class<*>>(policyType) { it.superclass }
-            .mapNotNull { runCatching { it.getDeclaredField("mDisplayId") }.getOrNull() }.first()
-            .apply { isAccessible = true }
-        private val update = ModernReflect.findMethodExact(policyType, "requestUpadate", arrayOf(String::class.java))
+    private class Runtime(private val host: FeatureHost) {
+        private val policyType = HostReflect.findClass(POLICY, host.loader)
+        private val displayId = policyType.slot("mDisplayId")
+        private val update = HostReflect.findMethodExact(policyType, "requestUpadate", arrayOf(String::class.java))
         private val main = Handler(Looper.getMainLooper())
         @Volatile private var running = false
         @Volatile private var wanted: Any? = null
         @Volatile private var binding: Binding? = null
         private val bind = Runnable {
-            HotReloadLifecycle.withHook({}) {
-                runCatching(::replaceBinding).onFailure { HookLog.w(TAG, "Could not transfer the display listener", it) }
-            }
+            if (!DiagnosticData.paused) runCatching(::replaceBinding)
+                .onFailure { HookLog.w(TAG, "Could not transfer the display listener", it) }
         }
 
         fun install() {
-            val pick = ModernReflect.findMethodExact(policyType, PICK, emptyArray())
+            val pick = HostReflect.findMethodExact(policyType, PICK, emptyArray())
             check(pick.returnType == Int::class.javaPrimitiveType)
-            ModernHookRegistry.installFast("refresh-165-idle:pick", pick, XposedInterface.Hooker { chain ->
-                val raw = chain.proceed()
-                val policy = chain.thisObject
-                if (raw !is Int || policy == null || !running) return@Hooker raw
+            host.around(pick) { call ->
+                val raw = call.proceed()
+                val policy = call.thisObject
+                if (raw !is Int || policy == null || !running) return@around raw
                 val current = binding
-                if (current != null && current.policy === policy) return@Hooker current.input.pick(raw)
-                if (wanted !== policy && displayId.getInt(policy) == Display.DEFAULT_DISPLAY) {
-                    remember(policy)
-                }
+                if (current != null && current.policy === policy) return@around current.input.pick(raw)
+                if (wanted !== policy && displayId.getInt(policy) == Display.DEFAULT_DISPLAY) remember(policy)
                 raw
-            })
+            }
             for (name in listOf("getPreferredModeIdInternal", "getPreferredModeId")) {
                 runCatching {
-                    val caller = ModernReflect.findMethodExact(policyType, name,
+                    val caller = HostReflect.findMethodExact(policyType, name,
                         arrayOf(Float::class.javaPrimitiveType!!, Int::class.javaPrimitiveType!!))
-                    check(ModernHookRuntime.requireModule().deoptimize(caller))
+                    check(host.deoptimize(caller))
                 }.onFailure { HookLog.w(TAG, "Could not deoptimize OEM caller $name", it) }
             }
-            HotReloadLifecycle.register(BINDING, capture = { wanted }, detach = ::stop,
-                restore = ::start, resumeAfterRejection = { start(wanted) })
-            HotReloadLifecycle.afterCommit { start(wanted) }
+            host.own(::stop)
+            host.onMain(::start)
         }
 
         @Synchronized private fun remember(policy: Any) {
@@ -81,15 +68,14 @@ internal object RefreshRateIdleHooker {
             main.post(bind)
         }
 
-        @Synchronized private fun start(saved: Any?) {
+        @Synchronized private fun start() {
             running = true
-            if (wanted == null) wanted = saved
             main.removeCallbacks(bind)
             if (wanted != null) main.post(bind)
         }
 
-        // Registration runs on main, outside the window-policy lock. Detach/restore use the
-        // same thread, so a queued bind can never register after its generation is detached.
+        // Registration runs on main, outside the window-policy lock. Switching off uses the
+        // same thread, so a queued bind can never register after the feature is switched off.
         private fun replaceBinding() {
             val policy = wanted ?: return
             if (!running || binding?.policy === policy) return
@@ -118,11 +104,11 @@ internal object RefreshRateIdleHooker {
     }
 
     private class Binding(val policy: Any, update: Method) {
-        private val handler = ModernReflect.getObjectField(policy, "mHandler") as Handler
-        private val display = checkNotNull(ModernReflect.getObjectField(policy, "mDisplayContent"))
+        private val handler = HostReflect.getObjectField(policy, "mHandler") as Handler
+        private val display = checkNotNull(HostReflect.getObjectField(policy, "mDisplayContent"))
         private val type = Class.forName(LISTENER, false, display.javaClass.classLoader)
-        private val register = ModernReflect.findMethodExact(display.javaClass, "registerPointerEventListener", arrayOf(type))
-        private val unregister = ModernReflect.findMethodExact(display.javaClass, "unregisterPointerEventListener", arrayOf(type))
+        private val register = HostReflect.findMethodExact(display.javaClass, "registerPointerEventListener", arrayOf(type))
+        private val unregister = HostReflect.findMethodExact(display.javaClass, "unregisterPointerEventListener", arrayOf(type))
         // The last native re-pick can run after detach; it holds only the host method and policy.
         private val repick = nativeUpdate(update, policy)
         val input = RefreshRateIdleInput(

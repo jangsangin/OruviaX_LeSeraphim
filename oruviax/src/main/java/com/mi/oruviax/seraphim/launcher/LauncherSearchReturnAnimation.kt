@@ -1,7 +1,8 @@
 package com.mi.oruviax.seraphim.launcher
 
+import com.mi.oruviax.launcher.layout.SearchProvider
+import com.mi.oruviax.seraphim.FeatureHost
 import com.mi.oruviax.seraphim.HookLog
-import com.mi.oruviax.seraphim.SystemUiHookActivation
 import android.app.Activity
 import android.app.PendingIntent
 import android.appwidget.AppWidgetHostView
@@ -9,8 +10,6 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.RemoteViews
-import com.mi.oruviax.seraphim.compat.HotReloadLifecycle
-import com.mi.oruviax.seraphim.compat.ModernHookRegistry
 import java.lang.ref.WeakReference
 import kotlin.math.roundToInt
 
@@ -40,9 +39,6 @@ internal object LauncherSearchReturnAnimation {
     private var lastTarget = Target.NATIVE
     private var lastTargetAt = 0L
 
-    private fun enabled() =
-        LspConfig.getLauncherSearchBarModeXposed() == LspConfig.LAUNCHER_SEARCH_BAR_MODE_INTERNATIONAL
-
     /**
      * A view the launcher found itself (app icon, widget) wins, except while the same close already
      * went to the bar: the launcher would then jump to the Google icon mid-animation.
@@ -55,16 +51,16 @@ internal object LauncherSearchReturnAnimation {
         else -> Target.NATIVE
     }
 
-    fun hook(loader: ClassLoader) {
-        SystemUiHookActivation.installReversible(TAG, setOf("launcher_taskbar_search_box"), ::enabled) {
-            runCatching { hookCloseTarget(loader) }
-                .onFailure { HookLog.w(TAG, "Search return animation unavailable", it) }
-            runCatching { hookWidgetOpen(loader) }
-                .onFailure { HookLog.w(TAG, "Search widget tracking unavailable", it) }
-            runCatching { hookBarRadius(loader) }
-                .onFailure { HookLog.w(TAG, "Search bar corner radius unavailable", it) }
-            HotReloadLifecycle.register("$TAG:state", detach = ::reset)
-        }
+    /** OruviaX installs its search bar once per launcher start, so this follows the value of that start too. */
+    fun install(host: FeatureHost) = with(host) {
+        if (DockSearch.provider != SearchProvider.Google) return@with
+        runCatching { closeTarget() }
+            .onFailure { HookLog.w(TAG, "Search return animation unavailable", it) }
+        runCatching { widgetOpen() }
+            .onFailure { HookLog.w(TAG, "Search widget tracking unavailable", it) }
+        runCatching { barRadius() }
+            .onFailure { HookLog.w(TAG, "Search bar corner radius unavailable", it) }
+        own(::reset)
     }
 
     private fun reset() {
@@ -73,7 +69,7 @@ internal object LauncherSearchReturnAnimation {
         lastTargetAt = 0L
     }
 
-    private fun hookCloseTarget(loader: ClassLoader) {
+    private fun FeatureHost.closeTarget() {
         val launcher = loader.loadClass("com.android.launcher.Launcher")
         val container = loader.loadClass(CONTAINER)
         val searchWidget = container.getMethod("getSearchBoxWidgetView")
@@ -88,9 +84,9 @@ internal object LauncherSearchReturnAnimation {
             return (searchWidget.invoke(box) as? AppWidgetHostView)?.takeIf { isGoogle(it) && isLaidOut(it) }
         }
 
-        ModernHookRegistry.installFast("$TAG:closeTarget", closeTarget) { chain ->
+        around(closeTarget) { chain ->
             val native = chain.proceed()
-            if (chain.args.none { it == GOOGLE_PKG } || !enabled()) return@installFast native
+            if (chain.args.none { it == GOOGLE_PKG }) return@around native
             runCatching {
                 val activity = chain.thisObject as Activity
                 // Returning to the app drawer or the category page keeps the launcher's own answer.
@@ -119,12 +115,12 @@ internal object LauncherSearchReturnAnimation {
     }
 
     /** Remembers the home screen Google widget that opened the app; the bar is the default. */
-    private fun hookWidgetOpen(loader: ClassLoader) {
+    private fun FeatureHost.widgetOpen() {
         val interaction = loader.loadClass(INTERACTION).getDeclaredMethod(
             "onInteraction", View::class.java, PendingIntent::class.java,
             RemoteViews.RemoteResponse::class.java,
         )
-        ModernHookRegistry.installFast("$TAG:widgetOpen", interaction) { chain ->
+        around(interaction) { chain ->
             runCatching {
                 val host = generateSequence(chain.getArg(0) as? View) { it.parent as? View }
                     .firstOrNull { it is AppWidgetHostView } as AppWidgetHostView?
@@ -139,11 +135,11 @@ internal object LauncherSearchReturnAnimation {
     }
 
     /** The bar is a pill; the launcher's own estimate is the app icon radius. */
-    private fun hookBarRadius(loader: ClassLoader) {
+    private fun FeatureHost.barRadius() {
         val radius = loader.loadClass(WIDGET_HOST).getDeclaredMethod("getWidgetCornerRadius")
-        ModernHookRegistry.installFast("$TAG:barRadius", radius) { chain ->
+        around(radius) { chain ->
             val view = chain.thisObject as? AppWidgetHostView
-            if (view == null || view.height <= 0 || !isInBar(view) || !isGoogle(view) || !enabled()) {
+            if (view == null || view.height <= 0 || !isInBar(view) || !isGoogle(view)) {
                 chain.proceed()
             } else {
                 (view.height / 2f).roundToInt()

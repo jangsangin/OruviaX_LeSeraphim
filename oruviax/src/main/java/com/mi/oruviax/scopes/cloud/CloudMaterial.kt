@@ -5,7 +5,7 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.view.View
-import com.mi.oruviax.seraphim.compat.ModernReflect as Reflect
+import com.mi.oruviax.scopes.HostReflect as Reflect
 import com.mi.oruviax.scopes.Option
 import com.mi.oruviax.scopes.SharedHost
 import java.util.concurrent.ConcurrentHashMap

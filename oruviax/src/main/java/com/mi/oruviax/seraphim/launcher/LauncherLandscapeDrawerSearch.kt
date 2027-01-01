@@ -1,18 +1,15 @@
 package com.mi.oruviax.seraphim.launcher
 
+import com.mi.oruviax.seraphim.SeraphimHost
+import com.mi.oruviax.seraphim.SeraphimKeys
 import com.mi.oruviax.seraphim.HookLog
-import com.mi.oruviax.seraphim.SystemUiHookActivation
 import android.graphics.Canvas
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
-import com.mi.oruviax.seraphim.launcher.LspConfig.LauncherFeature
-import com.mi.oruviax.seraphim.compat.ModernHookRegistry
-import com.mi.oruviax.seraphim.compat.ModernHookRuntime
-import com.mi.oruviax.seraphim.compat.ModernReflect
-import io.github.libxposed.api.XposedInterface
+import com.mi.oruviax.scopes.HostReflect
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
@@ -32,22 +29,14 @@ internal object LauncherLandscapeDrawerSearch {
     private val inputs = WeakHashMap<View, WeakReference<EditText>>()
     private var failed = false
 
-    fun hook(loader: ClassLoader) {
-        SystemUiHookActivation.installReversible(
-            "launcher:landscape-drawer-search", setOf(LauncherFeature.HomeRotation.key),
-            enabled = { LspConfig.isLauncherFeatureEnabledXposed(LauncherFeature.HomeRotation) },
-            legacyTarget = { false },
-        ) {
-            runCatching {
-                val draw = ModernReflect.findClass(LIST, loader).getDeclaredMethod("draw", Canvas::class.java)
-                ModernHookRegistry.installFast("$TAG:draw", draw, XposedInterface.Hooker { chain ->
-                    val list = chain.thisObject as View
-                    if (!failed && LauncherLandscapeLayout.landscape(list) && hidden(list)) null else chain.proceed()
-                })
-                ModernHookRuntime.requireModule().deoptimize(draw)
-                HookLog.i(TAG, "Landscape drawer search ready")
-            }.onFailure { HookLog.w(TAG, "Landscape drawer search unavailable", it) }
+    fun follow(app: SeraphimHost) = app.group("Landscape drawer search", SeraphimKeys.HomeRotation) {
+        val draw = require(LIST).getDeclaredMethod("draw", Canvas::class.java)
+        around(draw) { call ->
+            val list = call.thisObject as View
+            if (!failed && LauncherLandscapeLayout.landscape(list) && hidden(list)) null else call.proceed()
         }
+        deoptimize(draw)
+        HookLog.i(TAG, "Landscape drawer search ready")
     }
 
     private fun hidden(list: View): Boolean = runCatching {
@@ -68,8 +57,8 @@ internal object LauncherLandscapeDrawerSearch {
         val id = list.resources.getIdentifier("search_container_all_apps", "id", "com.android.launcher")
         val row = generateSequence(list.parent as? ViewGroup) { it.parent as? ViewGroup }
             .firstNotNullOfOrNull { it.findViewById<View>(id) } ?: return null
-        val bar = ModernReflect.getObjectField(row, "mSearchViewAnimate") ?: return null
-        val input = ModernReflect.callMethod(bar, "getSearchEditText") as? EditText ?: return null
+        val bar = HostReflect.getObjectField(row, "mSearchViewAnimate") ?: return null
+        val input = HostReflect.callMethod(bar, "getSearchEditText") as? EditText ?: return null
         val target = WeakReference(list)
         input.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit

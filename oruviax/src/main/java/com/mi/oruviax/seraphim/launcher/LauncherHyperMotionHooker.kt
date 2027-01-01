@@ -3,19 +3,18 @@ package com.mi.oruviax.seraphim.launcher
 import com.mi.oruviax.FeatureAvailability
 import com.mi.oruviax.launcher.LAUNCHER_GROUP
 import com.mi.oruviax.launcher.motion.MotionSwitch
+import com.mi.oruviax.seraphim.FeatureHost
+import com.mi.oruviax.seraphim.SeraphimHost
+import com.mi.oruviax.seraphim.SeraphimKeys
 import com.mi.oruviax.seraphim.HookLog
-import com.mi.oruviax.seraphim.SystemUiHookActivation
 import android.animation.ValueAnimator
 import android.content.res.Resources
 import android.graphics.RectF
 import com.mi.oruviax.seraphim.launcher.LauncherHyperMotionProfile.Direction
-import com.mi.oruviax.seraphim.compat.ModernHookRegistry
-import com.mi.oruviax.seraphim.compat.ModernHookRuntime
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.util.concurrent.ConcurrentHashMap
 import com.mi.oruviax.seraphim.launcher.LauncherHyperMotionProfile as Profile
-import com.mi.oruviax.seraphim.launcher.LauncherHyperMotionSettings as Settings
 
 /** HyperOS-style motion. Switches and sliders are read live; only the master switch adds or removes hooks. */
 internal object LauncherHyperMotionHooker {
@@ -24,16 +23,12 @@ internal object LauncherHyperMotionHooker {
     private val FLOAT = Float::class.javaPrimitiveType!!
     private val logged = ConcurrentHashMap.newKeySet<String>()
 
-    fun hook(loader: ClassLoader) {
-        SystemUiHookActivation.installReversible(
-            "launcher:hyper-motion", setOf(Settings.ENABLED), enabled = { Settings.active() },
-        ) { late ->
-            logged.clear()
-            // One missing target must not take the other two features down.
-            attempt("Widget stack") { LauncherHyperStackMotion.install(loader, late) }
-            attempt("Home depth") { hookDepth(loader) }
-            attempt("App window springs") { hookWindow(loader) }
-        }
+    fun follow(app: SeraphimHost) = app.group("HyperOS motion", SeraphimKeys.HyperMotion) {
+        logged.clear()
+        // One missing target must not take the other two features down.
+        attempt("Widget stack") { LauncherHyperStackMotion.install(this) }
+        attempt("Home depth") { depth() }
+        attempt("App window springs") { window() }
     }
 
     private fun attempt(name: String, action: () -> Unit) {
@@ -45,18 +40,17 @@ internal object LauncherHyperMotionHooker {
 
     private fun direction(type: Any?): Direction? = (type as? Enum<*>)?.let { Profile.direction(it.name) }
 
-    private fun deoptimize(method: Method) {
-        runCatching { ModernHookRuntime.requireModule().deoptimize(method) }
-            .onFailure { HookLog.w(TAG, "Deoptimization unavailable: ${method.name}", it) }
+    private fun FeatureHost.recompile(method: Method) {
+        runCatching { deoptimize(method) }.onFailure { HookLog.w(TAG, "Deoptimization unavailable: ${method.name}", it) }
     }
 
-    /** Both would set the spring of the same window. OruviaX's own motion goes first. */
-    private fun iosMotion() = FeatureAvailability.launcherMotion && runCatching {
-        ModernHookRuntime.remotePreferences(LAUNCHER_GROUP)?.getBoolean(MotionSwitch.Enabled.key, false) == true
-    }.getOrDefault(false)
+    private fun FeatureHost.speed() = app.value(SeraphimKeys.HyperSpeed)
 
     /** The spring setter takes (channel, stiffness, damping ratio) once per channel before each animation. */
-    private fun hookWindow(loader: ClassLoader) {
+    private fun FeatureHost.window() {
+        // Both would set the spring of the same window. OruviaX's own motion goes first.
+        val motion = api.getRemotePreferences(LAUNCHER_GROUP)
+        fun iosMotion() = FeatureAvailability.launcherMotion && motion.getBoolean(MotionSwitch.Enabled.key, false)
         val type = loader.loadClass(TYPE)
         val spring = loader.loadClass("com.android.launcher3.anim.OplusLauncherAppTransitionHelper")
             .getDeclaredField("mAppTransitionAnim").type
@@ -73,15 +67,15 @@ internal object LauncherHyperMotionHooker {
             ?.takeIf { it.type == RectF::class.java }?.apply { isAccessible = true }
         if (reversed == null || target == null) HookLog.w(TAG, "Spring details changed; using the screen centre")
 
-        ModernHookRegistry.installFast("$TAG:window", setter) { chain ->
-            if (!Settings.active(Settings.WINDOW) || iosMotion()) return@installFast chain.proceed()
+        around(setter) { chain ->
+            if (!enabled(SeraphimKeys.HyperWindow) || iosMotion()) return@around chain.proceed()
             val owner = chain.thisObject
-            var direction = direction(kind.get(owner)) ?: return@installFast chain.proceed()
+            var direction = direction(kind.get(owner)) ?: return@around chain.proceed()
             if (reversed?.getBoolean(owner) == true) direction = Direction.Opening
             val height = Resources.getSystem().displayMetrics.heightPixels
             val targetY = (target?.get(owner) as? RectF)?.takeIf { height > 0 }?.let { it.centerY() / height.toDouble() } ?: .5
-            val spec = Profile.window((chain.getArg(0) as Enum<*>).name, direction, targetY, Settings.value(Settings.speed))
-                ?: return@installFast chain.proceed()
+            val spec = Profile.window((chain.getArg(0) as Enum<*>).name, direction, targetY, speed())
+                ?: return@around chain.proceed()
             once("Window springs applied: $direction")
             chain.proceed(arrayOf(chain.getArg(0), spec.stiffness, spec.damping))
         }
@@ -90,10 +84,10 @@ internal object LauncherHyperMotionHooker {
             val params = method.parameterTypes
             method.returnType == Void.TYPE && params.isNotEmpty() && !Modifier.isAbstract(method.modifiers) &&
                 (params[0] == spring || (params.size == 1 && !params[0].isPrimitive))
-        }.forEach(::deoptimize)
+        }.forEach { recompile(it) }
     }
 
-    private fun hookDepth(loader: ClassLoader) {
+    private fun FeatureHost.depth() {
         val type = loader.loadClass(TYPE)
         // Home content parameters: a spring (used for blur) and the scale while an app is open.
         val params = LauncherDexResolver.method(loader, "hyper-content-params-v1") { dex ->
@@ -110,25 +104,25 @@ internal object LauncherHyperMotionHooker {
                 .single { method -> method.usingFields.any { it.field.name == "sSpeedLevel" } }
         }
 
-        ModernHookRegistry.installFast("$TAG:depth-params", params) { chain ->
+        around(params) { chain ->
             val result = chain.proceed()
             val direction = direction(chain.getArg(0))
-            if (result != null && direction != null && Settings.active(Settings.DEPTH)) {
-                val spec = Profile.depthBlurSpring(direction, Settings.value(Settings.speed))
-                scale.setFloat(result, Settings.value(Settings.depthScale) / 100f)
+            if (result != null && direction != null && enabled(SeraphimKeys.HyperDepth)) {
+                val spec = Profile.depthBlurSpring(direction, speed())
+                scale.setFloat(result, app.value(SeraphimKeys.HyperDepthScale) / 100f)
                 spring.set(result, newSpring.newInstance(spec.stiffness, spec.damping))
             }
             result
         }
-        ModernHookRegistry.installFast("$TAG:depth-scale", scaleSpring) { chain ->
-            if (direction(chain.getArg(0)) == null || !Settings.active(Settings.DEPTH)) return@installFast chain.proceed()
-            val spec = Profile.depthScaleSpring(Settings.value(Settings.speed))
+        around(scaleSpring) { chain ->
+            if (direction(chain.getArg(0)) == null || !enabled(SeraphimKeys.HyperDepth)) return@around chain.proceed()
+            val spec = Profile.depthScaleSpring(speed())
             val duration = ValueAnimator.getDurationScale() // Same correction as the stock method.
             once("Home depth applied")
             floatArrayOf(if (duration > 0f) spec.stiffness / (duration * duration) else spec.stiffness, spec.damping)
         }
         scaleSpring.declaringClass.declaredMethods.filter {
             it.returnType == Void.TYPE && it.parameterCount >= 3 && !Modifier.isAbstract(it.modifiers)
-        }.forEach(::deoptimize)
+        }.forEach { recompile(it) }
     }
 }

@@ -1,17 +1,17 @@
 package com.mi.oruviax.seraphim.launcher
 
+import com.mi.oruviax.seraphim.FeatureHost
+import com.mi.oruviax.seraphim.SeraphimHost
+import com.mi.oruviax.seraphim.SeraphimKeys
+import com.mi.oruviax.seraphim.argOrNull
 import com.mi.oruviax.seraphim.HookLog
-import com.mi.oruviax.seraphim.SystemUiHookActivation
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.WindowInsets
-import com.mi.oruviax.seraphim.launcher.LspConfig.LauncherFeature
-import com.mi.oruviax.seraphim.compat.HookInterceptor
-import com.mi.oruviax.seraphim.compat.ModernHookRegistry
-import com.mi.oruviax.seraphim.compat.ModernReflect
+import com.mi.oruviax.scopes.HostReflect
 import java.util.Collections
 import java.util.WeakHashMap
 
@@ -24,7 +24,6 @@ import java.util.WeakHashMap
  */
 internal object LauncherStatusBarHandoffHooker {
     private const val TAG = "OruviaX-StatusBar"
-    private const val KEY = "$TAG:LauncherHandoff"
     private const val LAUNCHER = "com.android.launcher"
     private const val SYSTEM_UI = "com.android.systemui"
     private const val FAKE = "com.oplus.systemui.seamless.widget."
@@ -44,23 +43,19 @@ internal object LauncherStatusBarHandoffHooker {
         else -> false
     }
 
-    fun hook(loader: ClassLoader) = SystemUiHookActivation.installReversible(
-        KEY, setOf(LauncherFeature.HomeRotation.key), ::enabled,
-    ) { install(loader) }
+    fun follow(app: SeraphimHost) = app.group("Launcher status bar", SeraphimKeys.HomeRotation) { install() }
 
-    private fun enabled() = LspConfig.isLauncherFeatureEnabledXposed(LauncherFeature.HomeRotation)
-
-    private fun install(loader: ClassLoader) {
+    private fun FeatureHost.install() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         runCatching {
-            val queue = ModernReflect.findClass("com.android.systemui.statusbar.CommandQueue", loader)
+            val queue = HostReflect.findClass("com.android.systemui.statusbar.CommandQueue", loader)
             val changed = queue.declaredMethods.single { it.name == "onSystemBarAttributesChanged" }
             // (화면, 모양, 영역, 내비게이션 색, 동작, 요청한 막대, 창의 패키지, 여백)
             val types = changed.parameterTypes
             require(types.size == 8 && types[0] == Integer.TYPE && types[5] == Integer.TYPE && types[6] == String::class.java) {
                 "onSystemBarAttributesChanged${types.contentToString()}"
             }
-            ModernHookRegistry.installFast("$KEY:owner", changed, HookInterceptor(before = { call ->
+            before(changed) { call ->
                 if (call.argOrNull(0) == 0) {
                     val owner = call.argOrNull(6) as? String
                     val hides = next(launcherHides, owner, call.argOrNull(5) as Int, WindowInsets.Type.statusBars())
@@ -70,24 +65,22 @@ internal object LauncherStatusBarHandoffHooker {
                         main.post(::apply)
                     }
                 }
-            }))
-            val bar = ModernReflect.findClass("com.android.systemui.statusbar.phone.PhoneStatusBarView", loader)
+            }
+            val bar = HostReflect.findClass("com.android.systemui.statusbar.phone.PhoneStatusBarView", loader)
             for (name in listOf("onAttachedToWindow", "onConfigurationChanged")) {
                 val method = bar.declaredMethods.single { it.name == name }
-                ModernHookRegistry.installFast("$KEY:$name", method, HookInterceptor(after = { call ->
+                after(method) { call, _ ->
                     (call.thisObject as? View)?.let { view ->
                         bars[view] = true
                         apply(view)
                     }
-                }))
+                }
             }
             var fakes = 0
             for (name in listOf("StatusBarFakeFrame", "SystemIconFakeFrame", "NotificationFakeFrame")) {
-                val method = ModernReflect.findClassIfExists(FAKE + name, loader)?.declaredMethods
+                val method = HostReflect.findClassIfExists(FAKE + name, loader)?.declaredMethods
                     ?.singleOrNull { it.name == "dispatchDraw" } ?: continue
-                ModernHookRegistry.installFast("$KEY:$name", method, HookInterceptor(before = { call ->
-                    if (hidden(call.thisObject as? View)) call.result = null
-                }))
+                around(method) { call -> if (hidden(call.thisObject as? View)) null else call.proceed() }
                 fakes++
             }
             HookLog.i(TAG, "Launcher status bar: hooks ok, copies=$fakes")

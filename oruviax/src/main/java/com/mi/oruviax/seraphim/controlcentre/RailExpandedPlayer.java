@@ -29,6 +29,7 @@ import android.util.Log;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import com.mi.oruviax.seraphim.HookLog;
 import java.util.List;
 
 /**
@@ -663,7 +664,7 @@ final class RailExpandedPlayer extends View {
         } catch (RuntimeException unavailable) {
             stockCover = null;
         }
-        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(android.util.Log.INFO, ControlCentreModule.TAG,
+        HookLog.write(android.util.Log.INFO, ControlCentreModule.TAG,
                 "Rail media: stock default cover " + (stockCover != null ? "found" : "missing, drawing own note"), null);
         return stockCover;
     }
@@ -815,7 +816,7 @@ final class RailExpandedPlayer extends View {
                 open.send(getContext(), 0, null, null, null, null, options.toBundle());
                 opened = true;
             } catch (PendingIntent.CanceledException | RuntimeException failed) {
-                com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.WARN, ControlCentreModule.TAG, "Rail media (drawn): session activity of " + app + " failed", failed);
+                HookLog.write(Log.WARN, ControlCentreModule.TAG, "Rail media (drawn): session activity of " + app + " failed", failed);
             }
         }
         if (!opened) {
@@ -826,7 +827,7 @@ final class RailExpandedPlayer extends View {
                 opened = true;
             }
         }
-        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.INFO, ControlCentreModule.TAG, "Rail media (drawn): album art "
+        HookLog.write(Log.INFO, ControlCentreModule.TAG, "Rail media (drawn): album art "
                 + (opened ? "opened " + app : "found nothing to open for " + app), null);
         if (!opened) return;
         try {
@@ -834,7 +835,7 @@ final class RailExpandedPlayer extends View {
             Object bar = getContext().getSystemService("statusbar");
             bar.getClass().getMethod("collapsePanels").invoke(bar);
         } catch (ReflectiveOperationException | RuntimeException error) {
-            com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(Log.WARN, ControlCentreModule.TAG, "Rail media (drawn): unable to close the panels", error);
+            HookLog.write(Log.WARN, ControlCentreModule.TAG, "Rail media (drawn): unable to close the panels", error);
         }
     }
 

@@ -10,6 +10,7 @@ import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import com.mi.oruviax.seraphim.HookLog;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -478,7 +479,7 @@ final class PageRail extends View {
             stockNote = null;
             result = "stock cover failed (" + failed + "), drawing own note";
         }
-        com.mi.oruviax.seraphim.compat.ModernHookRuntime.INSTANCE.log(android.util.Log.INFO, ControlCentreModule.TAG,
+        HookLog.write(android.util.Log.INFO, ControlCentreModule.TAG,
                 "Rail: media mark " + result, null);
         return stockNote;
     }

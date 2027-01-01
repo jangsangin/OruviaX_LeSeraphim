@@ -4,7 +4,7 @@ import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.view.View
-import com.mi.oruviax.seraphim.compat.ModernReflect as Reflect
+import com.mi.oruviax.scopes.HostReflect as Reflect
 import com.mi.oruviax.scopes.SharedHost
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap

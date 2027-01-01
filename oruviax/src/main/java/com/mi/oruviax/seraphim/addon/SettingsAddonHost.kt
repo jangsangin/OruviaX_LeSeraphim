@@ -17,12 +17,10 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.mi.oruviax.seraphim.FeatureHost
 import com.mi.oruviax.seraphim.HookLog
-import com.mi.oruviax.seraphim.compat.HookActivationScope
 import com.mi.oruviax.seraphim.addon.SettingsAddonContract as C
-import com.mi.oruviax.seraphim.compat.ModernHookRegistry
-import com.mi.oruviax.seraphim.compat.ModernReflect
-import io.github.libxposed.api.XposedInterface
+import com.mi.oruviax.scopes.HostReflect
 import java.lang.reflect.Modifier
 import java.lang.reflect.Proxy
 import java.util.WeakHashMap
@@ -101,24 +99,23 @@ internal object SettingsAddonHost {
     @Volatile private var hostFragment: String? = null
     @Volatile private var hostLoader: ClassLoader? = null
 
-    fun hook(loader: ClassLoader) {
-        val prefix = "$TAG@${System.identityHashCode(loader)}:"
-        runCatching {
+    fun install(host: FeatureHost) = with(host) {
+        runCatching { together {
             hostLoader = loader
-            HookActivationScope.current?.own { hostLoader = null }
-            val compat = ModernReflect.findClass(FRAGMENT_COMPAT, loader)
+            own { hostLoader = null }
+            val compat = HostReflect.findClass(FRAGMENT_COMPAT, loader)
             val onCreate = compat.getDeclaredMethod("onCreate", Bundle::class.java)
-            ModernHookRegistry.installFast(prefix + "onCreate", onCreate, XposedInterface.Hooker { chain ->
+            around(onCreate) { chain ->
                 val result = chain.proceed()
                 chain.thisObject?.let { fragment ->
                     if (pageOf(fragment) != null) runCatching { build(fragment, loader) }
                         .onFailure { HookLog.w(TAG, "Could not build add-on page", it) }
                 }
                 result
-            })
+            }
             val onStart = compat.declaredMethods.firstOrNull { it.name == "onStart" && it.parameterCount == 0 }
-                ?: ModernReflect.findClass("androidx.fragment.app.Fragment", loader).getDeclaredMethod("onStart")
-            ModernHookRegistry.installFast(prefix + "onStart", onStart, XposedInterface.Hooker { chain ->
+                ?: HostReflect.findClass("androidx.fragment.app.Fragment", loader).getDeclaredMethod("onStart")
+            around(onStart) { chain ->
                 val result = chain.proceed()
                 chain.thisObject?.let { fragment ->
                     val state = pages[fragment] ?: return@let
@@ -134,12 +131,11 @@ internal object SettingsAddonHost {
                     }, 700)
                 }
                 result
-            })
-            hookScopeMenu(loader, prefix)
-            hookSliderRows(loader, prefix)
+            }
+            hookScopeMenu()
+            hookSliderRows()
             HookLog.i(TAG, "Settings add-on hooks installed; host=${host(loader)}; scopeMenu=$menuHooks")
-        }.onFailure {
-            ModernHookRegistry.unhookPrefix(prefix)
+        } }.onFailure {
             HookLog.w(TAG, "Settings add-on unavailable; the entry keeps opening the OruviaX app", it)
         }
     }
@@ -147,9 +143,9 @@ internal object SettingsAddonHost {
     /** First usable host fragment, or null when this Settings build has none (caller falls back to the app). */
     fun host(loader: ClassLoader): String? {
         hostFragment?.let { return it }
-        val fragmentClass = ModernReflect.findClassIfExists("androidx.fragment.app.Fragment", loader) ?: return null
+        val fragmentClass = HostReflect.findClassIfExists("androidx.fragment.app.Fragment", loader) ?: return null
         val found = hostCandidates.firstOrNull { name ->
-            val type = ModernReflect.findClassIfExists(name, loader) ?: return@firstOrNull false
+            val type = HostReflect.findClassIfExists(name, loader) ?: return@firstOrNull false
             fragmentClass.isAssignableFrom(type) && !Modifier.isAbstract(type.modifiers) &&
                 runCatching { type.getConstructor() }.isSuccess
         }
@@ -213,7 +209,7 @@ internal object SettingsAddonHost {
     }
 
     private fun pageOf(fragment: Any): String? =
-        (ModernReflect.callMethod(fragment, "getArguments") as? Bundle)?.getString(C.PAGE_ARG)
+        (HostReflect.callMethod(fragment, "getArguments") as? Bundle)?.getString(C.PAGE_ARG)
 
     private fun providerCall(context: Context, method: String, arg: String?, extras: Bundle? = null): Bundle? =
         context.contentResolver.call(Uri.parse("content://${C.AUTHORITY}"), method, arg, extras)
@@ -305,12 +301,12 @@ internal object SettingsAddonHost {
      * Scope (restart) button in the title bar, like the refresh button on the app's feature pages. The stock
      * fragment has no menu of its own, so the base Fragment menu callbacks are hooked and filtered to add-on pages.
      */
-    private fun hookScopeMenu(loader: ClassLoader, prefix: String) {
+    private fun FeatureHost.hookScopeMenu() {
         runCatching {
-            val fragmentClass = ModernReflect.findClass("androidx.fragment.app.Fragment", loader)
+            val fragmentClass = HostReflect.findClass("androidx.fragment.app.Fragment", loader)
             val create = fragmentClass.declaredMethods.first { it.name == "onCreateOptionsMenu" && it.parameterCount == 2 }
             val selected = fragmentClass.declaredMethods.first { it.name == "onOptionsItemSelected" && it.parameterCount == 1 }
-            ModernHookRegistry.installFast(prefix + "scopeMenu", create, XposedInterface.Hooker { chain ->
+            around(create) { chain ->
                 val result = chain.proceed()
                 val fragment = chain.thisObject
                 val state = fragment?.let { pages[it] }
@@ -325,8 +321,8 @@ internal object SettingsAddonHost {
                     HookLog.i(TAG, "Add-on scope button shown for ${state.page}")
                 }.onFailure { HookLog.w(TAG, "Could not add the add-on scope button", it) }
                 result
-            })
-            ModernHookRegistry.installFast(prefix + "scopeSelected", selected, XposedInterface.Hooker { chain ->
+            }
+            around(selected) { chain ->
                 val fragment = chain.thisObject
                 val state = fragment?.let { pages[it] }
                 val item = chain.args.getOrNull(0) as? MenuItem
@@ -334,7 +330,7 @@ internal object SettingsAddonHost {
                     confirmScope(fragment, loader, state)
                     true
                 } else chain.proceed()
-            })
+            }
             menuHooks = true
         }.onFailure { HookLog.w(TAG, "Add-on scope menu hooks unavailable; the scope button becomes a row", it) }
     }
@@ -356,7 +352,7 @@ internal object SettingsAddonHost {
 
     /** Settings' COUIEditText (the stock rounded input), else a plain EditText. */
     private fun stockEditText(context: Context, loader: ClassLoader): android.widget.EditText =
-        ModernReflect.findClassIfExists("com.coui.appcompat.edittext.COUIEditText", loader)
+        HostReflect.findClassIfExists("com.coui.appcompat.edittext.COUIEditText", loader)
             ?.let { runCatching { it.getConstructor(Context::class.java).newInstance(context) as android.widget.EditText }.getOrNull() }
             ?: android.widget.EditText(context)
 
@@ -366,7 +362,7 @@ internal object SettingsAddonHost {
      */
     private fun stockCheck(context: Context, loader: ClassLoader, label: String): Pair<View, () -> Boolean> {
         val density = context.resources.displayMetrics.density
-        val box = ModernReflect.findClassIfExists("com.coui.appcompat.checkbox.COUICheckBox", loader)
+        val box = HostReflect.findClassIfExists("com.coui.appcompat.checkbox.COUICheckBox", loader)
             ?.let { runCatching { it.getConstructor(Context::class.java).newInstance(context) as View }.getOrNull() }
         val row = android.widget.LinearLayout(context).apply {
             orientation = android.widget.LinearLayout.HORIZONTAL
@@ -407,7 +403,7 @@ internal object SettingsAddonHost {
         private val stock: Boolean
         init {
             val type = listOf("com.coui.appcompat.dialog.COUIAlertDialogBuilder", "androidx.appcompat.app.AlertDialog\$Builder")
-                .firstNotNullOfOrNull { ModernReflect.findClassIfExists(it, loader) }
+                .firstNotNullOfOrNull { HostReflect.findClassIfExists(it, loader) }
             val style = listOf("COUIAlertDialog_Bottom", "COUIAlertDialog_BottomAssignment", "COUIAlertDialog_Center")
                 .map { context.resources.getIdentifier(it, "style", context.packageName) }.firstOrNull { it != 0 }
             val created = type?.let { t ->
@@ -656,7 +652,7 @@ internal object SettingsAddonHost {
     }
 
     private fun onChange(preference: Any, loader: ClassLoader, handler: (Any?) -> Unit) {
-        val type = ModernReflect.findClass("androidx.preference.Preference\$OnPreferenceChangeListener", loader)
+        val type = HostReflect.findClass("androidx.preference.Preference\$OnPreferenceChangeListener", loader)
         val listener = Proxy.newProxyInstance(loader, arrayOf(type)) { proxy, method, args ->
             when (method.name) {
                 "onPreferenceChange" -> { handler(args?.getOrNull(1)); true }
@@ -669,7 +665,7 @@ internal object SettingsAddonHost {
     }
 
     private fun onClick(preference: Any, loader: ClassLoader, handler: () -> Unit) {
-        val type = ModernReflect.findClass("androidx.preference.Preference\$OnPreferenceClickListener", loader)
+        val type = HostReflect.findClass("androidx.preference.Preference\$OnPreferenceClickListener", loader)
         val listener = Proxy.newProxyInstance(loader, arrayOf(type)) { proxy, method, args ->
             when (method.name) {
                 "onPreferenceClick" -> { handler(); true }
@@ -686,11 +682,11 @@ internal object SettingsAddonHost {
      * A plain COUIPreference row is used and the bar is added under its summary when the row is bound. Rows are
      * recycled, so a bound row that is not a slider gets its original summary back.
      */
-    private fun hookSliderRows(loader: ClassLoader, prefix: String) {
+    private fun FeatureHost.hookSliderRows() {
         runCatching {
-            val preference = ModernReflect.findClass("androidx.preference.Preference", loader)
+            val preference = HostReflect.findClass("androidx.preference.Preference", loader)
             val bind = preference.declaredMethods.first { it.name == "onBindViewHolder" && it.parameterCount == 1 }
-            ModernHookRegistry.installFast(prefix + "sliderBind", bind, XposedInterface.Hooker { chain ->
+            around(bind) { chain ->
                 val result = chain.proceed()
                 val holder = chain.args.getOrNull(0)
                 val item = holder?.let { runCatching { it.javaClass.getField("itemView").get(it) as? View }.getOrNull() }
@@ -702,7 +698,7 @@ internal object SettingsAddonHost {
                     else if (sliderViews.containsKey(item)) runCatching { clearSlider(item) }
                 }
                 result
-            })
+            }
         }.onFailure { HookLog.w(TAG, "Add-on slider rows unavailable", it) }
     }
 
@@ -820,13 +816,13 @@ internal object SettingsAddonHost {
     @Volatile private var seekBarClass: Class<*>? = null
 
     private fun createSeekBar(loader: ClassLoader, context: Context): View? {
-        seekBarClass?.let { type -> return runCatching { ModernReflect.newInstance(type, context) as View }.getOrNull() }
+        seekBarClass?.let { type -> return runCatching { HostReflect.newInstance(type, context) as View }.getOrNull() }
         for (name in seekBarClasses) {
-            val type = ModernReflect.findClassIfExists(name, loader) ?: continue
+            val type = HostReflect.findClassIfExists(name, loader) ?: continue
             val ok = hasIntSetter(type, "setMax") && hasIntSetter(type, "setProgress") &&
                 type.methods.any { it.name == "setOnSeekBarChangeListener" && it.parameterCount == 1 }
             if (!ok) { HookLog.w(TAG, "Seek bar $name lacks setMax/setProgress/listener"); continue }
-            val created = runCatching { ModernReflect.newInstance(type, context) as View }
+            val created = runCatching { HostReflect.newInstance(type, context) as View }
                 .onFailure { HookLog.w(TAG, "Seek bar $name could not be created", it) }.getOrNull() ?: continue
             seekBarClass = type
             HookLog.i(TAG, "Seek bar widget: $name")
@@ -893,10 +889,10 @@ internal object SettingsAddonHost {
 
     private fun create(candidates: List<String>, loader: ClassLoader, context: Context, needs: List<String> = emptyList()): Any? {
         for (name in candidates) {
-            val type = ModernReflect.findClassIfExists(name, loader) ?: continue
+            val type = HostReflect.findClassIfExists(name, loader) ?: continue
             // A stock class without the expected int setters would silently show a wrong value.
             if (needs.any { need -> type.methods.none { it.name == need && it.parameterTypes.size == 1 && it.parameterTypes[0] == Int::class.javaPrimitiveType } }) continue
-            val created = runCatching { ModernReflect.newInstance(type, context) }.getOrNull() ?: continue
+            val created = runCatching { HostReflect.newInstance(type, context) }.getOrNull() ?: continue
             return created
         }
         HookLog.w(TAG, "No stock preference among $candidates")
@@ -908,5 +904,5 @@ internal object SettingsAddonHost {
         check(call(parent, "addPreference", preference) == true) { "Could not add add-on row" }
     }
 
-    private fun call(owner: Any, name: String, vararg args: Any?) = ModernReflect.callMethod(owner, name, *args)
+    private fun call(owner: Any, name: String, vararg args: Any?) = HostReflect.callMethod(owner, name, *args)
 }

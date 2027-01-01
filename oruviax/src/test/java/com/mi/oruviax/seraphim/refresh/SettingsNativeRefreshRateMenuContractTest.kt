@@ -8,7 +8,7 @@ import org.junit.Test
 class SettingsNativeRefreshRateMenuContractTest {
     @Test fun usesExistingToggleAndNativeWriterRatherThanInjectingModesOrPreferences() {
         val code = source()
-        assertTrue(code.contains("RefreshRateSettings.unlocked()"))
+        assertTrue(code.contains("app.unlocksRates()"))
         assertTrue(code.contains("apply.invoke(owner, SettingsRefreshRateMenuRules.RATE_90)"))
         assertFalse(code.contains("Settings.Secure.put"))
         assertFalse(code.contains("setOnPreferenceChangeListener"))
@@ -18,23 +18,24 @@ class SettingsNativeRefreshRateMenuContractTest {
 
     @Test fun resolvesFullSignatureContractBeforeInstallingAnyHookAndCleansUpOnFailure() {
         val code = source()
-        assertTrue(code.indexOf("val apply = method(") < code.indexOf("ModernHookRegistry.installFast("))
-        assertTrue(code.indexOf("val normalize = method(") < code.indexOf("ModernHookRegistry.installFast("))
+        assertTrue(code.indexOf("val apply = method(") < code.indexOf("        around("))
+        assertTrue(code.indexOf("val normalize = method(") < code.indexOf("        around("))
         assertTrue(code.contains("check(it.returnType == result)"))
-        assertTrue(code.contains("ModernHookRegistry.unhookPrefix(prefix)"))
+        assertTrue(File("src/main/java/com/mi/oruviax/seraphim/refresh/SettingsRefreshRateHooker.kt").readText()
+            .contains("together { native90Menu(utils) }"))
     }
 
     @Test fun stale90ChoiceNeverFallsThroughToNative120Fallback() {
-        val selection = source().substringAfter("prefix + \"selection\"")
-            .substringBefore("prefix + \"classification\"")
-        assertTrue(selection.contains("if (param.argOrNull(2) != SettingsRefreshRateMenuRules.VALUE_90) return"))
-        assertTrue(selection.indexOf("param.result = false") < selection.indexOf("if (!enabled(context))"))
-        assertTrue(selection.indexOf("apply.invoke(") < selection.indexOf("param.result = true"))
+        val selection = source().substringAfter("around(selection)")
+            .substringBefore("around(classify)")
+        assertTrue(selection.contains("if (call.getArg(2) != SettingsRefreshRateMenuRules.VALUE_90) return@around call.proceed()"))
+        assertTrue(selection.indexOf("var applied = false") < selection.indexOf("if (!enabled(context))"))
+        assertTrue(selection.indexOf("apply.invoke(") < selection.indexOf("applied = true"))
     }
 
     @Test fun nativeSelectionSummaryAndReturningToHighRemainConsistent() {
         val code = source()
-        assertTrue(code.contains("prefix + \"classification\""))
+        assertTrue(code.contains("around(classify)"))
         assertTrue(code.contains("currentRates.get(null)"))
         assertTrue(code.contains("setValue.invoke(menu, SettingsRefreshRateMenuRules.VALUE_90)"))
         assertTrue(code.contains("choice.invoke(null, context) == SettingsRefreshRateMenuRules.RATE_90"))
