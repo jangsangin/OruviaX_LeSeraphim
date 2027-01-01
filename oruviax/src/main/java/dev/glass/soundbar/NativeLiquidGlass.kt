@@ -50,6 +50,7 @@ internal object NativeLiquidGlass {
         val opticalParams: GlassOpticalParams = GlassOpticalParams.DEFAULT,
         val glow: GlassGlow = GlassGlow.NONE,
         val scrim: Int = 0,
+        val cornerWeight: Float = 0f,
     )
 
     private class Renderer(
@@ -156,7 +157,7 @@ internal object NativeLiquidGlass {
         } else directTint(host, host.background)
         val mochiEffect = if (opticalParams.mochiEngine) {
             MochiGlassEngine.contentEffect(
-                mochiSurface(target, width, height, radius, density, night, sampledTintArgb, clampedProgress).let {
+                mochiSurface(target, width, height, radius, 0f, density, night, sampledTintArgb, clampedProgress).let {
                     // These pills often lie on a plain dark area, where perfectly clear glass disappears.
                     it.with(
                         look = it.look.copy(
@@ -756,6 +757,11 @@ internal object NativeLiquidGlass {
         ) {
             NativeSystemUiGlass.resolveMediaRimColor(host)
         } else 0
+        val launcherCorner = if (target.scope == LiquidGlassScope.LAUNCHER) {
+            stockCorner(target, host, drawable, w, h, radius, density)
+        } else null
+        val shownRadius = launcherCorner?.radius ?: radius
+        val cornerWeight = launcherCorner?.exponent ?: 0f
         return runCatching {
             val night = host.resources.configuration.isNightModeActive
             val node = renderer.node
@@ -784,7 +790,8 @@ internal object NativeLiquidGlass {
                 scope = target.scope,
                 w = w,
                 h = h,
-                radius = radius,
+                radius = shownRadius,
+                cornerWeight = cornerWeight,
                 density = density,
                 night = night,
                 amount = amount,
@@ -806,7 +813,8 @@ internal object NativeLiquidGlass {
                     shader = shader,
                     w = w,
                     h = h,
-                    radius = radius,
+                    radius = shownRadius,
+                    cornerWeight = cornerWeight,
                     density = density,
                     night = night,
                     amount = amount,
@@ -839,13 +847,16 @@ internal object NativeLiquidGlass {
         val renderer = renderers.getOrPut(drawable) { Renderer() }
         val shader = obtainBackdropShader() ?: return null
         val density = host.resources.displayMetrics.density.coerceAtLeast(1f)
+        val ownRadius = resolveRadius(target, host, drawable, w, h, density)
+        val corner = stockCorner(target, host, drawable, w, h, ownRadius, density)
         val state = ShaderState(
             style = target.style,
             role = target.role,
             scope = target.scope,
             w = w,
             h = h,
-            radius = resolveRadius(target, host, drawable, w, h, density),
+            radius = corner?.radius ?: ownRadius,
+            cornerWeight = corner?.exponent ?: 0f,
             density = density,
             night = host.resources.configuration.isNightModeActive,
             // The view and the node already apply their own alpha.
@@ -864,7 +875,7 @@ internal object NativeLiquidGlass {
             if (renderer.lastState == state) return current
         }
         if (target.opticalParams.mochiEngine) {
-            mochiSurface(target, w, h, state.radius, density, state.night, state.sampledTintArgb, 1f)
+            mochiSurface(target, w, h, state.radius, state.cornerWeight, density, state.night, state.sampledTintArgb, 1f)
                 .let {
                     if (target.scope == LiquidGlassScope.RECENTS) {
                         // The clearest level shows what lies behind, as it does for folders in the app drawer.
@@ -890,6 +901,7 @@ internal object NativeLiquidGlass {
             w = w,
             h = h,
             radius = state.radius,
+            cornerWeight = state.cornerWeight,
             density = density,
             night = state.night,
             amount = state.amount,
@@ -905,7 +917,7 @@ internal object NativeLiquidGlass {
 
     /** A launcher surface for the mochi engine. */
     private fun mochiSurface(
-        target: SurfaceTarget, w: Float, h: Float, radius: Float, density: Float, night: Boolean,
+        target: SurfaceTarget, w: Float, h: Float, radius: Float, cornerWeight: Float, density: Float, night: Boolean,
         sampledTintArgb: Int, amount: Float,
     ): MochiGlassEngine.Surface {
         val glassNight = night || target.scope.hasLightLabels
@@ -914,7 +926,7 @@ internal object NativeLiquidGlass {
             LiquidGlassParams.ios27TintProfile(0.5f, glassNight, LiquidGlassSurfaceRole.PANEL).veilAlpha,
         )
         return MochiGlassEngine.Surface(
-            width = w, height = h, radius = radius, density = density, dark = glassNight,
+            width = w, height = h, radius = radius, density = density, dark = glassNight, cornerWeight = cornerWeight,
             thickness = veilLevel - 1f,
             strength = target.opticalParams.mochiStrength,
             look = mochiLook(target, veilLevel, glassNight).copy(film = if (night) target.opticalParams.mochiDarkTint else 0f),
@@ -953,6 +965,7 @@ internal object NativeLiquidGlass {
         target: SurfaceTarget,
         sampledTintArgb: Int = 0,
         rimColorArgb: Int = 0,
+        cornerWeight: Float = 0f,
         glow: GlassGlow = GlassGlow.NONE,
     ) {
         val spec = LiquidGlassParams.ios27Spec(target.role, night, target.tone, target.tintEnabled, target.opacityScale)
@@ -1030,7 +1043,11 @@ internal object NativeLiquidGlass {
         )
         bindRimColorUniform(shader, rimColorArgb)
         // The shared shader keeps old values, so both effects are always written.
-        val corner = if (p.continuousCorners) LiquidGlassParams.continuousCorner(w, h, radius) else floatArrayOf(0f, 0f)
+        val corner = when {
+            p.continuousCorners -> LiquidGlassParams.continuousCorner(w, h, radius)
+            cornerWeight > 2f -> floatArrayOf(radius, cornerWeight)
+            else -> floatArrayOf(0f, 0f)
+        }
         shader.setFloatUniform("uCorner", corner[0], corner[1])
         shader.setFloatUniform("uTouch", glow.x, glow.y)
         shader.setFloatUniform("uGlow", glow.radius, glow.strength)
@@ -1178,13 +1195,14 @@ internal object NativeLiquidGlass {
 
     /**
      * The corner that the surface has without glass, so that switching the glass on does not change its outline.
-     * Null keeps the glass's own corner: outside of SystemUI, and where the user chose a radius.
+     * Null keeps the glass's own corner: in recents and on the lock screen, and where the user chose a radius.
      */
     private fun stockCorner(
         target: SurfaceTarget, host: View, drawable: Drawable, width: Float, height: Float, radius: Float, density: Float,
     ): StockCorner? {
         when (target.scope) {
-            LiquidGlassScope.RECENTS, LiquidGlassScope.LAUNCHER, LiquidGlassScope.LOCKSCREEN -> return null
+            LiquidGlassScope.RECENTS, LiquidGlassScope.LOCKSCREEN -> return null
+            LiquidGlassScope.LAUNCHER -> return if (target.radiusDp > 0) null else launcherCorner(drawable, width, height)
             else -> if (target.radiusDp > 0) return null
         }
         val config = target.config
@@ -1217,6 +1235,17 @@ internal object NativeLiquidGlass {
         if (reportedCorners.size < 40) {
             val report = "${target.scope} ${target.role} $source weight=$weight exponent=$exponent " +
                 "radius=${own.toInt()} (glass ${radius.toInt()}) ${width.toInt()}x${height.toInt()}"
+            if (reportedCorners.add(report)) ModuleDebugLog.i("GlassSoundbar", "Stock corner: $report")
+        }
+        return StockCorner(own, exponent)
+    }
+
+    /** The frame around a folder that is being resized has this corner too, and any other one shows beside it. */
+    private fun launcherCorner(drawable: Drawable, width: Float, height: Float): StockCorner? {
+        val own = (NativeLauncherGlass.stockRadius(drawable) ?: return null).coerceAtMost(min(width, height) * 0.5f)
+        val exponent = LiquidGlassParams.stockCornerExponent(NativeLauncherGlass.stockCornerWeight(drawable), own, width, height)
+        if (reportedCorners.size < 40) {
+            val report = "LAUNCHER exponent=$exponent radius=${own.toInt()}"
             if (reportedCorners.add(report)) ModuleDebugLog.i("GlassSoundbar", "Stock corner: $report")
         }
         return StockCorner(own, exponent)

@@ -43,6 +43,39 @@ class NativeLauncherGlassTest {
         override fun toString(): String = "BlurParam(radius=$p, mode=$q)"
     }
 
+    private class StoredValue(@Suppress("unused") val value: Any)
+
+    private open class Plain : android.graphics.drawable.Drawable() {
+        override fun draw(canvas: android.graphics.Canvas) = Unit
+        override fun setAlpha(alpha: Int) = Unit
+        override fun setColorFilter(filter: android.graphics.ColorFilter?) = Unit
+        @Deprecated("Deprecated in Java") override fun getOpacity() = 0
+    }
+
+    @Suppress("unused")
+    private class RenderEffectLike : Plain() {
+        val mRadius = StoredValue(98f)
+        val mCornerWeight = StoredValue(3f)
+    }
+
+    @Suppress("unused")
+    private class StockFill { val mCornerWeight = 1f }
+
+    @Suppress("unused")
+    private class LayerLike : Plain() {
+        val mRadius = 60f
+        val mDefaultDrawable = StockFill()
+    }
+
+    @Test
+    fun cornerIsReadFromBothStockDrawables() {
+        assertEquals(98f, NativeLauncherGlass.stockRadius(RenderEffectLike()))
+        assertEquals(3f, NativeLauncherGlass.stockCornerWeight(RenderEffectLike()))
+        assertEquals(60f, NativeLauncherGlass.stockRadius(LayerLike()))
+        assertEquals(1f, NativeLauncherGlass.stockCornerWeight(LayerLike()))
+        assertEquals(null, NativeLauncherGlass.stockCornerWeight(Plain()))
+    }
+
     @Test
     fun resolveAndCloneLegacyBlurParamPreservesAllFields() {
         val original = LegacyBlurParam(a = true, b = 3, c = 48, d = 2.25f, e = "launcher")

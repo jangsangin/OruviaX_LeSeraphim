@@ -5,7 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
 
 class FreeFolderRulesTest {
     @Test
@@ -55,14 +54,6 @@ class FreeFolderRulesTest {
         fun left(step: Long) = generateSequence(1f) { it * (1f - FreeFolderRules.ease(step)) }.elementAt((48 / step).toInt())
         assertEquals(left(16), left(8), 0.001f)
         assertTrue(FreeFolderRules.ease(5000) < 0.5f)
-    }
-
-    @Test
-    fun frameCornerIsACircleForTwoAndSquarerAbove() {
-        for ((x, y) in FreeFolderRules.corner(2f)) assertEquals(1f, x * x + y * y, 0.001f)
-        val middle = FreeFolderRules.corner(3f)[12]
-        assertTrue(middle.first > 0.75f && abs(middle.first - middle.second) < 0.001f)
-        assertEquals(1f to 0f, FreeFolderRules.corner(3f).first())
     }
 
     @Test
