@@ -148,7 +148,10 @@ internal object SettingsAddonPages {
             feature == ONextBoxFeature.SystemUi -> open(feature.title).apply { systemUi() }
             feature == ONextBoxFeature.Settings -> open(feature.title).apply { settings() }
             feature != null -> open(feature.title).apply { options(feature) }
-            ui != null -> open(ui.title).apply { uiSection(ui) }
+            ui != null -> open(ui.title).apply {
+                uiSection(ui)
+                if (ui.id == "ControlCenter") controlCentre()
+            }
             uiApps != null -> open(uiApps.title).apply { uiApps(uiApps) }
             category != null -> open(category.title).apply { options(category.optionSections()) }
             glass != null -> open(ColorGlassPages.title(glass)).apply { glass(glass) }

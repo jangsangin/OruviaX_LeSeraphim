@@ -59,8 +59,8 @@ private fun SettingsAddonPage.pick(key: SeraphimChoice, title: Int, summary: Int
 private fun SettingsAddonPage.number(key: SeraphimNumber, title: Int) =
     slider(key.key, s(title), state[key], key.range, key.default, "%", enabled = state.editable(key.host)) { app.seraphimStore.change(key, it) }
 
-internal fun SettingsAddonPage.systemUi() {
-    uiSection(UiCatalog.sections.getValue(ROOT))
+/** Below upstream's rows on its control centre page. */
+internal fun SettingsAddonPage.controlCentre() {
     section(R.string.control_centre_grid_title)
     flag(Keys.ControlCentre, R.string.control_centre_grid_title, R.string.control_centre_grid_summary)
     if (state[Keys.ControlCentre]) {
@@ -83,6 +83,10 @@ internal fun SettingsAddonPage.systemUi() {
             }
         }
     }
+}
+
+internal fun SettingsAddonPage.systemUi() {
+    uiSection(UiCatalog.sections.getValue(ROOT))
     section(null)
     page(C.PAGE_NOTI_PANEL, s(R.string.np_app_name), s(R.string.np_entry_summary))
     page(C.PAGE_GLASS + GlassPage.SoftLightGlass.name, s(R.string.soft_light_glass_title), s(R.string.soft_light_glass_summary))
