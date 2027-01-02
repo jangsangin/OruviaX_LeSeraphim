@@ -72,6 +72,11 @@ internal class MotionHost(
     @Volatile var renderer: MotionRenderer? = null
         private set
 
+    /** Shown in the LSPosed log, unlike the logcat lines of the bindings. */
+    fun note(message: String) {
+        runCatching { api.log(Log.INFO, "OruviaX-Motion", message) }
+    }
+
     fun optimizeCaller(method: Method) = bind("motion caller ${method.name}") { api.deoptimize(method) }
 
     /** Prefer stable names. For obfuscated builds resolve only an unambiguous member on the owning type. */
@@ -84,12 +89,15 @@ internal class MotionHost(
             .apply { isAccessible = true }
     }
 
+    override fun unavailable(action: String, failure: Throwable) = note("$action unavailable: $failure")
+
     fun install() {
         springs.install()
         bind("app transition projection") {
             val controller = MotionRenderer(this, SurfaceApi(this))
             controller.install()
             renderer = controller
+            note("Window shapes ready")
         }
         bind("motion preference listener") { prefs.registerOnSharedPreferenceChangeListener(this) }
         onSharedPreferenceChanged(prefs, null)

@@ -131,14 +131,23 @@ internal class SurfaceApi(private val host: MotionHost) {
 
     val supportsDeform get() = warpEffect != null || perspective != null || directPerspective != null
 
-    /** Deferred surface transaction applier hooks to neutralize stale queued frames on commit. */
-    val applierMethods: List<Method> = runCatching {
-        val applierType = params.declaredFields.map { it.type }.firstOrNull { candidate ->
+    private val applierType = runCatching {
+        params.declaredFields.map { it.type }.firstOrNull { candidate ->
             !candidate.isPrimitive && candidate.declaredMethods.any { m ->
                 !Modifier.isStatic(m.modifiers) &&
                     m.parameterTypes.contentEquals(arrayOf(transaction, INT, java.lang.Long.TYPE))
             }
-        } ?: return@runCatching emptyList()
+        }
+    }.getOrNull()
+
+    /** The home screen's own surface, kept by the applier. */
+    val applierSurface: Field? = applierType?.declaredFields?.singleOrNull {
+        it.type == layer && !Modifier.isStatic(it.modifiers)
+    }?.apply { isAccessible = true }
+
+    /** Deferred surface transaction applier hooks to neutralize stale queued frames on commit. */
+    val applierMethods: List<Method> = runCatching {
+        if (applierType == null) return@runCatching emptyList()
         applierType.declaredMethods.filter { m ->
             (!Modifier.isStatic(m.modifiers) &&
                 m.parameterTypes.contentEquals(arrayOf(transaction, INT, java.lang.Long.TYPE))) ||
