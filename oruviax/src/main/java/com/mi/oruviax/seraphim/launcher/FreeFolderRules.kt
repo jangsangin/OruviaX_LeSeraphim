@@ -47,4 +47,16 @@ internal object FreeFolderRules {
         val cells = if (columns) span.x else span.y
         return if (cells <= 1) 1 else cells * 3 / 2
     }
+
+    /**
+     * True if the icons of an opened folder's [page] are found in the preview as it is normally shown, which has
+     * [slots] places. Later ones are only seen after swiping the preview.
+     */
+    fun returnsToPreview(page: Int, perPage: Int, slots: Int) = page >= 0 && perPage > 0 && page * perPage < slots
+
+    /** Preview entries in the order of the closing animation: the open icons first, then the rest of the [shown] ones. */
+    fun returnOrder(open: List<Int>, shown: Int): IntArray {
+        val flying = open.toSet()
+        return (open + (0 until shown).filter { it !in flying }).toIntArray()
+    }
 }

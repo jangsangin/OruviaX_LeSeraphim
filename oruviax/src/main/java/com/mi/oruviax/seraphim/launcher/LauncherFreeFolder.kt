@@ -72,6 +72,7 @@ internal object LauncherFreeFolder {
         }
         resize()
         previewGrid()
+        bind("free folder return") { together { FolderReturn.install(this) } }
     }
 
     private fun idle() = drags.keys.none { (it as? View)?.isAttachedToWindow == true } && previews.isEmpty()
@@ -464,7 +465,7 @@ internal object LauncherFreeFolder {
 
     private fun previewRows(sx: Int, sy: Int): Int = FreeFolderRules.slots(Span(sx, sy), columns = false) ?: -1
 
-    private fun field(type: Class<*>, name: String): java.lang.reflect.Field {
+    internal fun field(type: Class<*>, name: String): java.lang.reflect.Field {
         var c: Class<*>? = type
         while (c != null) {
             val k: Class<*> = c
@@ -475,7 +476,7 @@ internal object LauncherFreeFolder {
         throw NoSuchFieldException(name)
     }
 
-    private fun call(target: Any, name: String): Any? {
+    internal fun call(target: Any, name: String): Any? {
         var c: Class<*>? = target.javaClass
         while (c != null) {
             val k: Class<*> = c
