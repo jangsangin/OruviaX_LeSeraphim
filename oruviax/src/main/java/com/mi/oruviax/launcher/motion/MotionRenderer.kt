@@ -28,6 +28,7 @@ internal class MotionRenderer(private val host: MotionHost, private val api: Sur
         var retired = false
         var revision = 0
         var lastLeash: SurfaceControl? = null
+        val landing = IconLanding()
     }
 
     private class Icon(
@@ -87,6 +88,9 @@ internal class MotionRenderer(private val host: MotionHost, private val api: Sur
     private val current = ThreadLocal<Frame>()
     private val batch = ThreadLocal<Batch>()
     private val writingIcon = ThreadLocal<Icon>()
+    private class Hold(val route: Route, val surface: SurfaceControl)
+    private val holds = WeakHashMap<Tx, Hold>()
+    @Volatile private var holding = false
     private val active get() = host.renderer === this && host.enabled
 
     fun install() {
@@ -200,6 +204,7 @@ internal class MotionRenderer(private val host: MotionHost, private val api: Sur
         if (route.retired) return
         route.retired = true
         routes.values.remove(route)
+        route.landing.report(route.timing.trip)?.let { host.note(it) }
         saved.entries.removeAll { it.value.route === route }
         ledger.retire(route.id)
     }
@@ -235,6 +240,8 @@ internal class MotionRenderer(private val host: MotionHost, private val api: Sur
         routes.clear()
         origins.clear()
         saved.clear()
+        holds.clear()
+        holding = false
         ledger.release(null)
     }
 
@@ -350,6 +357,7 @@ internal class MotionRenderer(private val host: MotionHost, private val api: Sur
         route.lastLeash = frame.leash
         if (route.start == 0L) route.start = frame.now
         route.last = frame.now
+        land(frame)
 
         val anchor = route.anchor
         val screen = frame.screen
@@ -410,6 +418,11 @@ internal class MotionRenderer(private val host: MotionHost, private val api: Sur
         frame.deform = deform
 
         val icon = frame.icon ?: return
+        if (!timing.opening) {
+            // The launcher's icon layer comes from a pool: take back what an opening left on it, then leave it alone.
+            if (ledger.permits(icon.surface, route.id)) ledger.apply(frame.tx, icon.surface, route.id, null)
+            return
+        }
         if (frame.radiusWeight > 0f && icon.cornerLimit > 0f) {
             val prop = icon.property
             val rMethod = icon.roundingMethod
@@ -433,6 +446,28 @@ internal class MotionRenderer(private val host: MotionHost, private val api: Sur
                 ?.let { SurfaceDeform.Projective(it) }
         }
         ledger.apply(frame.tx, icon.surface, route.id, iconDeform)
+    }
+
+    /** Count the icon layer of a closing app and ask for it to be kept on the home screen once it should be seen. */
+    private fun land(frame: Frame) {
+        val route = frame.route
+        val icon = frame.icon
+        if (!route.landing.frame(route.timing.trip, icon?.alpha, (frame.now - route.start) / 1_000_000L) || icon == null) return
+        holds[frame.tx] = Hold(route, icon.surface)
+        holding = true
+    }
+
+    /** The launcher hides and detaches a used icon layer with its next drawn frame. While an app covers the home screen
+     * that frame comes only when the app closes, after the layer was attached again for the way back. The layer then
+     * stays away until the real icon returns at the end. Attach it in the same transaction that moves it. */
+    private fun keepIcon(applier: Any?, tx: Tx) {
+        val hold = holds.remove(tx) ?: return
+        holding = holds.isNotEmpty()
+        if (hold.route.retired || !active || !hold.surface.isValid) return
+        val home = applier?.let { api.applierSurface?.get(it) } as? SurfaceControl ?: return
+        if (!home.isValid) return
+        tx.reparent(hold.surface, home).setVisibility(hold.surface, true)
+        hold.route.landing.held()
     }
 
     private fun surfaceDim(sc: SurfaceControl, getter: java.lang.reflect.Method?, fallback: Int): Int {
@@ -493,9 +528,12 @@ internal class MotionRenderer(private val host: MotionHost, private val api: Sur
     private fun transactionGuard() {
         for (method in api.applierMethods) {
             host.around(method) { call ->
-                if (ledger.occupied) {
+                if (ledger.occupied || holding) {
                     val tx = api.transaction(call.getArg(0))
-                    if (tx != null) synchronized(lock) { ledger.sanitize(tx) }
+                    if (tx != null) synchronized(lock) {
+                        ledger.sanitize(tx)
+                        keepIcon(call.thisObject, tx)
+                    }
                 }
                 call.proceed()
             }
