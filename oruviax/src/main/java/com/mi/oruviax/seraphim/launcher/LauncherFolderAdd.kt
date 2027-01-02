@@ -1,6 +1,7 @@
 package com.mi.oruviax.seraphim.launcher
 
 import android.animation.Animator
+import android.app.Activity
 import android.app.Dialog
 import android.content.ComponentName
 import android.content.Context
@@ -27,6 +28,7 @@ import com.mi.oruviax.seraphim.FeatureHost
 import com.mi.oruviax.seraphim.HookLog
 import com.mi.oruviax.seraphim.SeraphimHost
 import com.mi.oruviax.seraphim.SeraphimKeys
+import com.mi.oruviax.seraphim.proceedReplacing
 import com.mi.oruviax.seraphim.launcher.FolderPickRules.Entry
 import java.lang.reflect.Proxy
 import java.text.Collator
@@ -47,6 +49,7 @@ internal object LauncherFolderAdd {
     private const val APP = 0
     private const val APP_WITH_SHORTCUTS = 225
     private const val SETTLE_MS = 350L
+    private const val LAYOUT_MS = 50L
     private const val OPEN_MS = 2000L
     private const val FADE_MS = 220L
     private const val FADED_SCALE = 0.92f
@@ -61,6 +64,8 @@ internal object LauncherFolderAdd {
     private val buttons = WeakHashMap<View, Plus>()
     private var open: Dialog? = null
     private var choosing: DrawerChoice? = null
+    /** The folder that is being opened on its last page right now. */
+    private var landing: View? = null
 
     fun follow(app: SeraphimHost) = app.group("Folder app picker", SeraphimKeys.FolderAdd,
         idle = { open == null && choosing == null }) {
@@ -80,6 +85,15 @@ internal object LauncherFolderAdd {
             // The folder of hidden apps is a subclass with rules of its own.
             if (view.javaClass == folder) buttons.getOrPut(view) { Plus(view) }.opening()
         }
+        // animateOpen() always starts on the first page. Stock opens on another one too, while an icon is dragged.
+        val plain = folder.superclass!!
+        around(plain.getDeclaredMethod("animateOpen", Int::class.javaPrimitiveType, List::class.java)) { call ->
+            val view = call.thisObject as? View
+            if (view == null || view !== landing) return@around call.proceed()
+            val page = runCatching { lastPage(view) }.onFailure { HookLog.w(TAG, "Last page unknown", it) }.getOrDefault(0)
+            call.proceedReplacing(0 to page)
+        }
+        deoptimize(plain.getDeclaredMethod("animateOpen"))
         // Every way out of the selection mode ends here: cancel, back, home, and our own move.
         around(loader.loadClass(DRAWER_ADAPTER).getDeclaredMethod("clearSelectedViews", Boolean::class.javaPrimitiveType)) { chain ->
             val choice = choosing?.takeIf { it.isIn(chain.thisObject) }
@@ -411,7 +425,12 @@ internal object LauncherFolderAdd {
             if (!there) return HookLog.w(TAG, "The folder is gone, ${keys.size} apps stay where they are")
             val entries = offer(launcher, target).filter { it.key in keys }
             HookLog.i(TAG, "${keys.size} apps chosen, ${entries.size} are not in the folder yet")
-            if (entries.isNotEmpty()) move(launcher, folder, target, entries.map { it.place })
+            if (entries.isEmpty()) return
+            move(launcher, folder, target, entries.map { it.place })
+            // The folder comes back open, on the page with the new apps. The moved icons need a layout pass first.
+            Handler(launcher.mainLooper).postDelayed({
+                runCatching { reopen(launcher, target) }.onFailure { HookLog.w(TAG, "Folder not opened again", it) }
+            }, LAYOUT_MS)
         }
 
         /** Ends the selection mode in the drawer, and what stock remembers of it for dragging. */
@@ -489,7 +508,10 @@ internal object LauncherFolderAdd {
         confirm.setOnClickListener {
             confirm.isEnabled = false
             panel.dismiss()
-            runCatching { move(launcher, folder, target, chosen.map { it.place }) }
+            runCatching {
+                move(launcher, folder, target, chosen.map { it.place })
+                showLastPage(folder)
+            }
                 .onFailure { HookLog.w(TAG, "Apps not added", it) }
         }
 
@@ -600,6 +622,38 @@ internal object LauncherFolderAdd {
         }
     }
 
+    private fun lastPage(folder: View): Int {
+        val content = checkNotNull(HostReflect.callMethod(folder, "getContent"))
+        val size = HostReflect.getIntField(checkNotNull(HostReflect.getObjectField(content, "mOrganizer")), "mMaxItemsPerPage")
+        return FolderPickRules.lastPage(contents(checkNotNull(HostReflect.callMethod(folder, "getInfo"))).size, size)
+    }
+
+    /** Only if nothing else happened meanwhile: the user may have left the home screen or opened something. */
+    private fun reopen(launcher: Context, target: Any) {
+        if (!inState(launcher, "NORMAL") || (launcher as Activity).hasWindowFocus().not()) return
+        val workspace = checkNotNull(HostReflect.callMethod(launcher, "getWorkspace"))
+        val icon = layouts(workspace).firstNotNullOfOrNull { layout ->
+            val icons = HostReflect.callMethod(layout, "getShortcutsAndWidgets") as? ViewGroup ?: return@firstNotNullOfOrNull null
+            (0 until icons.childCount).map(icons::getChildAt).firstOrNull { it.tag === target }
+        } ?: return
+        val folder = HostReflect.callMethod(icon, "getFolder") as? View ?: return
+        if (folder.isAttachedToWindow) return
+        landing = folder
+        try {
+            HostReflect.callMethod(folder, "animateOpen")
+        } finally {
+            landing = null
+        }
+        HookLog.i(TAG, "Folder opened again on page ${lastPage(folder) + 1}")
+    }
+
+    /** For the list, where the folder stays open below it. */
+    private fun showLastPage(folder: ViewGroup) = folder.post {
+        if (folder.isAttachedToWindow) runCatching {
+            HostReflect.callMethod(HostReflect.callMethod(folder, "getContent"), "snapToPage", lastPage(folder))
+        }.onFailure { HookLog.w(TAG, "Last page not shown", it) }
+    }
+
     private fun centre(folder: View) {
         if (!folder.isAttachedToWindow) return
         var type: Class<*>? = folder.javaClass
@@ -614,15 +668,15 @@ internal object LauncherFolderAdd {
         }
     }
 
-    /** With stock's automatic arrangement, the icons after a removed one move up. The dock does this by itself. */
+    /** With stock's automatic arrangement, the icons after a removed one move up. The dock does this by itself.
+     * Without stock's animation, because the folder covers the page and starts from its place there. */
     private fun closeGaps(launcher: Any, workspace: Any, pages: Set<View>) {
         val dock = HostReflect.callMethod(launcher, "getHotseat")
         val changed = pages.filter { it !== dock }
         if (changed.isEmpty() || !compact(launcher.javaClass.classLoader)) return
-        val current = (workspace as ViewGroup).getChildAt(HostReflect.callMethod(workspace, "getCurrentPage") as Int)
         for (page in changed) {
             val gap = HostReflect.callMethod(page, "findFirstEmptyCell", false)
-            HostReflect.callMethod(page, "fillUpEmptyCell", gap, null, page === current, false)
+            HostReflect.callMethod(page, "fillUpEmptyCell", gap, null, false, false)
         }
     }
 
@@ -640,8 +694,11 @@ internal object LauncherFolderAdd {
     }
 
     private fun whenClosed(folder: View, action: () -> Unit) {
-        val later = { Handler(folder.context.mainLooper).postDelayed(action, SETTLE_MS) }
-        if (folder.isAttachedToWindow) whenDetached(folder) { later() } else later()
+        // Asked again after the wait, because the folder may have been opened in it.
+        if (folder.isAttachedToWindow) whenDetached(folder) { whenClosed(folder, action) }
+        else Handler(folder.context.mainLooper).postDelayed({
+            if (folder.isAttachedToWindow) whenClosed(folder, action) else action()
+        }, SETTLE_MS)
     }
 
     private fun whenDetached(folder: View, action: () -> Unit) {
