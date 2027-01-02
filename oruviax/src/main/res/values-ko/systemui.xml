@@ -16,6 +16,8 @@
     <string name="su_back_gesture_indicator_group">뒤로 가기 표시기</string>
     <string name="su_back_gesture_left">왼쪽 영역</string>
     <string name="su_back_gesture_predictive_style">예측 뒤로 가기 스타일</string>
+    <string name="su_back_gesture_in_app_fix">앱 내 예측 뒤로 가기 수정</string>
+    <string name="su_back_gesture_in_app_fix_summary">ColorOS 17.0.1부터 일부 앱에서 예측 뒤로 가기가 작동하지 않는 문제를 해결합니다.</string>
     <string name="su_back_gesture_release">손을 뗄 때 진동 추가</string>
     <string name="su_back_gesture_release_summary">뒤로 가기를 확정할 때 한 번 더 진동</string>
     <string name="su_back_gesture_right">오른쪽 영역</string>
@@ -72,8 +74,8 @@
     <string name="su_feature_fluid_cloud_title">플루이드 클라우드</string>
     <string name="su_feature_force_native_clipboard_overlay_summary">왼쪽 하단 기본 클립보드 항목을 강제로 활성화합니다</string>
     <string name="su_feature_force_native_clipboard_overlay_title">기본 클립보드</string>
-    <string name="su_feature_force_tonal_spot_summary">Tonal Spot 색상으로 시스템 화면 배경의 채도를 낮춥니다</string>
-    <string name="su_feature_force_tonal_spot_title">Tonal Spot 동적 색상 수정</string>
+    <string name="su_feature_monet_palette_summary">SystemUI에서 동적 색상을 생성할 때 사용할 팔레트를 지정합니다</string>
+    <string name="su_feature_monet_palette_title">Monet 팔레트 강제 지정</string>
     <string name="su_feature_group_beautify">상태 표시줄</string>
     <string name="su_feature_group_control_center">제어 센터</string>
     <string name="su_feature_group_dynamic_color">동적 색상</string>
@@ -121,7 +123,7 @@
     <string name="su_feature_native_notify_icon_title">기본 알림 아이콘</string>
     <string name="su_feature_native_power_menu_summary">기본 스타일 전원 메뉴 사용</string>
     <string name="su_feature_native_power_menu_title">기본 전원 메뉴</string>
-    <string name="su_feature_navigation_handle_auto_hide_summary">사용하지 않을 때 바를 흐리게 하고 터치하면 복원</string>
+    <string name="su_feature_navigation_handle_auto_hide_summary">사용하지 않을 때 제스처 바가 서서히 사라지고 터치하면 다시 나타납니다</string>
     <string name="su_feature_navigation_handle_auto_hide_title">제스처 바 자동 숨김</string>
     <string name="su_feature_navigation_handle_length_label">제스처 바 길이</string>
     <string name="su_feature_navigation_handle_length_title">제스처 바 사용자 지정</string>
@@ -138,7 +140,7 @@
     <string name="su_feature_status_bar_remove_to_top_whitelist_summary">더 많은 앱에서 맨 위로 이동할 수 있으며 시스템을 다시 시작해야 합니다</string>
     <string name="su_feature_status_bar_remove_to_top_whitelist_title">맨 위로 이동 허용 목록 해제</string>
     <string name="su_feature_system_ui_control_center_entry_summary">타일 모서리, 슬라이더 백분율 및 버튼 표시</string>
-    <string name="su_feature_system_ui_dynamic_color_entry_summary">색상 규격 및 Tonal Spot 배색</string>
+    <string name="su_feature_system_ui_dynamic_color_entry_summary">색상 규격 및 팔레트</string>
     <string name="su_feature_system_ui_native_entry_summary">알림, 전원 메뉴, 음량 패널 및 충전 피드백</string>
     <string name="su_feature_system_ui_navigation_bar_entry_summary">몰입형 제스처 바와 사용자 지정</string>
     <string name="su_feature_system_ui_notification_center_entry_summary">알림 스타일, 지우기 버튼 및 알림 숨기기</string>
@@ -177,8 +179,12 @@
     <string name="su_keyguard_shuffle_pin_title">PIN 키패드 무작위 배열</string>
     <string name="su_keyguard_swipe_pin_summary">숫자 키를 쓸어 PIN을 입력하며 같은 숫자는 키 밖으로 나갔다가 다시 들어와 입력합니다</string>
     <string name="su_keyguard_swipe_pin_title">스와이프로 PIN 입력 (실험적)</string>
+    <string name="su_monet_custom_seed_title">시스템 Monet 색상 맞춤설정</string>
+    <string name="su_monet_seed_color">사용자 지정 색상</string>
+    <string name="su_monet_seed_presets">기본 제공 색상</string>
     <string name="su_monet_spec_2021">SPEC_2021</string>
     <string name="su_monet_spec_2025">SPEC_2025</string>
+    <string name="su_monet_spec_2026">SPEC_2026</string>
     <string name="su_native_live_update_summary">플루이드 클라우드 대신 기본 실시간 업데이트 칩을 표시합니다</string>
     <string name="su_native_live_update_title">기본 실시간 알림 칩</string>
     <string name="su_nav_geometry_bottom">하단 여백</string>

@@ -89,12 +89,18 @@ class RecentTasksTest {
         @JvmStatic fun f1(enabled: Boolean) = enabled
         @JvmStatic fun f1() = true
         @JvmStatic fun f1(other: Int) = other == 0
+        @JvmStatic fun b1(enabled: Boolean) = enabled
+        @JvmStatic fun U0(enabled: Boolean) = enabled
+        @JvmStatic fun U0() = true
     }
 
     @Test fun focusUsesOnlyTheCorrectFeatureOverloads() {
         val flags = Flags::class.java
-        assertEquals(setOf(0, 1), recentFocusGates(flags, false).map { it.parameterCount }.toSet())
-        assertEquals(flags.getDeclaredMethod("f1", java.lang.Boolean.TYPE), recentFocusGates(flags, true).single())
+        assertEquals(setOf(0, 1), recentFocusGates(flags).map { it.parameterCount }.toSet())
+        for (name in listOf("f1", "b1", "U0")) {
+            assertEquals(flags.getDeclaredMethod(name, java.lang.Boolean.TYPE), recentFocusGates(flags, name).single())
+        }
+        assertTrue(recentFocusGates(flags, "unknown").isEmpty())
     }
 
     @Test fun pressRespectsTwoDimensionalSlop() {

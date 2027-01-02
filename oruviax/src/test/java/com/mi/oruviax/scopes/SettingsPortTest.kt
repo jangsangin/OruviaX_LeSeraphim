@@ -11,9 +11,9 @@ class SettingsPortTest {
     @Test fun settingsMenuHasIndependentChildrenAndScopeChecks() {
         assertEquals(6, settingsCategories.map { it.page }.distinct().size)
         val keys = settingsCategories.flatMap { it.groups }.flatMap { it.items.toList() }.map { it.key }
-        // Unlocking the refresh rate is left to the fork's own refresh rate rows.
-        assertFalse(Option.UnlockRefresh in keys)
-        assertEquals(34, keys.distinct().size)
+        // Upstream's place for it. The switch there belongs to the fork's own unlock.
+        assertTrue(Option.UnlockRefresh in keys)
+        assertEquals(35, keys.distinct().size)
         assertEquals(keys.size, keys.toSet().size)
         assertEquals(listOf(Option.ShowMonitor), keys.filter { it.needs.isEmpty() })
         assertTrue(keys.filterNot { it == Option.ShowMonitor }.all { Target.Settings in it.needs })

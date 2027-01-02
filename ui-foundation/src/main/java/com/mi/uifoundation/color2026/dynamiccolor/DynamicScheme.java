@@ -39,6 +39,11 @@ public class DynamicScheme {
   public static final SpecVersion DEFAULT_SPEC_VERSION = SpecVersion.SPEC_2021;
   public static final Platform DEFAULT_PLATFORM = Platform.PHONE;
 
+  /** System previews can match Android 17 tone selection without changing application themes. */
+  protected boolean useAndroid17Tones() {
+    return false;
+  }
+
   /** The platform on which this scheme is intended to be used. */
   public enum Platform {
     PHONE,

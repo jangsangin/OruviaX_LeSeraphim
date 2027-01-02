@@ -38,11 +38,6 @@ object SystemUiHooker {
         "com.oplus.systemui.notification.sort.NotificationSortExImpl"
     private const val THEME_OVERLAY_CONTROLLER_CLASS =
         "com.android.systemui.theme.ThemeOverlayController"
-    private const val FRAMEWORK_THEME_STYLE_CLASS = "android.content.theming.ThemeStyle"
-    private const val MONET_DYNAMIC_SCHEME_CLASS =
-        "com.google.ux.material.libmonet.dynamiccolor.DynamicScheme"
-    private const val MONET_SPEC_VERSION_CLASS =
-        "com.google.ux.material.libmonet.dynamiccolor.ColorSpec\$SpecVersion"
     private const val OPLUS_NODE_SPEC_BUILDER_EX_IMPL_CLASS =
         "com.oplus.systemui.statusbar.notification.collection.render.OplusNodeSpecBuilderExImpl"
     private const val OS17_MOBILE_BINDING_CLASS =
@@ -72,8 +67,6 @@ object SystemUiHooker {
     private const val HIDE_MOBILE_ROAMING = "systemui:hide-mobile-roaming"
     private val internationalNetworkDisplayApplied = AtomicBoolean(false)
     private val internationalNotificationStyleApplied = AtomicBoolean(false)
-    private val tonalSpotStyleApplied = AtomicBoolean(false)
-    private val monetColorSpecApplied = AtomicBoolean(false)
     private val mobileRoamingIndicatorHidden = AtomicBoolean(false)
     private val networkActivityIndicatorHidden = AtomicBoolean(false)
     private val nativePowerMenuShown = AtomicBoolean(false)
@@ -183,17 +176,22 @@ object SystemUiHooker {
                 it.declaringClass.name == OPLUS_NODE_SPEC_BUILDER_EX_IMPL_CLASS ||
                 (it.declaringClass.name == FEATURE_OPTION_CLASS && it.name == "isExpRegion") },
         ) { hookInternationalNotificationStyle(classLoader) }
+        // Keep the original hook IDs so an active override survives a live module update.
         SystemUiHookActivation.installReversible(
-            "systemui:tonal-spot", setOf(LspConfig.KEY_SYSTEMUI_FORCE_TONAL_SPOT),
-            LspConfig::isSystemUiForceTonalSpotEnabledXposed,
+            "systemui:tonal-spot", setOf(MonetSettings.PALETTE),
+            { MonetSettings.palette() != null },
             legacyTarget = { it.declaringClass.name == THEME_OVERLAY_CONTROLLER_CLASS &&
                 it.name == "fetchThemeStyleFromSetting" },
-        ) { hookForceTonalSpotStyle(classLoader) }
+        ) { hookMonetPalette(classLoader) }
         SystemUiHookActivation.installReversible(
-            "systemui:monet-spec", setOf(LspConfig.KEY_SYSTEMUI_MONET_COLOR_SPEC_MODE),
-            { LspConfig.getSystemUiMonetColorSpecModeXposed() != LspConfig.SYSTEMUI_MONET_COLOR_SPEC_OFF },
-            legacyTarget = { it.declaringClass.name == MONET_DYNAMIC_SCHEME_CLASS && it.parameterCount == 12 },
+            "systemui:monet-spec", setOf(MonetSettings.SPEC),
+            { MonetSettings.spec() != null },
+            legacyTarget = { it.declaringClass.name == MonetSchemeBinding.SCHEME && it.parameterCount == 12 },
         ) { hookForceMonetColorSpec(classLoader) }
+        SystemUiHookActivation.installReversible(
+            "systemui:monet-seed", setOf(MonetSettings.CUSTOM_SEED, MonetSettings.SEED),
+            { MonetSettings.seed() != null },
+        ) { hookMonetSeed(classLoader) }
 
         SystemUiControlCenterHooks.hook(classLoader)
         SystemUiHookActivation.installReversible(
@@ -208,79 +206,62 @@ object SystemUiHooker {
         log("SystemUI hooked in $packageName")
     }
 
-/** Dynamic palette style override, preserving the selected seed colour. */
-    private fun hookForceTonalSpotStyle(classLoader: ClassLoader?) {
-        val controllerClass = ModernReflect.findClassIfExists(
-            THEME_OVERLAY_CONTROLLER_CLASS,
-            classLoader,
-        ) ?: run {
-            log("SystemUI Tonal Spot hook unavailable: ThemeOverlayController missing")
+    private fun hookMonetSeed(classLoader: ClassLoader?) {
+        val binding = MonetSeedBinding(classLoader)
+        val targets = listOfNotNull(binding.overlays, binding.googleColors)
+        if (targets.isEmpty()) {
+            log("SystemUI Monet seed hook unavailable: no theme color entry points")
             return
         }
-        val tonalSpotValue = runCatching {
-            val styleClass = ModernReflect.findClass(
-                FRAMEWORK_THEME_STYLE_CLASS,
-                classLoader,
-            )
-            ModernReflect.callStaticMethod(styleClass, "valueOf", "TONAL_SPOT") as Int
-        }.getOrElse {
-            // ColorOS 17's framework ThemeStyle maps TONAL_SPOT to 1.
-            1
+        for (target in targets) {
+            ModernHookRegistry.installFast("systemui:monet-seed:${target.name}", target) { chain ->
+                val seed = MonetSettings.seed() ?: return@installFast chain.proceed()
+                val args = binding.arguments(target, chain.args, seed) ?: return@installFast chain.proceed()
+                binding.withSeed(seed) { chain.proceed(args) }
+            }
         }
-        val methods = controllerClass.declaredMethods.filter { method ->
-            method.name == "fetchThemeStyleFromSetting" &&
-                method.parameterTypes.isEmpty() &&
-                method.returnType == Integer.TYPE
+        binding.filter?.let { filter ->
+            ModernHookRegistry.installFast("systemui:monet-seed:neutral", filter) { chain ->
+                binding.restoreNeutral(chain.proceed())
+            }
+        }
+        log("SystemUI Monet seed hooks: ${targets.size}, neutral colors: ${binding.filter != null}")
+    }
+
+    private fun hookMonetPalette(classLoader: ClassLoader?) {
+        val controller = ModernReflect.findClassIfExists(THEME_OVERLAY_CONTROLLER_CLASS, classLoader) ?: run {
+            log("SystemUI Monet palette hook unavailable: ThemeOverlayController missing")
+            return
+        }
+        val styles = MonetStyles(classLoader)
+        val methods = controller.declaredMethods.filter {
+            it.name == "fetchThemeStyleFromSetting" && it.parameterCount == 0 && it.returnType == Integer.TYPE
         }
         methods.forEach { method ->
             val key = "systemui:force-tonal-spot:${method.toGenericString()}"
-            ModernHookRegistry.installFastMigrating(key, method, 0, XposedInterface.Hooker {
-                if (tonalSpotStyleApplied.compareAndSet(false, true)) {
-                    log("SystemUI dynamic palette style forced to TONAL_SPOT ($tonalSpotValue)")
-                }
-                tonalSpotValue
+            ModernHookRegistry.installFastMigrating(key, method, 0, XposedInterface.Hooker { chain ->
+                MonetSettings.palette()?.let(styles::get) ?: chain.proceed()
             })
         }
-        log("SystemUI Tonal Spot palette hooks: ${methods.size}")
+        log("SystemUI Monet palette hooks: ${methods.size}")
     }
 
-    /** Read the current choice on each host scheme creation, including 2021 to 2025 switches. */
     private fun hookForceMonetColorSpec(classLoader: ClassLoader?) {
-        val dynamicSchemeClass = ModernReflect.findClassIfExists(
-            MONET_DYNAMIC_SCHEME_CLASS,
-            classLoader,
-        ) ?: run {
+        val scheme = ModernReflect.findClassIfExists(MonetSchemeBinding.SCHEME, classLoader) ?: run {
             log("SystemUI Monet spec hook unavailable: DynamicScheme missing")
             return
         }
-        val specVersionClass = ModernReflect.findClassIfExists(
-            MONET_SPEC_VERSION_CLASS,
-            classLoader,
-        ) ?: run {
-            log("SystemUI Monet spec hook unavailable: SpecVersion missing")
-            return
-        }
-        fun spec(name: String) = runCatching {
-            specVersionClass.getDeclaredField(name).apply { isAccessible = true }.get(null)
-        }.getOrNull()
-        val spec2021 = spec("SPEC_2021")
-        val spec2025 = spec("SPEC_2025")
-        val constructors = dynamicSchemeClass.declaredConstructors.filter { constructor ->
-            constructor.parameterCount == 12 &&
-                constructor.parameterTypes.getOrNull(5)?.name == MONET_SPEC_VERSION_CLASS
-        }
+        val constructors = scheme.declaredConstructors.filter(MonetSchemeBinding::matches)
         constructors.forEach { constructor ->
+            val binding = MonetSchemeBinding(constructor)
             val key = "systemui:force-monet-spec:${constructor.toGenericString()}"
             ModernHookRegistry.installFastMigrating(key, constructor, 0, XposedInterface.Hooker { chain ->
-                val forced = when (LspConfig.getSystemUiMonetColorSpecModeXposed()) {
-                    LspConfig.SYSTEMUI_MONET_COLOR_SPEC_2021 -> spec2021
-                    LspConfig.SYSTEMUI_MONET_COLOR_SPEC_2025 -> spec2025
-                    else -> null
-                } ?: return@Hooker chain.proceed()
-                if (monetColorSpecApplied.compareAndSet(false, true)) log("SystemUI Monet spec forced to $forced")
-                chain.proceed(chain.args.toTypedArray().also { it[5] = forced })
+                val args = MonetSettings.spec()?.let { binding.arguments(it, chain.args) }
+                    ?: return@Hooker chain.proceed()
+                chain.proceed(args)
             })
         }
+        log("SystemUI Monet specification hooks: ${constructors.size}")
     }
 
     /** Equivalent to setting always_show_data_rat_icon_bool=false in SystemUI resources. */

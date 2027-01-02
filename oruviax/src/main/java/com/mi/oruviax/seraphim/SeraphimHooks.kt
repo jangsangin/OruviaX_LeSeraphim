@@ -9,11 +9,11 @@ import com.mi.oruviax.scopes.Hosts
 import com.mi.oruviax.seraphim.addon.SettingsAddonHost
 import com.mi.oruviax.seraphim.controlcentre.ControlCentreModule
 import com.mi.oruviax.seraphim.launcher.DockSearch
+import com.mi.oruviax.seraphim.launcher.FolderEmptySlots
 import com.mi.oruviax.seraphim.launcher.LandscapeWallpaperHooker
 import com.mi.oruviax.seraphim.launcher.LauncherCategoryPageHooker
 import com.mi.oruviax.seraphim.launcher.LauncherDexResolver
 import com.mi.oruviax.seraphim.launcher.LauncherFolderAdd
-import com.mi.oruviax.seraphim.launcher.LauncherFreeFolder
 import com.mi.oruviax.seraphim.launcher.LauncherHomeRotation
 import com.mi.oruviax.seraphim.launcher.LauncherHyperMotionHooker
 import com.mi.oruviax.seraphim.launcher.LauncherLandscapeAppMotion
@@ -76,8 +76,8 @@ private fun SeraphimHost.launcher() {
     // With upstream's library in this process, a change of the switch waits for a launcher restart.
     val upstream = runCatching { api.getRemotePreferences(LAUNCHER_GROUP).getBoolean(LIBRARY_KEY, false) }.getOrDefault(false)
     if (ownsLibrary(api) || !upstream) follow("App library") { LauncherCategoryPageHooker.follow(this) }
-    follow("Free folder") { LauncherFreeFolder.follow(this) }
     follow("Folder app picker") { LauncherFolderAdd.follow(this) }
+    feature("Empty folder slots") { FolderEmptySlots.install(this) }
     follow("Launcher number badges") { LauncherNumberBadgeHooker.followLauncher(this) }
     follow("Hyper motion") { LauncherHyperMotionHooker.follow(this) }
     feature("Search return animation") { LauncherSearchReturnAnimation.install(this) }

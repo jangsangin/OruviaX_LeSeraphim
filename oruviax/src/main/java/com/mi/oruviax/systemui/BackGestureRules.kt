@@ -1,6 +1,12 @@
 package com.mi.oruviax.systemui
 
 internal object BackGestureRules {
+    fun supportsInAppFix(sdk: Int) = sdk == 37
+
+    fun needsShellProgress(type: Int, edge: Int, animationCallback: Boolean, remoteAnimation: Boolean,
+                           appProgressAllowed: Boolean): Boolean =
+        type == 4 && edge in 0..1 && animationCallback && !remoteAnimation && appProgressAllowed
+
     fun style(legacyAosp: Boolean, configured: Int): Int =
         when (configured) { 0 -> 0; 1, 2 -> 1; else -> if (legacyAosp) 0 else 1 }
 

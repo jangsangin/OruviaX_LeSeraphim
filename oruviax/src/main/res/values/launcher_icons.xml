@@ -38,4 +38,7 @@
     <string name="launcher_notification_dot_shadow_summary">Restore the drop shadow under notification dots that AOSP draws</string>
     <string name="launcher_unlimited_folder_input">Remove folder input limits</string>
     <string name="launcher_unlimited_folder_input_summary">Remove folder-name length limits</string>
+    <string name="launcher_full_page_apps">Expand app icons to a full page</string>
+    <string name="launcher_full_page_folders">Expand folders to a full page</string>
+    <string name="launcher_full_page_summary">Adjust the width and height one grid cell at a time, up to a full page.</string>
 </resources>

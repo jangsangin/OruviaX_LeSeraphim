@@ -2,6 +2,7 @@ package com.mi.oruviax.ui.systemui
 
 import com.mi.oruviax.R
 import com.mi.oruviax.scopes.Hosts
+import com.mi.oruviax.systemui.MonetSettings
 
 internal fun UiCatalog.panelPages() {
     val framework = setOf(Hosts.System)
@@ -132,12 +133,18 @@ internal fun UiCatalog.panelPages() {
     page("DynamicColor", R.string.su_feature_group_dynamic_color,
         R.string.su_feature_system_ui_dynamic_color_entry_summary) {
         group()
-        choice("systemui_monet_color_spec_mode", R.string.su_feature_monet_color_spec_title,
-            listOf(1 to R.string.su_monet_spec_2025, 2 to R.string.su_monet_spec_2021,
-                0 to R.string.su_feature_monet_color_spec_off),
+        val off = MonetSettings.OFF to R.string.su_feature_monet_color_spec_off
+        choice(MonetSettings.SPEC, R.string.su_feature_monet_color_spec_title,
+            MonetSettings.Spec.entries.map { it.id to it.label } + off,
             summary = R.string.su_feature_monet_color_spec_summary)
-        toggle("systemui_force_tonal_spot", R.string.su_feature_force_tonal_spot_title,
-            R.string.su_feature_force_tonal_spot_summary)
+        choice(MonetSettings.PALETTE, R.string.su_feature_monet_palette_title,
+            MonetSettings.Palette.entries.map { it.id to it.label } + off,
+            default = MonetSettings.legacyPalette(checked(MonetSettings.PALETTE)),
+            summary = R.string.su_feature_monet_palette_summary)
+        toggle(MonetSettings.CUSTOM_SEED, R.string.su_monet_custom_seed_title)
+        whenVisible(checked(MonetSettings.CUSTOM_SEED)) {
+            color(MonetSettings.SEED, R.string.su_monet_seed_color, MonetSettings.DEFAULT_SEED.toInt())
+        }
     }
 
     page("Native", R.string.su_feature_group_native, R.string.su_feature_system_ui_native_entry_summary) {

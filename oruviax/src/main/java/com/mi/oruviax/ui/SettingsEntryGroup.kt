@@ -68,8 +68,7 @@ internal fun SettingsEntryGroup(kit: UiKit) {
             ) { store.change(Option.SettingsPosition, it) }
         }, body = {
             val rows = rememberSeraphimRows(kit, Hosts.Settings)
-            kit.JoinedRows(listOf<Slot>({ rows.Switch(SeraphimKeys.SettingsAddon, R.string.setting_settings_home_entry_addon,
-                R.string.setting_settings_home_entry_addon_summary) }, { kit.Dropdown(
+            kit.JoinedRows(listOf<Slot>({ kit.Dropdown(
                 title = stringResource(R.string.setting_settings_home_entry_style),
                 items = listOf(
                     stringResource(R.string.setting_settings_home_entry_style_system),
@@ -82,7 +81,8 @@ internal fun SettingsEntryGroup(kit: UiKit) {
                 if (store.state.value.options[Option.SettingsPosition] != 0) {
                     store.change(Option.SettingsIcon, index)
                 }
-            } }))
+            } }, { rows.Switch(SeraphimKeys.SettingsAddon, R.string.setting_settings_home_entry_addon,
+                R.string.setting_settings_home_entry_addon_summary) }))
         })
     }, {
         kit.SwitchItem(stringResource(R.string.setting_hide_module_icon), icon.hidden) { requested ->

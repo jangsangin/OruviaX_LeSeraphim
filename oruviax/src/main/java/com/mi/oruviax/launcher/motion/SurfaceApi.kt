@@ -83,7 +83,7 @@ internal class SurfaceApi(private val host: MotionHost) {
     val affine = transform.unique(matrix)
     val params = frame.parameterTypes[0]
     val rotation = params.field("needsRotation", "mNeedsRotation")?.takeIf { it.type == BOOL }
-        ?: if (host.direct && params.name == "n79") params.typed(BOOL, "K") else {
+        ?: if (params.name == host.names?.params) params.typed(BOOL, "K") else {
             val flags = host.symbols.data(frame).usingFields.map { it.field }.distinctBy { it.descriptor }
                 .filter { it.typeName == "boolean" && it.className == params.name }
             val flag = flags.singleOrNull() ?: flags.single { it.name == "J" && flags.none { f -> f.name == "K" } }
@@ -173,9 +173,9 @@ internal class SurfaceApi(private val host: MotionHost) {
     class Icon(val update: Method, val affine: Field, val crop: Field)
     fun icon(): Icon {
         val types = listOf(params, BOOL, box, layer, transaction)
-        val direct = if (host.direct) host.type("rp4")?.declaredMethods?.singleOrNull {
+        val direct = host.names?.let { host.type(it.icon) }?.declaredMethods?.singleOrNull {
             it.parameterCount == 8 && it.parameterTypes.take(5) == types && it.parameterTypes[6] == matrix
-        } else null
+        }
         val method = direct ?: host.symbols.find("Icon params: x: ").single {
             it.paramCount == 8 && it.paramTypeNames.take(5) == types.map { type -> type.name } && it.paramTypeNames[6] == matrix.name
         }.getMethodInstance(host.loader)
@@ -184,7 +184,7 @@ internal class SurfaceApi(private val host: MotionHost) {
 
     fun dispatch(): Method {
         val suffix = listOf(params.name, box.name, Runnable::class.java.name, "kotlin.jvm.functions.Function2")
-        if (host.direct) host.type("nvb")?.declaredMethods?.singleOrNull {
+        host.names?.let { host.type(it.dispatch) }?.declaredMethods?.singleOrNull {
             it.parameterCount == 6 && it.parameterTypes.drop(2).map { type -> type.name } == suffix
         }?.let { return it }
         return host.symbols.dex.findMethod { matcher { paramCount = 6; returnType = "void" } }

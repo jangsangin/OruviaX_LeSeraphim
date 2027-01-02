@@ -26,4 +26,10 @@ class FolderPickRulesTest {
         assertEquals(listOf("chat/0" to "home", "chat/999" to "home"),
             offer(listOf(app("chat/0", "home", "Chat"), app("chat/999", "home", "Chat"), app("loading", "home", " ")), emptyList()))
     }
+
+    @Test
+    fun theNewestAppIsOnTheLastPage() {
+        assertEquals(listOf(0, 0, 0, 1, 1, 2), listOf(0, 1, 9, 10, 18, 19).map { FolderPickRules.lastPage(it, 9) })
+        assertEquals(0, FolderPickRules.lastPage(5, 0))
+    }
 }

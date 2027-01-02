@@ -90,7 +90,7 @@ internal fun LibraryHost.installStateRoutes() {
     }
     bind("quickstep library return") {
         val target = require("com.android.quickstep.GestureState\$GestureEndTarget")
-        val owner = sequenceOf("com.android.quickstep.r3", "xj5").mapNotNull(::type).firstOrNull { t ->
+        val owner = sequenceOf("com.android.quickstep.r3", "xj5", "pk5", "rk5").mapNotNull(::type).firstOrNull { t ->
             t.declaredMethods.any { it.parameterTypes.singleOrNull() == target && stateType.isAssignableFrom(it.returnType) }
         } ?: symbols.owner("resetFullscreenProgress, state =")
         val resolve = owner.declaredMethods.single {

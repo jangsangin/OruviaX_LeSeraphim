@@ -54,7 +54,7 @@ private inline fun bindTasks(name: String, block: () -> Unit) {
 
 private fun ClassLoader.optionalTaskType(name: String) = runCatching { loadClass(name) }.getOrNull()
 
-private fun ClassLoader.overviewTypes(): List<Class<*>> {
+internal fun ClassLoader.overviewTypes(): List<Class<*>> {
     val launcher = optionalTaskType(VIEWS + "LauncherRecentsView")
     val hierarchy = generateSequence<Class<*>>(launcher) { it.superclass }
         .takeWhile { !it.name.startsWith("android.") }.toList()
@@ -96,7 +96,7 @@ private fun installTaskCopies(
         }.forEach { api.refreshTaskCaller(it) }
     }
     // 17.6.3 has two siblings. Older ROMs can rename either, so also observe actual construction.
-    listOf("com.android.quickstep.e", "ro7").mapNotNull { loader.optionalTaskType(it) }
+    listOf("com.android.quickstep.e", "ro7", "xp7", "wp7").mapNotNull { loader.optionalTaskType(it) }
         .filter { it.superclass == base }.forEach { bindTasks("presentation") { bindOwner(it) } }
     base.declaredConstructors.forEach { constructor ->
         api.hook(constructor).setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept { chain ->
@@ -136,7 +136,7 @@ private fun installRunningGate(
 private fun installFocus(api: XposedInterface, loader: ClassLoader, settings: () -> RecentSettings) {
     val bool = java.lang.Boolean.TYPE
     val named = loader.optionalTaskType("com.android.common.util.AppFeatureUtils")
-        ?.let { recentFocusGates(it, modern = false) }.orEmpty()
+        ?.let { recentFocusGates(it) }.orEmpty()
     val focus = loader.overviewTypes().firstNotNullOfOrNull { type ->
         type.declaredMethods.singleOrNull {
             it.name == "getToRecentsFocusPage" && it.parameterCount == 0 && it.returnType == Integer.TYPE &&
@@ -144,10 +144,16 @@ private fun installFocus(api: XposedInterface, loader: ClassLoader, settings: ()
         }
     }
     val owner = focus?.declaringClass
-    val modern = if (owner?.name == "xp7" && owner.declaredMethods.any {
+    val feature = when (owner?.name) {
+        "xp7" -> "zy" to "f1"
+        "er7" -> "ez" to "b1"
+        "cr7" -> "gz" to "U0"
+        else -> null
+    }
+    val modern = if (feature != null && owner != null && owner.declaredMethods.any {
             it.name == "X2" && it.returnType == bool && it.parameterTypes.singleOrNull()?.componentType?.name == TASK
         }) {
-        loader.optionalTaskType("zy")?.let { recentFocusGates(it, modern = true).singleOrNull() }
+        loader.optionalTaskType(feature.first)?.let { recentFocusGates(it, feature.second).singleOrNull() }
     } else null
     val gates = named.ifEmpty { listOfNotNull(modern) }
     if (gates.isEmpty()) {

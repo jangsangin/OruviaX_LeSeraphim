@@ -87,7 +87,9 @@ internal fun LayoutHost.installDock() {
         val names = listOf("OplusBlurProperties\$Companion", "OplusBlurProperties")
         val available = names.firstNotNullOf { type(MATERIAL + it)?.method("isSupportNewBlur", Context::class.java) }
         val large = type("com.android.common.util.ScreenUtils")?.method("hasLargeDisplayFeatures")
-            ?: type("sp9")?.takeIf { it.method("v")?.returnType == BOOL && it.method("x")?.returnType == BOOL }?.method("d")
+            ?: sequenceOf("sp9", "xr9", "jr9").mapNotNull(::type).singleOrNull {
+                it.method("v")?.returnType == BOOL && it.method("x")?.returnType == BOOL && it.method("d")?.returnType == BOOL
+            }?.method("d")
             ?: run {
                 val screen = symbols.owner("ScreenUtils#setCurrentDisplayRotation rotation=")
                 symbols.data(render).invokes.single {

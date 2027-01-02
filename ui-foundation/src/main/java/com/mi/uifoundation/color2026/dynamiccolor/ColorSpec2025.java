@@ -627,6 +627,10 @@ class ColorSpec2025 extends ColorSpec2021 {
                   } else if (s.variant == TONAL_SPOT) {
                     return s.isDark ? 80.0 : tMaxC(s.primaryPalette);
                   } else if (s.variant == EXPRESSIVE) {
+                    if (s.useAndroid17Tones()) {
+                      double hue = s.primaryPalette.getHue();
+                      return tMaxC(s.primaryPalette, 0, Hct.isYellow(hue) ? 25 : Hct.isCyan(hue) ? 88 : 98);
+                    }
                     return tMaxC(
                         s.primaryPalette,
                         0,
@@ -726,6 +730,9 @@ class ColorSpec2025 extends ColorSpec2021 {
                         ? tMinC(s.primaryPalette, 35, 93)
                         : tMaxC(s.primaryPalette, 0, 90);
                   } else if (s.variant == EXPRESSIVE) {
+                    if (s.isDark && s.useAndroid17Tones()) {
+                      return tMaxC(s.primaryPalette, 30, 93);
+                    }
                     return s.isDark
                         ? tMinC(s.primaryPalette, 30, 93)
                         : tMaxC(
@@ -1783,6 +1790,10 @@ class ColorSpec2025 extends ColorSpec2021 {
     double tone = getTone(scheme, color);
     double chromaMultiplier =
         color.chromaMultiplier == null ? 1.0 : color.chromaMultiplier.apply(scheme);
+    if (scheme.useAndroid17Tones()) {
+      // SystemUI resolves even yellow at tone 99 directly, without interpolating tones 98 and 100.
+      return Hct.from(palette.getHue(), palette.getChroma() * chromaMultiplier, tone);
+    }
     if (chromaMultiplier == 1.0) {
       return palette.getHct(tone);
     }

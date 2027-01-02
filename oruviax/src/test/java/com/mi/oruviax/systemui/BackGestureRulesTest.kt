@@ -4,6 +4,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BackGestureRulesTest {
+    @Test fun shellProgressOnlyForAnimatedEdgeCallbacksWithLocalProgress() {
+        fun route(type: Int = 4, edge: Int = 0, animation: Boolean = true,
+                  remote: Boolean = false, allowed: Boolean = true) =
+            BackGestureRules.needsShellProgress(type, edge, animation, remote, allowed)
+        assertTrue(route(edge = 0))
+        assertTrue(route(edge = 1))
+        for (type in listOf(-1, 0, 1, 2, 3, 5)) assertFalse(route(type = type))
+        assertFalse(route(edge = -1))
+        assertFalse(route(edge = 2))
+        assertFalse(route(animation = false))
+        assertFalse(route(remote = true))
+        assertFalse(route(allowed = false))
+    }
+
     @Test fun absentStylePreservesBothLegacySwitchStates() {
         listOf(-1, -20, 3, 100).forEach { configured ->
             assertEquals(0, BackGestureRules.style(true, configured))

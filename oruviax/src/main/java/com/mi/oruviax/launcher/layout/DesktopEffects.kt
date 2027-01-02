@@ -34,12 +34,16 @@ private class SystemEffects(private val host: LayoutHost) {
     }
 }
 
+private val blurControllers = setOf("pf8", "bh8", "ih8")
+
 private data class Platform(val unavailable: Method, val motion: Method, val capable: Method, val level: Method)
 
 private fun LayoutHost.platform(): Platform {
-    val owner = type("pf8")
-    if (owner != null && owner.method("d", Context::class.java)?.returnType == INT &&
-        owner.method("n", Context::class.java)?.returnType == BOOL && owner.method("f", Context::class.java)?.returnType == INT) {
+    val owner = blurControllers.asSequence().mapNotNull(::type).singleOrNull {
+        it.method("d", Context::class.java)?.returnType == INT && it.method("n", Context::class.java)?.returnType == BOOL &&
+            it.method("f", Context::class.java)?.returnType == INT && it.method("h", INT)?.returnType == BOOL
+    }
+    if (owner != null) {
         return Platform(owner.getDeclaredMethod("j", Context::class.java), owner.getDeclaredMethod("k", Context::class.java),
             owner.getDeclaredMethod("l"), owner.getDeclaredMethod("h", INT))
     }
@@ -99,15 +103,21 @@ internal fun LayoutHost.installEffects() {
         }
         deopt(HOME + "popup.PopupBlurView", "onAttachedToWindow", "init", "updateBlur")
         deopt(MATERIAL + "OplusBlurProperties\$Companion", "isSupportNewBlur", "isSupportBlur")
-        if (platform.level.declaringClass.name != "pf8") {
+        if (platform.level.declaringClass.name !in blurControllers) {
             symbols.callers(*(flags.keys + queries + platform.level).toTypedArray()).forEach(api::tryDeoptimize)
         }
     }
     bind("menu material") {
         val anim = require(LEVEL)
-        val fast = type("j31")?.method("f", BOOL, anim)
-        val (build, tier, tooLow) = if (fast != null && fast.returnType == Void.TYPE) {
-            Triple(fast, require("kz0").getDeclaredMethod("b", anim), require("com.coui.appcompat.a").getDeclaredMethod("h"))
+        val fast = sequenceOf("j31", "l31", "v31").mapNotNull { type(it)?.method("f", BOOL, anim) }
+            .singleOrNull { it.returnType == Void.TYPE && !Modifier.isStatic(it.modifiers) }
+        val (build, tier, tooLow) = if (fast != null) {
+            val (owner, name) = when (fast.declaringClass.name) {
+                "v31" -> "cm9" to "e"
+                "l31" -> "km9" to "h"
+                else -> "kz0" to "b"
+            }
+            Triple(fast, require(owner).getDeclaredMethod(name, anim), require("com.coui.appcompat.a").getDeclaredMethod("h"))
         } else {
             val target = symbols.find("Machines below V do not support setting blurred backgrounds").single {
                 it.paramTypeNames == listOf("boolean", LEVEL)

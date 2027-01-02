@@ -2,8 +2,6 @@
 <resources>
     <string name="launcher_all_number_badge">모든 앱 숫자 배지</string>
     <string name="launcher_all_number_badge_summary">모든 앱에 숫자배지를 적용하기</string>
-    <string name="launcher_free_folder">자유 폴더</string>
-    <string name="launcher_free_folder_summary">폴더 크기 조절 틀의 오른쪽 아래를 끌어 1×1부터 화면 거의 전체까지 한 칸 단위로 자유롭게 바꿉니다. 안쪽 아이콘도 손가락을 따라 움직입니다</string>
     <string name="launcher_folder_add_apps">폴더에 앱 한꺼번에 추가</string>
     <string name="launcher_folder_add_apps_summary">연 폴더의 이름 오른쪽에 더하기 버튼이 생깁니다. 누르면 앱 서랍이 열리고, 고른 앱이 한꺼번에 폴더로 들어갑니다</string>
     <string name="launcher_home_rotation">홈 화면 회전</string>
@@ -25,7 +23,7 @@
     <string name="launcher_hyper_window_summary">앱 창이 아이콘에서 나오고 돌아가는 움직임을 바꿉니다. iOS 스타일 앱 전환을 켜면 적용되지 않습니다</string>
     <string name="launcher_hyper_speed">속도</string>
     <string name="seraphim_launcher_title">회전, 앱 보관함, 움직임</string>
-    <string name="seraphim_launcher_summary">홈 화면 회전, 가로 앱 보관함, 자유 폴더, HyperOS 스타일 움직임</string>
+    <string name="seraphim_launcher_summary">홈 화면 회전, 가로 앱 보관함, 폴더에 앱 추가, HyperOS 스타일 움직임</string>
     <string name="seraphim_library_title">가로 지원 앱 보관함</string>
     <string name="seraphim_library_summary">페이지 화면의 앱 보관함을 대신합니다. 가로에서도 열리고, 앱을 닫으면 보관함으로 돌아갑니다. 바꾼 뒤 런처를 다시 시작하세요</string>
 </resources>

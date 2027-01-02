@@ -41,8 +41,7 @@ import com.mi.uifoundation.ThemePalette
 private val specYears = listOf(2026, 2025, 2021)
 private val specLabels = specYears.map { "SPEC_$it" }
 
-// Keep the order and null-as-default behavior of the original ONextBox picker.
-private val materialSeeds = listOf(
+internal val materialSeeds = listOf(
     0xFFF44336L, 0xFFE91E63L, 0xFF9C27B0L, 0xFF673AB7L, 0xFF3F51B5L,
     MaterialDefaultSeed, 0xFF00BCD4L, 0xFF009688L, 0xFF4FAF50L, 0xFFFFEB3BL,
     0xFFFFC107L, 0xFFFF9800L, 0xFF795548L, 0xFF607D8FL, 0xFFFF9CA8L,

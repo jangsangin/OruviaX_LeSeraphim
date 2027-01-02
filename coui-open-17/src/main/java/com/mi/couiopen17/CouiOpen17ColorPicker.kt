@@ -42,7 +42,7 @@ fun CouiOpen17ColorPicker(
     channelLabels: List<String>,
     modifier: Modifier = Modifier,
 ) {
-    require(channelLabels.size == 4)
+    require(channelLabels.size in 3..4)
     var channels by remember { mutableStateOf(color.channels()) }
     // An externally reset draft should replace the knob positions, but a
     // round trip through 8-bit storage should not quantize an active gesture.
@@ -68,8 +68,10 @@ fun CouiOpen17ColorPicker(
         ChannelBar(c.v, channelLabels[2], listOf(Color.Black, c.copy(v = 1f, a = 1f).color())) {
             apply(c.copy(v = it))
         }
-        ChannelBar(c.a, channelLabels[3], listOf(c.color().copy(alpha = 0f), c.color().copy(alpha = 1f))) {
-            apply(c.copy(a = it))
+        if (channelLabels.size == 4) {
+            ChannelBar(c.a, channelLabels[3], listOf(c.color().copy(alpha = 0f), c.color().copy(alpha = 1f))) {
+                apply(c.copy(a = it))
+            }
         }
     }
 }

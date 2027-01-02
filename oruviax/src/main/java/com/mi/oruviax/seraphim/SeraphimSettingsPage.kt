@@ -20,15 +20,20 @@ import com.mi.oruviax.ui.SmartTarget
 import com.mi.oruviax.ui.UiKit
 import com.mi.oruviax.ui.navigation.Page
 
-/** The refresh rate menu of this fork, above upstream's Settings categories. */
+/** The refresh rate menu, in the place upstream gives it. */
+@Composable
+internal fun SeraphimRefreshUnlock(kit: UiKit) {
+    val context = LocalContext.current.applicationContext
+    rememberSeraphimRows(kit, Hosts.Settings).Switch(SeraphimKeys.RefreshUnlock, R.string.feature_settings_unlock_refresh_rate_title,
+        R.string.feature_settings_unlock_refresh_rate_summary) { context.changeRefreshRate(SeraphimKeys.RefreshUnlock, it) }
+}
+
+/** What upstream does not have, below its Settings categories. */
 @Composable
 internal fun SeraphimRefreshRows(kit: UiKit) {
     val rows = rememberSeraphimRows(kit, Hosts.Settings)
     val context = LocalContext.current.applicationContext
     kit.Group(stringResource(R.string.feature_group_screen_refresh_rate), listOf<Slot>({
-        rows.Switch(SeraphimKeys.RefreshUnlock, R.string.feature_settings_unlock_refresh_rate_title,
-            R.string.feature_settings_unlock_refresh_rate_summary) { context.changeRefreshRate(SeraphimKeys.RefreshUnlock, it) }
-    }, {
         rows.Switch(SeraphimKeys.Refresh165, R.string.feature_refresh_165_unlock_title,
             R.string.feature_refresh_165_unlock_summary) { context.changeRefreshRate(SeraphimKeys.Refresh165, it) }
     }))
@@ -75,8 +80,6 @@ internal val seraphimSettingsSearchTargets: List<SmartTarget> = run {
     fun row(title: Int, summary: Int, aliases: String) =
         SmartTarget(ONextBoxFeature.Settings, title, Page.PreviewSettings, R.string.feature_group_screen_refresh_rate, summary, aliases, null)
     listOf(
-        row(R.string.feature_settings_unlock_refresh_rate_title, R.string.feature_settings_unlock_refresh_rate_summary,
-            "주사율|刷新率|refresh rate|144Hz|90Hz"),
         row(R.string.feature_refresh_165_unlock_title, R.string.feature_refresh_165_unlock_summary, "주사율|刷新率|refresh rate|1Hz|LTPO"),
     )
 }

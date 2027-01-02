@@ -212,12 +212,13 @@ internal fun RecentPanelHooks.installClearButton(
             require(method.returnType == Void.TYPE)
             hook(method) { chain -> if (settings().hideClear) null else chain.proceed() }
         }
-        val click = runCatching {
-            val bridge = panel.classLoader!!.loadClass("qc7").asSubclass(clickType)
-            if (bridge.declaredFields.any { it.type == panel }) {
-                bridge.getDeclaredMethod("onClick", View::class.java)
-            } else null
-        }.getOrNull()
+        val click = sequenceOf("qc7", "xd7", "md7").firstNotNullOfOrNull { name ->
+            runCatching {
+                val bridge = panel.classLoader!!.loadClass(name).asSubclass(clickType)
+                if (bridge.declaredFields.any { it.type == panel }) bridge.getDeclaredMethod("onClick", View::class.java)
+                else null
+            }.getOrNull()
+        }
         if (click != null) api.tryDeoptimize(click)
     }
     events.forEach { method ->

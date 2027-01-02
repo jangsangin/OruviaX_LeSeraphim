@@ -80,9 +80,9 @@ internal fun rememberSeraphimRows(kit: UiKit, host: String): SeraphimRows {
     return SeraphimRows(kit, state, store, host)
 }
 
-/** The features of this fork, above upstream's System UI categories. */
+/** Free placement, below upstream's rows on the control centre page. Its own options only show while it is on. */
 @Composable
-internal fun SeraphimSystemUiRows(kit: UiKit, open: (Page) -> Unit) {
+internal fun SeraphimControlCentreRows(kit: UiKit) {
     val rows = rememberSeraphimRows(kit, Hosts.Ui)
     kit.Group(null, listOf<Slot>({
         kit.ExpandableRow(rows.state[SeraphimKeys.ControlCentre], header = {
@@ -90,6 +90,12 @@ internal fun SeraphimSystemUiRows(kit: UiKit, open: (Page) -> Unit) {
                 R.string.control_centre_grid_summary)
         }, body = { ControlCentreRows(kit, rows) })
     }))
+}
+
+/** The features of this fork, below upstream's System UI categories. */
+@Composable
+internal fun SeraphimSystemUiRows(kit: UiKit, open: (Page) -> Unit) {
+    val rows = rememberSeraphimRows(kit, Hosts.Ui)
     kit.Group(null, listOf<Slot>({
         SearchAnchor(R.string.np_app_name) {
             kit.Item(stringResource(R.string.np_app_name), summary = stringResource(R.string.np_entry_summary),
@@ -193,21 +199,24 @@ internal fun railIconLabel(icon: String) = when (icon) {
 
 internal val seraphimSearchTargets: List<SmartTarget> = run {
     val parent = R.string.control_centre_grid_title
-    fun row(title: Int, summary: Int, aliases: String, owner: Int? = parent) =
+    fun row(title: Int, summary: Int, aliases: String, owner: Int? = null) =
         SmartTarget(ONextBoxFeature.SystemUi, title, Page.PreviewSystemUi, null, summary, aliases, owner)
+    fun centre(title: Int, summary: Int, aliases: String, owner: Int? = parent) =
+        SmartTarget(ONextBoxFeature.SystemUi, title, Page.SuControlCenter, R.string.su_feature_group_control_center,
+            summary, aliases, owner)
     listOf(
-        row(parent, R.string.control_centre_grid_summary, "제어센터|타일 배치|控制中心布局|control center grid|quick settings", null),
-        row(R.string.control_centre_grid_tile_names_title, R.string.control_centre_grid_tile_names_summary, "타일 이름|磁贴名称|tile labels"),
-        row(R.string.control_centre_grid_stock_size_title, R.string.control_centre_grid_stock_size_summary, "순정 크기|原生磁贴大小|stock tiles"),
-        row(R.string.control_centre_grid_shade_theme_title, R.string.control_centre_grid_shade_theme_summary, "제어 센터 다크 모드|控制中心主题|control centre dark mode"),
-        row(R.string.control_centre_grid_folder_tile_size_title, R.string.control_centre_grid_folder_tile_size_summary, "제어 센터 폴더|控制中心文件夹|control centre folder"),
-        row(R.string.control_centre_grid_lock_screen_actions_title, R.string.control_centre_grid_lock_screen_actions_summary, "잠금화면 타일|锁屏磁贴|lock screen tiles"),
-        row(R.string.control_centre_grid_page_rail_title, R.string.control_centre_grid_page_rail_summary, "미디어 패널|侧边栏分页|media panel|page rail"),
-        row(R.string.np_app_name, R.string.np_entry_summary, "알림 패널|떠 있는 알림|悬浮通知|floating notifications|notification panel", null),
-        row(R.string.soft_light_glass_title, R.string.soft_light_glass_summary, "글래스|리퀴드|液态玻璃|liquid glass|frosted", null),
-        row(R.string.oled_black_title, R.string.oled_black_enable_summary, "완전 검정|아몰레드|纯黑|amoled|pure black", null),
-        row(R.string.cg_light_spread, R.string.cg_light_effects, "빛 번짐|光效|light effect", null),
-        row(R.string.cg_slider_sparkles, R.string.cg_light_effects, "반짝임|光效|sparkle", null),
-        row(R.string.cg_plane_flight, R.string.cg_light_effects, "비행기 모드 효과|飞行模式动画|airplane animation", null),
+        centre(parent, R.string.control_centre_grid_summary, "제어센터|타일 배치|控制中心布局|control center grid|quick settings", null),
+        centre(R.string.control_centre_grid_tile_names_title, R.string.control_centre_grid_tile_names_summary, "타일 이름|磁贴名称|tile labels"),
+        centre(R.string.control_centre_grid_stock_size_title, R.string.control_centre_grid_stock_size_summary, "순정 크기|原生磁贴大小|stock tiles"),
+        centre(R.string.control_centre_grid_shade_theme_title, R.string.control_centre_grid_shade_theme_summary, "제어 센터 다크 모드|控制中心主题|control centre dark mode"),
+        centre(R.string.control_centre_grid_folder_tile_size_title, R.string.control_centre_grid_folder_tile_size_summary, "제어 센터 폴더|控制中心文件夹|control centre folder"),
+        centre(R.string.control_centre_grid_lock_screen_actions_title, R.string.control_centre_grid_lock_screen_actions_summary, "잠금화면 타일|锁屏磁贴|lock screen tiles"),
+        centre(R.string.control_centre_grid_page_rail_title, R.string.control_centre_grid_page_rail_summary, "미디어 패널|侧边栏分页|media panel|page rail"),
+        row(R.string.np_app_name, R.string.np_entry_summary, "알림 패널|떠 있는 알림|悬浮通知|floating notifications|notification panel"),
+        row(R.string.soft_light_glass_title, R.string.soft_light_glass_summary, "글래스|리퀴드|液态玻璃|liquid glass|frosted"),
+        row(R.string.oled_black_title, R.string.oled_black_enable_summary, "완전 검정|아몰레드|纯黑|amoled|pure black"),
+        row(R.string.cg_light_spread, R.string.cg_light_effects, "빛 번짐|光效|light effect"),
+        row(R.string.cg_slider_sparkles, R.string.cg_light_effects, "반짝임|光效|sparkle"),
+        row(R.string.cg_plane_flight, R.string.cg_light_effects, "비행기 모드 효과|飞行模式动画|airplane animation"),
     )
 }

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mi.oruviax.scopes.AppSettingsState
 import com.mi.oruviax.scopes.Target
+import com.mi.oruviax.systemui.MonetSettings
 import com.mi.oruviax.ui.*
 import com.mi.oruviax.ui.navigation.Page
 import com.mi.oruviax.ui.systemui.*
@@ -50,6 +51,51 @@ class SystemUiPagesTest {
     }
     private fun text(id: Int) = rule.activity.getString(id)
     private fun tap(id: Int) = rule.onNodeWithText(text(id)).performScrollTo().performClick()
+
+    @Test fun monetSeedPresetsAndHexEditorKeepTheSpecAndPalette() {
+        page.value = Page.SuDynamicColor
+        render()
+        val config = mapOf(MonetSettings.SPEC to MonetSettings.Spec.SPEC_2026.id,
+            MonetSettings.PALETTE to MonetSettings.Palette.VIBRANT.id)
+        for (variant in UiStyle.entries) {
+            rule.runOnIdle {
+                style.value = variant
+                state.value = state.value.copy(systemUi = config)
+            }
+            val toggle = R.string.su_monet_custom_seed_title
+            val picker = R.string.su_monet_seed_color
+            rule.onNodeWithText(text(picker)).assertDoesNotExist()
+            tap(toggle)
+            val presets = text(R.string.su_monet_seed_presets)
+            rule.onAllNodesWithContentDescription("$presets #", substring = true).assertCountEquals(30)
+            assertTrue(rule.onNodeWithText(presets).getUnclippedBoundsInRoot().top <
+                rule.onNodeWithText(text(picker)).getUnclippedBoundsInRoot().top)
+            rule.onNodeWithContentDescription("$presets #CBBFFF").performClick()
+            rule.onNodeWithText("#CBBFFF").assertExists()
+            rule.onNodeWithContentDescription("$presets #00BCD4").performScrollTo().performClick()
+            rule.onNodeWithText("#00BCD4").assertExists()
+            rule.mainClock.advanceTimeBy(400)
+            rule.waitForIdle()
+            rule.activity.accessShot("monet-${variant.name}")
+            tap(picker)
+            rule.onNodeWithText(text(R.string.systemui_editor_alpha)).assertDoesNotExist()
+            rule.onNode(hasSetTextAction()).performTextReplacement("abc")
+            rule.onNodeWithText(text(R.string.confirm)).assertIsNotEnabled()
+            rule.onNode(hasSetTextAction()).performTextReplacement("#3a68ce")
+            rule.onNodeWithText(text(R.string.confirm)).assertIsEnabled()
+            rule.mainClock.advanceTimeBy(500)
+            rule.waitForIdle()
+            rule.activity.accessShot("monet-editor-${variant.name}")
+            rule.onNodeWithText(text(R.string.confirm)).performClick()
+            rule.waitUntil(3000) { state.value.systemUi[MonetSettings.SEED] == 0xff3a68ceL }
+            tap(toggle)
+            rule.onNodeWithText(text(picker)).assertDoesNotExist()
+            assertEquals(config + mapOf(MonetSettings.CUSTOM_SEED to false, MonetSettings.SEED to 0xff3a68ceL),
+                state.value.systemUi)
+            tap(toggle)
+            rule.onNodeWithText("#3A68CE").assertExists()
+        }
+    }
 
     @Test fun clockOptionsMoveTheFollowingRowInBothDirections() {
         page.value = Page.SuClock

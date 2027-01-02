@@ -38,4 +38,7 @@
     <string name="launcher_notification_dot_shadow_summary">恢復 AOSP 喺通知圓點下方繪製嘅投影陰影</string>
     <string name="launcher_unlimited_folder_input">移除資料夾輸入限制</string>
     <string name="launcher_unlimited_folder_input_summary">移除資料夾名稱嘅輸入長度限制</string>
+    <string name="launcher_full_page_apps">擴展應用程式圖示尺寸至整頁</string>
+    <string name="launcher_full_page_folders">擴展資料夾尺寸至整頁</string>
+    <string name="launcher_full_page_summary">可逐格調整寬度和高度，最大可鋪滿整頁</string>
 </resources>

@@ -36,6 +36,8 @@ private class SwipeBindings(loader: ClassLoader) {
         val names = listOf(
             listOf(PARAMS + "TriggerPanelParams", PARAMS + "a", PARAMS + "b"),
             listOf("ohb", "s7a", "v7a"),
+            listOf("qkb", "s9a", "v9a"),
+            listOf("bkb", "e9a", "h9a"),
         )
         val pair = names.firstNotNullOfOrNull { profile ->
             runCatching {

@@ -126,7 +126,7 @@ class LegacyFeaturesTest {
             "statusbar_custom_order" to "wifi,wifi", HIDE_EMERGENCY to true, KEEP_TOUCH to false,
             Option.WeatherAds.key to true,
         ))
-        assertEquals(mapOf("launcher_taskbar_search_box" to 0), result.getValue(LAUNCHER_GROUP))
+        assertEquals(mapOf("launcher_full_page_folders" to true, "launcher_taskbar_search_box" to 0), result.getValue(LAUNCHER_GROUP))
         assertEquals(mapOf(Option.WeatherAds.key to true), result.getValue(APP_GROUP))
     }
 }

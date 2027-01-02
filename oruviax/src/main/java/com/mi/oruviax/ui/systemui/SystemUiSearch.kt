@@ -3,6 +3,8 @@ package com.mi.oruviax.ui.systemui
 import android.content.res.Resources
 import android.os.Build
 import com.mi.oruviax.R
+import com.mi.oruviax.systemui.BackGestureSettings
+import com.mi.oruviax.systemui.MonetSettings
 import com.mi.oruviax.ui.ONextBoxFeature
 import com.mi.oruviax.ui.SmartTarget
 import com.mi.oruviax.ui.navigation.Page
@@ -23,8 +25,7 @@ internal object SystemUiSearch {
             val link = owner.allItems.firstOrNull { it.kind == UiKind.Link && it.key == section.id }
             val title = link?.title ?: section.title
             val rows = section.allItems.filter {
-                it.kind != UiKind.Link && it.kind != UiKind.Reset &&
-                    (Build.VERSION.SDK_INT >= 37 || !it.key.startsWith("systemui_aosp_charging_"))
+                it.kind != UiKind.Link && it.kind != UiKind.Reset && it.supportsSdk(Build.VERSION.SDK_INT)
             }
             // A page with a namesake switch has one result, focused on that switch.
             if (rows.none { it.title == title }) {
@@ -101,6 +102,10 @@ private fun aliases(key: String): String {
         "Volume" -> "音量面板|音量条|volume panel"
         "SideVolumePercentageSettings" -> "侧边音量百分比设置|volume percentage settings"
         "DynamicColor" -> "动态配色|壁纸取色|莫奈|monet|material you"
+        MonetSettings.SPEC -> "莫奈取色规范|颜色规范|monet spec|spec 2026"
+        MonetSettings.PALETTE -> "莫奈调色盘|动态取色修复|monet palette|Tonal Spot|TonalSpot|FruitSalad|Monochrome"
+        MonetSettings.CUSTOM_SEED -> "自定义系统取色|壁纸取色|莫奈颜色|monet seed|custom system color"
+        MonetSettings.SEED -> "莫奈种子色|预设颜色|自选颜色|seed color|hex|RGB"
         "Native" -> "类原生|原生风格|AOSP|stock android"
         "small_window_mute_stashed" -> "小窗静音|挂起静音|mute floating window"
         "small_window_unlimited_count" -> "多开小窗|小窗数量|multiple floating windows"
@@ -111,6 +116,7 @@ private fun aliases(key: String): String {
         "navigation_handle_auto_hide" -> "隐藏小白条|自动隐藏手势条|auto hide gesture bar"
         "systemui_back_gesture_haptics" -> "返回振动|返回震动|back haptics"
         "systemui_back_gesture_predictive_style" -> "预测性返回|返回动画|predictive back"
+        BackGestureSettings.IN_APP_FIX -> "应用内预测性返回|返回不跟手|返回预览|Navigation 3|Nav3|in-app predictive back"
         "systemui_back_gesture_left_height" -> "左侧返回区域高度|left back gesture height"
         "systemui_back_gesture_left_position" -> "左侧返回位置|left back gesture position"
         "systemui_back_gesture_right_height" -> "右侧返回区域高度|right back gesture height"

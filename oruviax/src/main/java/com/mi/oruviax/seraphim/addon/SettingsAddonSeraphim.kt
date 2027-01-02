@@ -59,7 +59,8 @@ private fun SettingsAddonPage.pick(key: SeraphimChoice, title: Int, summary: Int
 private fun SettingsAddonPage.number(key: SeraphimNumber, title: Int) =
     slider(key.key, s(title), state[key], key.range, key.default, "%", enabled = state.editable(key.host)) { app.seraphimStore.change(key, it) }
 
-internal fun SettingsAddonPage.systemUi() {
+/** Below upstream's rows on its control centre page. */
+internal fun SettingsAddonPage.controlCentre() {
     section(R.string.control_centre_grid_title)
     flag(Keys.ControlCentre, R.string.control_centre_grid_title, R.string.control_centre_grid_summary)
     if (state[Keys.ControlCentre]) {
@@ -82,6 +83,10 @@ internal fun SettingsAddonPage.systemUi() {
             }
         }
     }
+}
+
+internal fun SettingsAddonPage.systemUi() {
+    uiSection(UiCatalog.sections.getValue(ROOT))
     section(null)
     page(C.PAGE_NOTI_PANEL, s(R.string.np_app_name), s(R.string.np_entry_summary))
     page(C.PAGE_GLASS + GlassPage.SoftLightGlass.name, s(R.string.soft_light_glass_title), s(R.string.soft_light_glass_summary))
@@ -90,23 +95,23 @@ internal fun SettingsAddonPage.systemUi() {
     flag(Keys.GlassLightSpread, R.string.cg_light_spread)
     flag(Keys.GlassSparkles, R.string.cg_slider_sparkles)
     flag(Keys.GlassPlane, R.string.cg_plane_flight)
-    uiSection(UiCatalog.sections.getValue(ROOT))
 }
 
 internal fun SettingsAddonPage.settings() {
+    for (category in settingsCategories) page(C.PAGE_SETTINGS + category.page.name, s(category.title), s(category.summary))
     section(R.string.feature_group_screen_refresh_rate)
-    flag(Keys.RefreshUnlock, R.string.feature_settings_unlock_refresh_rate_title,
-        R.string.feature_settings_unlock_refresh_rate_summary) { app.changeRefreshRate(Keys.RefreshUnlock, it) }
     flag(Keys.Refresh165, R.string.feature_refresh_165_unlock_title,
         R.string.feature_refresh_165_unlock_summary) { app.changeRefreshRate(Keys.Refresh165, it) }
-    section(null)
-    for (category in settingsCategories) page(C.PAGE_SETTINGS + category.page.name, s(category.title), s(category.summary))
 }
+
+/** In the place upstream gives it, see SeraphimRefreshUnlock. */
+internal fun SettingsAddonPage.refreshUnlock() =
+    flag(Keys.RefreshUnlock, R.string.feature_settings_unlock_refresh_rate_title,
+        R.string.feature_settings_unlock_refresh_rate_summary) { app.changeRefreshRate(Keys.RefreshUnlock, it) }
 
 internal fun SettingsAddonPage.seraphimLauncher() {
     flag(Keys.HomeRotation, R.string.launcher_home_rotation, R.string.launcher_home_rotation_summary)
     flag(Keys.Library, R.string.seraphim_library_title, R.string.seraphim_library_summary)
-    flag(Keys.FreeFolder, R.string.launcher_free_folder, R.string.launcher_free_folder_summary)
     flag(Keys.FolderAdd, R.string.launcher_folder_add_apps, R.string.launcher_folder_add_apps_summary)
     flag(Keys.AllNumberBadge, R.string.launcher_all_number_badge, R.string.launcher_all_number_badge_summary)
     section(R.string.launcher_hyper_motion_title)

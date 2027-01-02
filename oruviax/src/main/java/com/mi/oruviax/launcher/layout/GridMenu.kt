@@ -3,6 +3,7 @@ package com.mi.oruviax.launcher.layout
 import android.graphics.Canvas
 import android.util.Pair as NativePair
 import android.view.View
+import com.mi.oruviax.launcher.icons.field
 import com.mi.oruviax.launcher.icons.method
 import com.mi.oruviax.launcher.icons.slot
 import com.mi.oruviax.launcher.tryDeoptimize
@@ -24,12 +25,15 @@ internal class GridMenu(private val host: LayoutHost, private val api: GridApi) 
     private val adapter = api.adapter
     private val item = host.require(TOGGLE + "item.ToggleBarLayoutConfigItem")
     private val symbols = host.symbols
-    private val hidden = if (api.direct) checkNotNull(host.require("z3c").method("h"))
-        else symbols.row().invokes.single { it.paramCount == 0 && it.returnTypeName == "boolean" }
+    private val hidden = api.names?.let { checkNotNull(host.require(it.wordless).method("h")) }
+        ?: symbols.row().invokes.single { it.paramCount == 0 && it.returnTypeName == "boolean" }
             .getMethodInstance(host.loader).apply { isAccessible = true }
     private val create = if (api.legacy) item.getDeclaredConstructor().apply { isAccessible = true } else null
     private val axis = when {
-        create == null -> listOf(item.slot("q"), item.slot("r"))
+        create == null -> {
+            val rows = if (item.field("p")?.type == INT) listOf("p", "q") else listOf("q", "r")
+            rows.map { item.slot(it).also { field -> check(field.type == INT && !Modifier.isStatic(field.modifiers)) } }
+        }
         else -> {
             val row = symbols.row()
             val fields = row.usingFields.map { it.field }.distinctBy { it.descriptor }
@@ -49,14 +53,15 @@ internal class GridMenu(private val host: LayoutHost, private val api: GridApi) 
 
     private val columns = item.one(INT, axis)
     private val checked = item.one(BOOL)
-    private val visible = if (api.direct) adapter.slot("v") else symbols.listField(adapter.getDeclaredMethod("getItemCount"))
+    private val visible = api.names?.let { adapter.slot(it.visible) }
+        ?: symbols.listField(adapter.getDeclaredMethod("getItemCount"))
     private val all = adapter.one(ArrayList::class.java, listOf(visible))
     private val position = adapter.one(INT)
     private val refresh = if (api.direct) checkNotNull(adapter.method("g", BOOL)) else
         symbols.find("updateLayoutConfigs : inoperable update, mAllLayoutConfigs.isEmpty()")
             .single { it.className == adapter.name && it.paramTypeNames == listOf("boolean") }.getMethodInstance(host.loader)
     private val open: Executable = when {
-        api.direct -> checkNotNull(host.require("kab").method("w"))
+        api.names != null -> checkNotNull(host.require(api.names.menu).method("w"))
         api.legacy -> symbols.menu().getConstructorInstance(host.loader)
         else -> symbols.menu().getMethodInstance(host.loader)
     }
@@ -159,7 +164,14 @@ internal class GridMenu(private val host: LayoutHost, private val api: GridApi) 
 
     private fun preview() {
         val view = host.require(TOGGLE + "views.ToggleBarLayoutItemPreview")
-        val fields = (if (api.legacy) "tucdpon" else "UVMNQPO").map { key ->
+        // The preview stores consecutive integer fields after its drawing rect.
+        // Resolve columns, rows, cell width/height, radius and both insets together.
+        val keys = when {
+            api.legacy -> "tucdpon"
+            view.field("K")?.type == android.graphics.Rect::class.java -> "TULMPON"
+            else -> "UVMNQPO"
+        }
+        val fields = keys.map { key ->
             view.slot(key.toString()).also { check(it.type == INT && !Modifier.isStatic(it.modifiers)) }
         }
         val sizes = fields.subList(2, 5)

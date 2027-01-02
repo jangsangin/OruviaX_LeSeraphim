@@ -32,7 +32,6 @@ import com.mi.oruviax.scopes.densityStatus
 import com.mi.oruviax.scopes.esim.CurrentNetworkCountryGuard
 import com.mi.oruviax.scopes.esim.EsimDiagnosticsStore
 import com.mi.oruviax.scopes.unavailable
-import com.mi.oruviax.seraphim.SeraphimKeys
 import com.mi.oruviax.seraphim.addon.SettingsAddonContract as C
 import com.mi.oruviax.ui.ONextBoxFeature
 import com.mi.oruviax.ui.OptionRow
@@ -184,6 +183,7 @@ private suspend fun SettingsAddonPage.option(row: OptionRow) {
                 else -> needed + "\n" + s(R.string.settings_realme_dependency_unavailable)
             })
         }
+        Option.UnlockRefresh -> refreshUnlock()
         Option.FixedRefresh -> switch(key.key, title, options.on(key), message, editable) { app.changeFixedRefresh(it) }
         Option.CorePatchSharedUser, Option.CorePatchPrevSig -> {
             val ready = options.on(Option.CorePatchDigest) &&
@@ -205,7 +205,7 @@ private val UiItem.text: (SettingsAddonPage) -> String get() = { page -> titleAr
 internal fun SettingsAddonPage.uiSection(part: UiSection) {
     for (group in part.rows(apps.systemUi)) {
         if (!group.visible) continue
-        val items = group.items.filterNot { Build.VERSION.SDK_INT < 37 && it.key.startsWith("systemui_aosp_charging_") }
+        val items = group.items.filter { it.supportsSdk(Build.VERSION.SDK_INT) }
         if (items.isEmpty()) continue
         section(group.title.takeIf { it != 0 })
         items.forEach(::uiItem)
@@ -358,8 +358,8 @@ internal fun SettingsAddonPage.launcherMain() {
     page(C.PAGE_LAUNCHER_LAYOUT, s(R.string.desktop_category_layout))
     page(C.PAGE_LAUNCHER_ICONS, s(R.string.desktop_category_icons))
     page(C.PAGE_LAUNCHER_RECENTS, s(R.string.feature_group_recent_tasks))
-    if (FeatureAvailability.launcherMotion) page(C.PAGE_LAUNCHER_MOTION, s(R.string.launcher_ios_motion_title))
     page(C.PAGE_SERAPHIM_LAUNCHER, s(R.string.seraphim_launcher_title), s(R.string.seraphim_launcher_summary))
+    if (FeatureAvailability.launcherMotion) page(C.PAGE_LAUNCHER_MOTION, s(R.string.launcher_ios_motion_title))
 }
 
 private fun SettingsAddonPage.toggle(title: Int, checked: Boolean, summary: Int? = null, enabled: Boolean = launcher.editable,
@@ -397,7 +397,6 @@ internal suspend fun SettingsAddonPage.launcherLayout() {
     section(R.string.feature_group_layout)
     toggle(R.string.feature_launcher_layout_unlock_title, unlocked.value == true, R.string.feature_launcher_layout_unlock_summary,
         ready && unlocked.editable) { unlock.set(it) }
-    flag(SeraphimKeys.HomeRotation, R.string.launcher_home_rotation, R.string.launcher_home_rotation_summary)
     toggle(R.string.launcher_custom_grid_title, config.grid.enabled) { on -> update { it.copy(grid = it.grid.copy(enabled = on)) } }
     if (config.grid.enabled) {
         amount(R.string.launcher_custom_grid_columns, config.grid.columns, 3..6, 4,
@@ -450,6 +449,7 @@ internal fun SettingsAddonPage.launcherIcons() {
     for ((group, options) in iconOptionGroups()) {
         section(group)
         for ((option, title, summary) in options) {
+            if (!launcher.supportsFullPage && (option == IconOption.FullPageApps || option == IconOption.FullPageFolders)) continue
             toggle(title, icons[option], summary.takeIf { it != 0 }) { on -> controller.updateIcons { it.with(option, on) } }
             if (icons[option]) when (option) {
                 IconOption.Size -> value(IconValue.Adjustment, R.string.custom_icon_size) { "$it (${(desktopScale(it) * 100).roundToInt()}%)" }
@@ -464,12 +464,6 @@ internal fun SettingsAddonPage.launcherIcons() {
                 else -> Unit
             }
         }
-        if (group == R.string.launcher_group_badges)
-            flag(SeraphimKeys.AllNumberBadge, R.string.launcher_all_number_badge, R.string.launcher_all_number_badge_summary)
-        if (group == R.string.launcher_group_folder)
-            flag(SeraphimKeys.FreeFolder, R.string.launcher_free_folder, R.string.launcher_free_folder_summary)
-        if (group == R.string.launcher_group_folder)
-            flag(SeraphimKeys.FolderAdd, R.string.launcher_folder_add_apps, R.string.launcher_folder_add_apps_summary)
         if (group == R.string.launcher_group_folder) toggle(R.string.launcher_folder_dissolve, launcher.enabled,
             enabled = launcher.editable && launcher.supportsDissolve, change = controller::setEnabled)
     }

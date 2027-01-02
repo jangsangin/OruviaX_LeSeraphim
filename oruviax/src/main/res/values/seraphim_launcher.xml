@@ -2,8 +2,6 @@
 <resources>
     <string name="launcher_all_number_badge">Number badges for all apps</string>
     <string name="launcher_all_number_badge_summary">Apply number badges to every app</string>
-    <string name="launcher_free_folder">Free folder</string>
-    <string name="launcher_free_folder_summary">Drag the bottom-right handle of a folder\'s resize frame to give it any size, one cell at a time, from 1×1 up to almost the whole page. The icons inside move along with your finger</string>
     <string name="launcher_folder_add_apps">Add several apps to a folder</string>
     <string name="launcher_folder_add_apps_summary">Shows a plus button in an open folder. Choose apps in the app drawer and they all move into the folder at once</string>
     <string name="launcher_home_rotation">Home screen rotation</string>
@@ -25,7 +23,7 @@
     <string name="launcher_hyper_window_summary">Changes how app windows leave and return to their icons. Has no effect while iOS-style app transitions are on</string>
     <string name="launcher_hyper_speed">Speed</string>
     <string name="seraphim_launcher_title">Rotation, library and motion</string>
-    <string name="seraphim_launcher_summary">Home rotation, landscape library, free folders and HyperOS motion</string>
+    <string name="seraphim_launcher_summary">Home rotation, landscape library, adding apps to folders and HyperOS motion</string>
     <string name="seraphim_library_title">App library with landscape</string>
     <string name="seraphim_library_summary">Replaces the app library on the Pages screen. It also works in landscape and an app closes back into the library. Restart the launcher after changing it</string>
 </resources>

@@ -150,7 +150,9 @@ internal fun IconHost.installDimensions() {
         type(name)?.methodsNamed("applyCompoundDrawables", "setIcon", "updateIconBounds")?.filter {
             it.parameterCount == 1 && Drawable::class.java.isAssignableFrom(it.parameterTypes[0])
         }?.forEach { method ->
-            around(method) { call ->
+            if (method.name == "updateIconBounds" && method.declaringClass == bubble) {
+                bindIconBounds(method, before = { resize(it) })
+            } else around(method) { call ->
                 (call.thisObject as? TextView)?.let { resize(it) }
                 call.proceed()
             }

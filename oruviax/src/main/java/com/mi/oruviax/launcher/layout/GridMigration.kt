@@ -128,15 +128,28 @@ internal class GridApi(private val host: LayoutHost) {
     private val launcher = host.require(LAUNCHER)
     private val named = host.type(TOGGLE + "LayoutSettingsHelper")
     val legacy = host.type(TOGGLE + "adapter.ToggleBarDialogLayoutAdapter") != null
-    private val profile = if (!legacy) host.type("rkb")?.takeIf {
-        it.method("f")?.returnType == ArrayList::class.java && it.method("C", INT, INT)?.returnType == BOOL &&
-            it.method("b", Context::class.java)?.returnType == IntArray::class.java
-    } else null
-    val direct = profile != null
+    // Resolve the reader and its companion classes as one layout. In particular
+    // both adapter lists have the same type but only one drives getItemCount().
+    internal enum class GridNames(
+        val reader: String, val adapter: String, val helper: String, val task: String,
+        val wordless: String, val menu: String, val visible: String,
+    ) {
+        V3("rkb", "m9b", "ox5", "nx5", "z3c", "kab", "v"),
+        V4("xnb", "ecb", "ny5", "my5", "r7c", "edb", "v"),
+        V5("inb", "pbb", "dy5", "cy5", "d7c", "mcb", "u"),
+    }
+    val names = if (legacy) null else GridNames.entries.singleOrNull { entry ->
+        val reader = host.type(entry.reader) ?: return@singleOrNull false
+        reader.method("f")?.returnType == ArrayList::class.java && reader.method("C", INT, INT)?.returnType == BOOL &&
+            reader.method("b", Context::class.java)?.returnType == IntArray::class.java &&
+            host.type(entry.adapter)?.field(entry.visible)?.type == ArrayList::class.java
+    }
+    private val profile = names?.let { host.require(it.reader) }
+    val direct get() = names != null
     val adapter = if (legacy) host.require(TOGGLE + "adapter.ToggleBarDialogLayoutAdapter")
-        else if (profile != null) host.require("m9b") else host.symbols.owner("updateLayoutConfigs : inoperable update, mAllLayoutConfigs.isEmpty()")
-    private val mode = host.type(LAUNCH + "mode.LauncherModeManager")
-        ?: if (direct) host.require("gr5") else host.symbols.owner("change but idp is null")
+        else names?.let { host.require(it.adapter) }
+            ?: host.symbols.owner("updateLayoutConfigs : inoperable update, mAllLayoutConfigs.isEmpty()")
+    private val mode = host.modeManager() ?: host.symbols.owner("change but idp is null")
     private val instance = mode.declaredMethods.single {
         it.parameterCount == 0 && it.returnType == mode && Modifier.isStatic(it.modifiers)
     }.apply { isAccessible = true }
@@ -153,7 +166,8 @@ internal class GridApi(private val host: LayoutHost) {
         else host.symbols.calledByMenu(readClass, IntArray::class.java, Context::class.java)
     val supported = if (profile != null) checkNotNull(profile.method("C", INT, INT))
         else host.symbols.caller(options, readClass, BOOL, INT, INT)
-    private val helper = named ?: if (profile != null) host.require("ox5") else host.symbols.owner("applyLayoutSettings, column = ")
+    private val helper = named ?: names?.let { host.require(it.helper) }
+        ?: host.symbols.owner("applyLayoutSettings, column = ")
     private val apply = helper.methodsNamed(if (named != null) "applyLayoutSettings" else if (profile != null) "b"
         else host.symbols.methodName("applyLayoutSettings, column = ")).single {
         Modifier.isStatic(it.modifiers) && it.returnType == Void.TYPE &&
@@ -162,7 +176,7 @@ internal class GridApi(private val host: LayoutHost) {
     }.apply { isAccessible = true }
     private val tasks = when {
         named != null -> named.declaredClasses.toList()
-        profile != null -> listOf(host.require("nx5"))
+        names != null -> listOf(host.require(names.task))
         else -> host.symbols.constructorsCalledBy(apply)
     }
     val task = tasks.filter { android.os.AsyncTask::class.java.isAssignableFrom(it) }

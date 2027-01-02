@@ -28,6 +28,7 @@ internal val settingsCategories = listOf(
             Setting(Option.VideoColor, R.string.display_enhancement_color_thermal_title, R.string.display_enhancement_color_thermal_summary),
         ),
         Section(R.string.feature_group_screen_refresh_rate,
+            Setting(Option.UnlockRefresh, R.string.feature_settings_unlock_refresh_rate_title, R.string.feature_settings_unlock_refresh_rate_summary),
             Setting(Option.FixedRefresh, R.string.feature_settings_disable_adaptive_refresh_rate_title, R.string.feature_settings_disable_adaptive_refresh_rate_summary),
         ),
     ),

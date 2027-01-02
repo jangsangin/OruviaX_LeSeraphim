@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import com.mi.oruviax.R
 import com.mi.oruviax.launcher.LAUNCHER_PACKAGE
 import com.mi.oruviax.scopes.Hosts
+import com.mi.oruviax.systemui.BackGestureSettings
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -123,6 +124,8 @@ internal fun UiCatalog.gesturePages() {
         group(R.string.su_back_gesture_animation_group)
         choice("systemui_back_gesture_predictive_style", R.string.su_back_gesture_predictive_style,
             listOf(0 to R.string.su_coloros, 1 to R.string.su_aosp), needs = setOf(Hosts.Ui, LAUNCHER_PACKAGE))
+        toggle(BackGestureSettings.IN_APP_FIX, R.string.su_back_gesture_in_app_fix,
+            R.string.su_back_gesture_in_app_fix_summary)
         group(R.string.su_back_gesture_area_group)
         link("BackGestureArea", R.string.su_back_gesture_area, R.string.su_back_gesture_area_summary)
     }

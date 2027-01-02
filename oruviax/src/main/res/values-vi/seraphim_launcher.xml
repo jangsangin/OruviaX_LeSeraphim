@@ -2,8 +2,6 @@
 <resources>
     <string name="launcher_all_number_badge">Huy hiệu số cho mọi ứng dụng</string>
     <string name="launcher_all_number_badge_summary">Áp dụng huy hiệu số cho tất cả ứng dụng</string>
-    <string name="launcher_free_folder">Thư mục tự do</string>
-    <string name="launcher_free_folder_summary">Kéo góc dưới bên phải khung đổi kích thước của thư mục để chọn kích thước bất kỳ, từng ô một, từ 1×1 đến gần hết trang. Các biểu tượng bên trong cũng di chuyển theo ngón tay</string>
     <string name="launcher_folder_add_apps">Thêm nhiều ứng dụng vào thư mục</string>
     <string name="launcher_folder_add_apps_summary">Hiện nút dấu cộng trong thư mục đang mở. Chọn ứng dụng trong ngăn kéo để chuyển tất cả vào thư mục cùng lúc</string>
     <string name="launcher_home_rotation">Xoay màn hình chính</string>
@@ -25,7 +23,7 @@
     <string name="launcher_hyper_window_summary">Đổi cách cửa sổ mở ra từ biểu tượng và thu về. Không có tác dụng khi bật hiệu ứng chuyển ứng dụng kiểu iOS</string>
     <string name="launcher_hyper_speed">Tốc độ</string>
     <string name="seraphim_launcher_title">Xoay, thư viện và chuyển động</string>
-    <string name="seraphim_launcher_summary">Xoay màn hình chính, thư viện ngang, thư mục tự do và chuyển động kiểu HyperOS</string>
+    <string name="seraphim_launcher_summary">Xoay màn hình chính, thư viện ngang, thêm ứng dụng vào thư mục và chuyển động kiểu HyperOS</string>
     <string name="seraphim_library_title">Thư viện ứng dụng hỗ trợ màn hình ngang</string>
     <string name="seraphim_library_summary">Thay thế thư viện ứng dụng ở mục Trang. Dùng được cả khi xoay ngang và ứng dụng đóng sẽ quay lại thư viện. Hãy khởi động lại trình khởi chạy sau khi thay đổi</string>
 </resources>

@@ -183,7 +183,7 @@ internal fun LayoutHost.keepSearchGrid(binding: SearchBinding) {
             methods.any { it.parameterTypes.contentEquals(arrayOf(Context::class.java, BOOL)) &&
                 Modifier.isStatic(it.modifiers) && it.returnType == Void.TYPE }
     }
-    val name = sequenceOf("bu0", "du0", "vt0").mapNotNull(::type).firstOrNull(::compatible)
+    val name = sequenceOf("bu0", "nu0", "du0", "vt0").mapNotNull(::type).firstOrNull(::compatible)
         ?: symbols.find("BottomSearchCompat").filter { it.name == "getLogTag" }.mapNotNull { type(it.className) }
             .single(::compatible)
     val layout = name.declaredMethods.single {
@@ -194,7 +194,7 @@ internal fun LayoutHost.keepSearchGrid(binding: SearchBinding) {
     }
     val known = name.name in listOf("bu0", "du0", "vt0")
     val flag = AtomicBoolean::class.java.name
-    val warning = if (known) name.field("r")?.takeIf { it.type == AtomicBoolean::class.java && Modifier.isStatic(it.modifiers) }
+    val warning = if (binding.named) name.field(binding.alias("r", "q"))?.takeIf { it.type == AtomicBoolean::class.java && Modifier.isStatic(it.modifiers) }
         else symbols.data(alert).usingFields.map { it.field }.distinctBy { it.descriptor }.singleOrNull { it.typeName == flag }
             ?.getFieldInstance(loader)?.apply { isAccessible = true }
     around(layout) { if (binding.active) null else it.proceed() }

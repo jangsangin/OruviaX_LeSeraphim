@@ -29,20 +29,22 @@ internal class LibraryData(private val host: LibraryHost) {
         val categoryMap = require(APPS + "categoryfolder.CategoryMoveHelper")
             .entry("loadCategoryMapFromDatabase", context, BOOL)
         val assets = type("s2.l")?.takeIf { it.method("q", context)?.returnType == it }
-            ?: type("rl5")?.takeIf { it.method("o", context)?.returnType == it && it.method("y", ArrayList::class.java) != null }
+            ?: sequenceOf("rl5", "mm5", "hm5").mapNotNull(::type).singleOrNull {
+                it.method("o", context)?.returnType == it && it.method("y", ArrayList::class.java)?.returnType == Void.TYPE
+            }
             ?: symbols.owner("launcher_initAssetData", arguments = arrayOf(context), result = Void.TYPE)
         val instance = assets.declaredMethods.single {
             Modifier.isStatic(it.modifiers) && it.returnType == assets && it.parameterTypes.singleOrNull() == context
         }.apply { isAccessible = true }
         val update = when (assets.name) {
             "s2.l" -> assets.entry("z", ArrayList::class.java)
-            "rl5" -> assets.entry("y", ArrayList::class.java)
+            "rl5", "mm5", "hm5" -> assets.entry("y", ArrayList::class.java)
             else -> symbols.dex.findMethod {
                 matcher { declaredClass = assets.name; paramTypes("java.util.ArrayList"); returnType = "void"; usingStrings("") }
             }.single { !Modifier.isStatic(it.modifiers) }.getMethodInstance(loader).apply { isAccessible = true }
         }
         val colors = type(APPS + "colorfilter.DrawerIconPalette")?.method("parseAllColorDatas")
-        val executor = sequenceOf("ej.a", "bk3").mapNotNull { type(it)?.field("a") }
+        val executor = sequenceOf("ej.a", "bk3", "xj3", "hk3").mapNotNull { type(it)?.field("a") }
             .firstOrNull { Modifier.isStatic(it.modifiers) && Executor::class.java.isAssignableFrom(it.type) }
         after(prepare) { call, _ ->
             val result = call.thisObject

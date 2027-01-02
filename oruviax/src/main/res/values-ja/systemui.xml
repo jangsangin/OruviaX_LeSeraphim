@@ -16,6 +16,8 @@
     <string name="su_back_gesture_indicator_group">戻るインジケーター</string>
     <string name="su_back_gesture_left">左側の領域</string>
     <string name="su_back_gesture_predictive_style">予測型「戻る」のスタイル</string>
+    <string name="su_back_gesture_in_app_fix">アプリ内の予測型「戻る」を修正</string>
+    <string name="su_back_gesture_in_app_fix_summary">ColorOS 17.0.1 以降、一部のアプリ内で予測型「戻る」が機能しない問題を修正します。</string>
     <string name="su_back_gesture_release">指を離すときの振動を追加</string>
     <string name="su_back_gesture_release_summary">戻る操作の確定時に追加で振動</string>
     <string name="su_back_gesture_right">右側の領域</string>
@@ -72,8 +74,8 @@
     <string name="su_feature_fluid_cloud_title">フルイドクラウド</string>
     <string name="su_feature_force_native_clipboard_overlay_summary">左下のネイティブクリップボードエントリを強制的に有効にします</string>
     <string name="su_feature_force_native_clipboard_overlay_title">ネイティブ クリップボード</string>
-    <string name="su_feature_force_tonal_spot_summary">Tonal Spot 配色でシステム画面の背景の彩度を抑えます</string>
-    <string name="su_feature_force_tonal_spot_title">トーナル スポットのダイナミック カラー修正</string>
+    <string name="su_feature_monet_palette_summary">SystemUI がダイナミック カラーの生成に使うパレットを指定します</string>
+    <string name="su_feature_monet_palette_title">Monet のパレットを強制指定</string>
     <string name="su_feature_group_beautify">ステータスバー</string>
     <string name="su_feature_group_control_center">コントロールセンター</string>
     <string name="su_feature_group_dynamic_color">ダイナミックカラー</string>
@@ -121,7 +123,7 @@
     <string name="su_feature_native_notify_icon_title">ネイティブ通知アイコン</string>
     <string name="su_feature_native_power_menu_summary">ネイティブ スタイルの電源メニューを使用する</string>
     <string name="su_feature_native_power_menu_title">ネイティブパワーメニュー</string>
-    <string name="su_feature_navigation_handle_auto_hide_summary">操作していない間はバーを薄くし、タッチすると元に戻す</string>
+    <string name="su_feature_navigation_handle_auto_hide_summary">操作していないときはジェスチャーバーがフェードアウトして非表示になり、タッチするとフェードインします</string>
     <string name="su_feature_navigation_handle_auto_hide_title">ジェスチャーバーを自動で隠す</string>
     <string name="su_feature_navigation_handle_length_label">ジェスチャーバーの長さ</string>
     <string name="su_feature_navigation_handle_length_title">ジェスチャーバーをカスタマイズ</string>
@@ -138,7 +140,7 @@
     <string name="su_feature_status_bar_remove_to_top_whitelist_summary">対応アプリを増やして先頭にスクロールできるようにします（システムの再起動が必要です）</string>
     <string name="su_feature_status_bar_remove_to_top_whitelist_title">先頭に戻る機能の許可リストを解除</string>
     <string name="su_feature_system_ui_control_center_entry_summary">タイルの角、スライダーのパーセント表示、ボタンの表示</string>
-    <string name="su_feature_system_ui_dynamic_color_entry_summary">色仕様と Tonal Spot の配色</string>
+    <string name="su_feature_system_ui_dynamic_color_entry_summary">カラー仕様とパレット</string>
     <string name="su_feature_system_ui_native_entry_summary">通知、電源メニュー、音量パネル、充電時のフィードバック</string>
     <string name="su_feature_system_ui_navigation_bar_entry_summary">没入型ジェスチャーバーとカスタマイズ</string>
     <string name="su_feature_system_ui_notification_center_entry_summary">通知のスタイル、消去ボタン、通知の非表示</string>
@@ -177,8 +179,12 @@
     <string name="su_keyguard_shuffle_pin_title">PIN キーパッドをランダム配置</string>
     <string name="su_keyguard_swipe_pin_summary">数字キーをなぞって PIN を入力し、同じ数字を続けるときは一度キーの外に出てから戻ります</string>
     <string name="su_keyguard_swipe_pin_title">スワイプで PIN を入力（試験的）</string>
+    <string name="su_monet_custom_seed_title">システムの Monet カラーをカスタマイズ</string>
+    <string name="su_monet_seed_color">カスタムカラー</string>
+    <string name="su_monet_seed_presets">プリセットカラー</string>
     <string name="su_monet_spec_2021">SPEC_2021</string>
     <string name="su_monet_spec_2025">SPEC_2025</string>
+    <string name="su_monet_spec_2026">SPEC_2026</string>
     <string name="su_native_live_update_summary">フルイドクラウドの代わりに標準のライブアップデートチップを表示します</string>
     <string name="su_native_live_update_title">標準のリアルタイム通知チップ</string>
     <string name="su_nav_geometry_bottom">下端の余白</string>

@@ -19,7 +19,7 @@ class SystemUiSearchTest {
             assertTrue(section.id, results.isNotEmpty())
             val initial = section.rows(emptyMap<String, Any>()).flatMap { it.items }.map { it.searchAnchor }.toSet()
             for (item in section.allItems) {
-                if (item.kind == UiKind.Link || item.kind == UiKind.Reset || item.key.startsWith("systemui_aosp_charging_")) continue
+                if (item.kind == UiKind.Link || item.kind == UiKind.Reset || !item.supportsSdk(android.os.Build.VERSION.SDK_INT)) continue
                 val target = results.single { it.anchor == item.searchAnchor }
                 assertEquals(item.key, item.titleArg, target.titleArg)
                 assertTrue(item.key, target.aliases.isNotBlank())
