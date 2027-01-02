@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.drawable.Drawable
+import android.os.Handler
 import android.os.UserHandle
 import android.view.LayoutInflater
 import android.view.View
@@ -45,6 +46,7 @@ internal object LauncherFolderAdd {
     private const val APP = 0
     private const val APP_WITH_SHORTCUTS = 225
     private const val SETTLE_MS = 350L
+    private const val CLOSE_MS = 1000L
 
     /** Where an app's icon is now. */
     private sealed class Place(val info: Any) {
@@ -258,7 +260,7 @@ internal object LauncherFolderAdd {
     // ── Choosing ──
 
     private fun choose(folder: ViewGroup, title: String) {
-        if (open?.isShowing == true) return
+        if (open?.isShowing == true || choosing != null) return
         val launcher = launcherOf(folder)
         if (layoutLocked(launcher)) {
             Toast.makeText(launcher, launcher.id("launcher_locked_toast_new", "string"), Toast.LENGTH_SHORT).show()
@@ -290,16 +292,47 @@ internal object LauncherFolderAdd {
         fun isIn(adapter: Any?) = adapter != null && adapter === this.adapter &&
             HostReflect.getObjectField(adapter, "mBatchTipButtonDialog") === bar
 
-        /** Stock opens the drawer over an open folder in the same way. */
+        /** The drawer opens below an open folder, and stock's "close all" spares folders. So the folder goes first. */
         fun start() {
-            val views = HostReflect.findClass("com.android.launcher3.AbstractFloatingView", launcher.javaClass.classLoader)
-            HostReflect.callStaticMethod(views, "closeAllOpenViews", launcher, true)
-            goTo(launcher, "ALL_APPS") {
-                if (choosing !== this) return@goTo
-                runCatching { select() }.onFailure {
-                    HookLog.w(TAG, "Drawer selection unavailable", it)
+            whenDetached(folder) { launcher.mainExecutor.execute(::openDrawer) }
+            HostReflect.callMethod(folder, "close", true)
+            // Stock puts closing off, or drops it, while another animation has the folder.
+            val main = Handler(launcher.mainLooper)
+            main.postDelayed({
+                if (choosing === this && folder.isAttachedToWindow) runCatching {
+                    HookLog.i(TAG, "Folder still open, closing it without animation")
+                    HostReflect.callMethod(folder, "close", false)
+                }.onFailure { HookLog.w(TAG, "Folder not closed", it) }
+            }, CLOSE_MS)
+            main.postDelayed({
+                if (choosing === this && folder.isAttachedToWindow) {
+                    HookLog.w(TAG, "Folder stays open, no app selection")
                     choosing = null
                 }
+            }, CLOSE_MS * 2)
+        }
+
+        private fun openDrawer() {
+            if (choosing !== this) return
+            runCatching {
+                // Something else may have been opened while the folder closed.
+                if (!inState(launcher, "NORMAL")) {
+                    HookLog.i(TAG, "Home screen left before choosing")
+                    choosing = null
+                    return
+                }
+                val views = HostReflect.findClass("com.android.launcher3.AbstractFloatingView", launcher.javaClass.classLoader)
+                HostReflect.callStaticMethod(views, "closeAllOpenViews", launcher, true)
+                goTo(launcher, "ALL_APPS") {
+                    if (choosing !== this) return@goTo
+                    runCatching { select() }.onFailure {
+                        HookLog.w(TAG, "Drawer selection unavailable", it)
+                        choosing = null
+                    }
+                }
+            }.onFailure {
+                HookLog.w(TAG, "Drawer not opened", it)
+                choosing = null
             }
         }
 
@@ -582,13 +615,16 @@ internal object LauncherFolderAdd {
     }
 
     private fun whenClosed(folder: View, action: () -> Unit) {
-        fun later() { folder.handler?.postDelayed(action, SETTLE_MS) ?: android.os.Handler(folder.context.mainLooper).postDelayed(action, SETTLE_MS) }
-        if (!folder.isAttachedToWindow) return later()
+        val later = { Handler(folder.context.mainLooper).postDelayed(action, SETTLE_MS) }
+        if (folder.isAttachedToWindow) whenDetached(folder) { later() } else later()
+    }
+
+    private fun whenDetached(folder: View, action: () -> Unit) {
         folder.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) = Unit
             override fun onViewDetachedFromWindow(v: View) {
                 folder.removeOnAttachStateChangeListener(this)
-                later()
+                action()
             }
         })
     }
