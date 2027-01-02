@@ -1,0 +1,18 @@
+package com.mi.oruviax.seraphim.launcher
+
+/** What the app list of a folder offers. Pure, so that it can be tested without a launcher. */
+internal object FolderPickRules {
+    /** An app and where its icon is now. [K] tells apps apart, clones included. */
+    class Entry<K, P>(val key: K, val label: String, val place: P)
+
+    /**
+     * Each app once, by name. [home] comes before [drawer], because an icon that is already on the home screen is
+     * moved instead of copied. Apps in [taken] (in this folder, or in an icon that cannot be moved) are left out.
+     */
+    fun <K, P> offer(
+        home: List<Entry<K, P>>, drawer: List<Entry<K, P>>, taken: Set<K>, names: Comparator<in String>,
+    ): List<Entry<K, P>> = (home + drawer)
+        .filter { it.key !in taken && it.label.isNotBlank() }
+        .distinctBy { it.key }
+        .sortedWith { a, b -> names.compare(a.label, b.label) }
+}

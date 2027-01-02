@@ -468,6 +468,8 @@ internal fun SettingsAddonPage.launcherIcons() {
             flag(SeraphimKeys.AllNumberBadge, R.string.launcher_all_number_badge, R.string.launcher_all_number_badge_summary)
         if (group == R.string.launcher_group_folder)
             flag(SeraphimKeys.FreeFolder, R.string.launcher_free_folder, R.string.launcher_free_folder_summary)
+        if (group == R.string.launcher_group_folder)
+            flag(SeraphimKeys.FolderAdd, R.string.launcher_folder_add_apps, R.string.launcher_folder_add_apps_summary)
         if (group == R.string.launcher_group_folder) toggle(R.string.launcher_folder_dissolve, launcher.enabled,
             enabled = launcher.editable && launcher.supportsDissolve, change = controller::setEnabled)
     }

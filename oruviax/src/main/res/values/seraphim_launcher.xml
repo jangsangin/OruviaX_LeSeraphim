@@ -4,6 +4,8 @@
     <string name="launcher_all_number_badge_summary">Apply number badges to every app</string>
     <string name="launcher_free_folder">Free folder</string>
     <string name="launcher_free_folder_summary">Drag the bottom-right handle of a folder\'s resize frame to give it any size, one cell at a time, from 1×1 up to almost the whole page. The icons inside move along with your finger</string>
+    <string name="launcher_folder_add_apps">Add several apps to a folder</string>
+    <string name="launcher_folder_add_apps_summary">Shows a plus button in an open folder. Tick the apps you want, tap Confirm, and they all move into the folder</string>
     <string name="launcher_home_rotation">Home screen rotation</string>
     <string name="launcher_home_rotation_summary">When on, the home screen rotates with the Control Centre auto-rotate setting</string>
     <string name="launcher_hyper_motion_title">HyperOS-style motion</string>

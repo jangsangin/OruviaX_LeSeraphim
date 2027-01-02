@@ -4,6 +4,8 @@
     <string name="launcher_all_number_badge_summary">为所有应用程式启用数字标记</string>
     <string name="launcher_free_folder">自由资料夹</string>
     <string name="launcher_free_folder_summary">拖曳资料夹调整框嘅右下角，可以逐格自由改变大小，由 1×1 到差唔多成页。入面嘅图标会跟住手指郁</string>
+    <string name="launcher_folder_add_apps">一次过加应用程式入资料夹</string>
+    <string name="launcher_folder_add_apps_summary">喺打开咗嘅资料夹度显示加号掣。剔选应用程式再撳确认，就会全部搬入资料夹</string>
     <string name="launcher_home_rotation">主画面旋转</string>
     <string name="launcher_home_rotation_summary">开咗之后主画面会跟控制中心嘅自动旋转设定旋转</string>
     <string name="launcher_hyper_motion_title">HyperOS 风格动效</string>

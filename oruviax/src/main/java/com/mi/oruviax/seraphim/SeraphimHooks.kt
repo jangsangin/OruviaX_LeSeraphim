@@ -12,6 +12,7 @@ import com.mi.oruviax.seraphim.launcher.DockSearch
 import com.mi.oruviax.seraphim.launcher.LandscapeWallpaperHooker
 import com.mi.oruviax.seraphim.launcher.LauncherCategoryPageHooker
 import com.mi.oruviax.seraphim.launcher.LauncherDexResolver
+import com.mi.oruviax.seraphim.launcher.LauncherFolderAdd
 import com.mi.oruviax.seraphim.launcher.LauncherFreeFolder
 import com.mi.oruviax.seraphim.launcher.LauncherHomeRotation
 import com.mi.oruviax.seraphim.launcher.LauncherHyperMotionHooker
@@ -76,6 +77,7 @@ private fun SeraphimHost.launcher() {
     val upstream = runCatching { api.getRemotePreferences(LAUNCHER_GROUP).getBoolean(LIBRARY_KEY, false) }.getOrDefault(false)
     if (ownsLibrary(api) || !upstream) follow("App library") { LauncherCategoryPageHooker.follow(this) }
     follow("Free folder") { LauncherFreeFolder.follow(this) }
+    follow("Folder app picker") { LauncherFolderAdd.follow(this) }
     follow("Launcher number badges") { LauncherNumberBadgeHooker.followLauncher(this) }
     follow("Hyper motion") { LauncherHyperMotionHooker.follow(this) }
     feature("Search return animation") { LauncherSearchReturnAnimation.install(this) }

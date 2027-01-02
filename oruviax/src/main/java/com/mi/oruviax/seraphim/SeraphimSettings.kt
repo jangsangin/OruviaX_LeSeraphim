@@ -80,6 +80,7 @@ internal object SeraphimKeys {
     val HomeRotation = launcher("launcher_home_rotation")
     val Library = launcher("launcher_rightmost_categories")
     val FreeFolder = launcher("launcher_free_folder")
+    val FolderAdd = launcher("launcher_folder_add_apps")
     val AllNumberBadge = launcher("launcher_all_number_badge")
     // The parts of the HyperOS motion do nothing without the first switch, see LauncherHyperMotionHooker.
     val HyperMotion = launcher("launcher_hyper_motion")
@@ -104,7 +105,7 @@ internal object SeraphimKeys {
     /** Everything a backup may hold. A new key belongs here too. */
     val all: Map<String, SeraphimKey<*>> = listOf(
         ControlCentre, TileNames, StockTileSize, ShadeTheme, FolderTileSize, LockScreenActions, PageRail, RailIcons, Glass,
-        HomeRotation, Library, FreeFolder, AllNumberBadge, HyperMotion, HyperStack, HyperStackBlur, HyperDepth, HyperWindow,
+        HomeRotation, Library, FreeFolder, FolderAdd, AllNumberBadge, HyperMotion, HyperStack, HyperStackBlur, HyperDepth, HyperWindow,
         HyperStackAmount, HyperDepthScale, HyperSpeed, OledBlack, OledPackages, RefreshUnlock, Refresh165, SettingsAddon,
     ).plus(GlassSettings().toValues().map { (name, sample) -> SeraphimGlassValue(name, sample) }).associateBy { it.key }
 }
