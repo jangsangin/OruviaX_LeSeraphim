@@ -15,6 +15,9 @@ internal object FolderEmptySlots {
     private const val TAG = "FolderEmptySlots"
     private const val PREVIEWS = "com.android.launcher3.folder.big.BigFolderPreviewItemManager"
 
+    /** One for all folders, as stock does with the grey one. */
+    @Volatile private var blank: Bitmap? = null
+
     fun install(host: FeatureHost) {
         val previews = host.loader.loadClass(PREVIEWS)
         val holder = previews.slot("mHolderDrawable")
@@ -23,7 +26,9 @@ internal object FolderEmptySlots {
             val owner = call.thisObject ?: return@after
             val square = holder.get(owner) as? Drawable ?: return@after
             val bounds = square.bounds
-            val empty = Bitmap.createBitmap(maxOf(1, bounds.width()), maxOf(1, bounds.height()), Bitmap.Config.ARGB_8888)
+            val size = maxOf(1, bounds.width())
+            val empty = blank?.takeIf { it.width == size && !it.isRecycled }
+                ?: Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also { blank = it }
             holder.set(owner, (drawable.newInstance(empty) as Drawable).also { it.bounds = bounds })
         }
         HookLog.i(TAG, "Empty places in a folder's last cell stay empty")
