@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mi.oruviax.R
 import com.mi.oruviax.scopes.AppSettingsState
 import com.mi.oruviax.scopes.appSettingsStore
+import com.mi.oruviax.seraphim.SeraphimControlCentreRows
 import com.mi.oruviax.seraphim.SeraphimSystemUiRows
 import com.mi.oruviax.systemui.MonetSettings
 import com.mi.oruviax.ui.*
@@ -84,6 +85,7 @@ internal fun SystemUiContent(
                     }
                 }
                 if (id == ROOT) SeraphimSystemUiRows(kit, open)
+                if (id == "ControlCenter") SeraphimControlCentreRows(kit)
             }
         }
     }
