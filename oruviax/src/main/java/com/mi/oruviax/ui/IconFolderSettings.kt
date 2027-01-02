@@ -3,13 +3,10 @@ package com.mi.oruviax.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.mi.oruviax.R
-import com.mi.oruviax.launcher.LAUNCHER_PACKAGE
 import com.mi.oruviax.launcher.LauncherState
 import com.mi.oruviax.launcher.icons.IconOption
 import com.mi.oruviax.launcher.icons.IconValue
 import com.mi.oruviax.launcher.icons.desktopScale
-import com.mi.oruviax.seraphim.SeraphimKeys
-import com.mi.oruviax.seraphim.rememberSeraphimRows
 import kotlin.math.roundToInt
 
 private data class Control(val flag: IconOption, val title: Int, val summary: Int = 0)
@@ -19,6 +16,7 @@ private val touch = Control(IconOption.IndicatorTouch, R.string.launcher_block_f
 private val groups = linkedMapOf(
     R.string.custom_icon_size to listOf(
         Control(IconOption.Size, R.string.custom_desktop_icon_size, R.string.custom_desktop_icon_size_restart_summary),
+        Control(IconOption.FullPageApps, R.string.launcher_full_page_apps, R.string.launcher_full_page_summary),
     ),
     R.string.launcher_icon_interaction_group to listOf(
         Control(IconOption.FlatMenu, R.string.launcher_disable_icon_menu_title, R.string.launcher_disable_icon_menu_summary),
@@ -34,6 +32,7 @@ private val groups = linkedMapOf(
         Control(IconOption.Shadow, R.string.launcher_notification_dot_shadow, R.string.launcher_notification_dot_shadow_summary),
     ),
     R.string.launcher_group_folder to listOf(
+        Control(IconOption.FullPageFolders, R.string.launcher_full_page_folders, R.string.launcher_full_page_summary),
         Control(IconOption.Grid, R.string.custom_folder_layout, R.string.custom_folder_layout_restart_summary),
         Control(IconOption.FolderSize, R.string.launcher_folder_icon_size),
         Control(IconOption.ReturnHome, R.string.launcher_folder_return_home),
@@ -96,18 +95,10 @@ internal fun IconFolderSettings(kit: UiKit, state: LauncherState, update: Update
         }
     }
 
-    val fork = rememberSeraphimRows(kit, LAUNCHER_PACKAGE)
     groups.forEach { (title, controls) ->
-        val items = controls.mapTo(mutableListOf<Slot>(), ::row)
-        if (title == R.string.launcher_group_badges) items.add {
-            fork.Switch(SeraphimKeys.AllNumberBadge, R.string.launcher_all_number_badge, R.string.launcher_all_number_badge_summary)
-        }
-        if (title == R.string.launcher_group_folder) items.add {
-            fork.Switch(SeraphimKeys.FreeFolder, R.string.launcher_free_folder, R.string.launcher_free_folder_summary)
-        }
-        if (title == R.string.launcher_group_folder) items.add {
-            fork.Switch(SeraphimKeys.FolderAdd, R.string.launcher_folder_add_apps, R.string.launcher_folder_add_apps_summary)
-        }
+        val items = controls.filter { state.supportsFullPage ||
+            (it.flag != IconOption.FullPageApps && it.flag != IconOption.FullPageFolders) }
+            .mapTo(mutableListOf<Slot>(), ::row)
         if (title == R.string.launcher_group_folder) items.add {
             kit.FeatureSwitch(R.string.launcher_folder_dissolve, state.enabled,
                 enabled = ready && state.supportsDissolve) { if (ready && state.supportsDissolve) dissolve(it) }

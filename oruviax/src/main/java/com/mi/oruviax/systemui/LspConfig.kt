@@ -68,7 +68,6 @@ internal object LspConfig {
     const val KEY_PERMANENT_CLOCK_SECONDS = "systemui_permanent_clock_seconds"
     const val KEY_ROUND_NOTIFICATION_CLEAR_BUTTON = "systemui_round_notification_clear_button"
     const val KEY_SYSTEMUI_FORCE_NATIVE_CLIPBOARD_OVERLAY = "systemui_force_native_clipboard_overlay"
-    const val KEY_SYSTEMUI_FORCE_TONAL_SPOT = "systemui_force_tonal_spot"
     const val KEY_SYSTEMUI_HIDE_MOBILE_ROAMING_INDICATOR = "systemui_hide_mobile_roaming_indicator"
     const val KEY_SYSTEMUI_HIDE_NETWORK_ACTIVITY_INDICATOR = "systemui_hide_network_activity_indicator"
     const val KEY_SYSTEMUI_HIDE_QS_EDIT = "systemui_hide_qs_edit"
@@ -77,18 +76,12 @@ internal object LspConfig {
     const val KEY_SYSTEMUI_HIDE_QS_TOP_CARRIER = "systemui_hide_qs_top_carrier"
     const val KEY_SYSTEMUI_INTERNATIONAL_NETWORK_DISPLAY = "systemui_international_network_display"
     const val KEY_SYSTEMUI_INTERNATIONAL_NOTIFICATION_STYLE = "systemui_international_notification_style"
-    const val KEY_SYSTEMUI_MONET_COLOR_SPEC_MODE = "systemui_monet_color_spec_mode"
     const val KEY_SYSTEMUI_NATIVE_POWER_MENU = "systemui_native_power_menu"
-    const val SYSTEMUI_MONET_COLOR_SPEC_OFF = 0
-    const val SYSTEMUI_MONET_COLOR_SPEC_2025 = 1
-    const val SYSTEMUI_MONET_COLOR_SPEC_2021 = 2
 
     fun getNavigationHandleLengthDpXposed() = ImmersiveNavigationRules.normalizeLengthPreference(
         HookConfigSnapshot.int(KEY_NAVIGATION_HANDLE_LENGTH_DP, -1) ?: -1)
     fun getNavigationHandleOpacityXposed() = ImmersiveNavigationRules.normalizeOpacity(
         HookConfigSnapshot.int(KEY_NAVIGATION_HANDLE_OPACITY, -1) ?: -1)
-    fun getSystemUiMonetColorSpecModeXposed() = HookConfigSnapshot.int(KEY_SYSTEMUI_MONET_COLOR_SPEC_MODE, 0)
-        ?.takeIf { it in 0..2 } ?: SYSTEMUI_MONET_COLOR_SPEC_OFF
     fun isAospBackPanelEnabledXposed() = when (HookConfigSnapshot.int(BackGestureSettings.STYLE, -1)) {
         0 -> true
         1, 2 -> false
@@ -109,7 +102,6 @@ internal object LspConfig {
     fun isSmallWindowFeatureEnabledXposed(feature: SmallWindowFeature) = HookConfigSnapshot.boolean(feature.key, false) == true
     fun isStatusBarInteractionFeatureEnabledXposed(feature: StatusBarInteractionFeature) = HookConfigSnapshot.boolean(feature.key, false) == true
     fun isSystemUiForceNativeClipboardOverlayEnabledXposed() = HookConfigSnapshot.boolean(KEY_SYSTEMUI_FORCE_NATIVE_CLIPBOARD_OVERLAY, false) == true
-    fun isSystemUiForceTonalSpotEnabledXposed() = HookConfigSnapshot.boolean(KEY_SYSTEMUI_FORCE_TONAL_SPOT, false) == true
     fun isSystemUiHideMobileRoamingIndicatorEnabledXposed() = HookConfigSnapshot.boolean(KEY_SYSTEMUI_HIDE_MOBILE_ROAMING_INDICATOR, false) == true
     fun isSystemUiHideNetworkActivityIndicatorEnabledXposed() = HookConfigSnapshot.boolean(KEY_SYSTEMUI_HIDE_NETWORK_ACTIVITY_INDICATOR, false) == true
     fun isSystemUiHideQsEditEnabledXposed() = HookConfigSnapshot.boolean(KEY_SYSTEMUI_HIDE_QS_EDIT, false) == true

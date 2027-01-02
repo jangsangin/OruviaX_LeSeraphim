@@ -38,4 +38,7 @@
     <string name="launcher_notification_dot_shadow_summary">AOSP が通知ドットの下に描く影を復元する</string>
     <string name="launcher_unlimited_folder_input">フォルダの入力制限を解除</string>
     <string name="launcher_unlimited_folder_input_summary">フォルダ名の文字数制限を解除</string>
+    <string name="launcher_full_page_apps">アプリアイコンをページ全体まで拡大</string>
+    <string name="launcher_full_page_folders">フォルダをページ全体まで拡大</string>
+    <string name="launcher_full_page_summary">幅と高さを1マスずつ調整し、ページ全体まで広げられます。</string>
 </resources>

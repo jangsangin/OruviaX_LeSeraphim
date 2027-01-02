@@ -2,8 +2,6 @@
 <resources>
     <string name="launcher_all_number_badge">所有應用程式數字標記</string>
     <string name="launcher_all_number_badge_summary">為所有應用程式啟用數字標記</string>
-    <string name="launcher_free_folder">自由資料夾</string>
-    <string name="launcher_free_folder_summary">拖曳資料夾調整框嘅右下角，可以逐格自由改變大小，由 1×1 到差唔多成頁。入面嘅圖示會跟住手指郁</string>
     <string name="launcher_folder_add_apps">一次過加應用程式入資料夾</string>
     <string name="launcher_folder_add_apps_summary">喺打開咗嘅資料夾度顯示加號掣。喺應用程式抽屜揀好應用程式，就會一次過搬入資料夾</string>
     <string name="launcher_home_rotation">主畫面旋轉</string>
@@ -25,7 +23,7 @@
     <string name="launcher_hyper_window_summary">改變 App 視窗由圖示展開同返去圖示嘅動效。開咗 iOS 風格 App 轉場就唔會生效</string>
     <string name="launcher_hyper_speed">速度</string>
     <string name="seraphim_launcher_title">旋轉、資料庫與動效</string>
-    <string name="seraphim_launcher_summary">桌面旋轉、橫向應用程式資料庫、自由資料夾和 HyperOS 風格動效</string>
+    <string name="seraphim_launcher_summary">桌面旋轉、橫向應用程式資料庫、將應用程式加入資料夾和 HyperOS 風格動效</string>
     <string name="seraphim_library_title">支援橫向的應用程式資料庫</string>
     <string name="seraphim_library_summary">取代頁面設定中的應用程式資料庫。橫向也能開啟，關閉應用程式後回到資料庫。變更後請重新啟動桌面</string>
 </resources>

@@ -9,10 +9,13 @@ import com.highcapable.yukihookapi.hook.factory.preferences
 import com.mi.oruviax.access.MODULE_API
 import com.mi.oruviax.access.OruviaApplication
 import com.mi.oruviax.diagnostics.ConfigTools
+import com.mi.oruviax.launcher.icons.IconOption
 import com.mi.oruviax.launcher.icons.IconSettings
 import com.mi.oruviax.launcher.layout.LayoutSettings
 import com.mi.oruviax.launcher.motion.MotionSettings
 import com.mi.oruviax.launcher.recents.RecentSettings
+import com.mi.oruviax.seraphim.SERAPHIM_GROUP
+import com.mi.oruviax.seraphim.SeraphimKeys
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +40,7 @@ internal data class LauncherState(
     val layout: LayoutSettings = LayoutSettings(),
     val library: Boolean = false,
     val motion: MotionSettings = MotionSettings(),
+    val supportsFullPage: Boolean = true,
 ) {
     val editable get() = status == LauncherStatus.Ready || status == LauncherStatus.Saving
 }
@@ -60,6 +64,19 @@ internal fun launcherSettings(context: Context): LauncherController {
     }
 }
 
+/** The fork's free folder gave way to upstream's full page folders. Whoever had it on keeps it on, once. */
+private fun adoptFreeFolder(context: Context) {
+    val old = context.preferences(SERAPHIM_GROUP)
+    val key = SeraphimKeys.FreeFolder.key
+    if (!old.isWritable || !old.getBoolean(key, false)) return
+    val prefs = context.preferences(LAUNCHER_GROUP)
+    val option = IconOption.FullPageFolders.key
+    if (!prefs.getBoolean(option, false) && !prefs.edit().putBoolean(option, true).commit()) return
+    if (!old.edit().remove(key).commit()) return
+    ConfigTools.confirmed(context, LAUNCHER_GROUP, prefs.all(), force = true)
+    ConfigTools.confirmed(context, SERAPHIM_GROUP, old.all(), force = true)
+}
+
 private fun launcherPreferences(context: Context, requested: LauncherChange?): LauncherState =
     ConfigTools.locked {
         val version = try {
@@ -76,6 +93,7 @@ private fun launcherPreferences(context: Context, requested: LauncherChange?): L
             return@locked LauncherState(LauncherStatus.ScopeMissing)
         val prefs = context.preferences(LAUNCHER_GROUP)
         if (!prefs.isWritable) return@locked LauncherState(LauncherStatus.Unavailable)
+        if (major == 17) adoptFreeFolder(context)
         val values = prefs.all()
         if (!prefs.isWritable) return@locked LauncherState(LauncherStatus.Unavailable)
         val recent = RecentSettings.read(values)
@@ -83,7 +101,7 @@ private fun launcherPreferences(context: Context, requested: LauncherChange?): L
         val icons = IconSettings.read(values)
         val layout = LayoutSettings.read(values)
         val current = LauncherState(LauncherStatus.Ready, values[DISSOLVE_KEY] == true, recent, canDissolve,
-            icons, layout, values[LIBRARY_KEY] == true, MotionSettings.read(values))
+            icons, layout, values[LIBRARY_KEY] == true, MotionSettings.read(values), supportsFullPage = major == 17)
         if (requested == null) {
             ConfigTools.confirmed(context, LAUNCHER_GROUP, values)
             return@locked current

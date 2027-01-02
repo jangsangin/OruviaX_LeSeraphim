@@ -5,6 +5,8 @@ import kotlin.math.roundToInt
 
 internal enum class IconOption(val key: String) {
     Size("launcher_custom_icon_size"),
+    FullPageApps("launcher_full_page_apps"),
+    FullPageFolders("launcher_full_page_folders"),
     FlatMenu("launcher_disable_icon_menu"),
     Widgets("launcher_widgets_in_icon_menu"),
     LabelGap("launcher_icon_label_spacing_enabled"),

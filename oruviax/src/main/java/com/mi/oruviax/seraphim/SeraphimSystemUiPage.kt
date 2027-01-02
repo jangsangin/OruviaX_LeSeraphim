@@ -80,7 +80,7 @@ internal fun rememberSeraphimRows(kit: UiKit, host: String): SeraphimRows {
     return SeraphimRows(kit, state, store, host)
 }
 
-/** The features of this fork, above upstream's System UI categories. */
+/** The features of this fork, below upstream's System UI categories. */
 @Composable
 internal fun SeraphimSystemUiRows(kit: UiKit, open: (Page) -> Unit) {
     val rows = rememberSeraphimRows(kit, Hosts.Ui)

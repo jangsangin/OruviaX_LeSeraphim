@@ -1,12 +1,17 @@
 package com.mi.oruviax.launcher.icons
 
 import android.content.SharedPreferences
+import android.graphics.drawable.Drawable
 import android.util.Log
+import android.view.View
+import android.widget.TextView
 import com.mi.oruviax.diagnostics.DiagnosticData
 import com.mi.oruviax.diagnostics.FeatureProbe
 import com.mi.oruviax.launcher.LAUNCHER_GROUP
 import com.mi.oruviax.launcher.tryDeoptimize
 import com.mi.oruviax.launcher.tryLauncherAction
+import com.mi.oruviax.seraphim.SERAPHIM_GROUP
+import com.mi.oruviax.seraphim.SeraphimKeys
 import io.github.libxposed.api.XposedInterface
 import java.lang.reflect.Executable
 import java.lang.reflect.Field
@@ -23,9 +28,16 @@ internal const val OP_BUBBLE = HOME + "OplusBubbleTextView"
 internal const val ITEM = HOME + "model.data.ItemInfo"
 private const val TAG = "OruviaX-Icons"
 
-private class LiveIcons(private val file: SharedPreferences) : SharedPreferences.OnSharedPreferenceChangeListener {
-    @Volatile var value = IconSettings.read(file.all)
+private class LiveIcons(private val file: SharedPreferences, private val fork: SharedPreferences?) : SharedPreferences.OnSharedPreferenceChangeListener {
+    @Volatile var value = read()
         private set
+
+    /** Until the app is opened after the update, the free folder switch of older builds still counts. */
+    private fun read(): IconSettings {
+        val settings = IconSettings.read(file.all)
+        val free = runCatching { fork?.let { SeraphimKeys.FreeFolder.read(it.all) } }.getOrNull() == true
+        return if (free) settings.with(IconOption.FullPageFolders, true) else settings
+    }
 
     init {
         tryLauncherAction("observe icon preferences") { file.registerOnSharedPreferenceChangeListener(this) }
@@ -34,15 +46,38 @@ private class LiveIcons(private val file: SharedPreferences) : SharedPreferences
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences, key: String?) {
         if (key == null || key.startsWith("launcher_")) {
-            value = runCatching { IconSettings.read(file.all) }.getOrElse { IconSettings() }
+            value = runCatching { read() }.getOrElse { IconSettings() }
         }
     }
 }
 
 internal class IconHost(api: XposedInterface, loader: ClassLoader) : LauncherHost(api, loader) {
-    private val source = LiveIcons(api.getRemotePreferences(LAUNCHER_GROUP))
+    private val source = LiveIcons(api.getRemotePreferences(LAUNCHER_GROUP),
+        runCatching { api.getRemotePreferences(SERAPHIM_GROUP) }.getOrNull())
     val settings get() = source.value
     fun active(vararg options: IconOption) = options.any { settings[it] }
+
+    // LauncherHost deliberately binds each method only once. These two phases
+    // must share that one binding regardless of which options were installed.
+    private var measureIcon: ((TextView) -> Unit)? = null
+    private var finishBounds: ((View, Drawable) -> Unit)? = null
+
+    fun bindIconBounds(method: Method, before: ((TextView) -> Unit)? = null,
+                       after: ((View, Drawable) -> Unit)? = null) {
+        if (before != null) measureIcon = before
+        if (after != null) finishBounds = after
+        if (installed(method)) return
+        around(method) { call ->
+            val view = call.thisObject as TextView
+            measureIcon?.invoke(view)
+            val result = call.proceed()
+            val drawable = call.getArg(0) as? Drawable
+            if (drawable != null && finishBounds != null) tryLauncherAction("finish desktop icon bounds") {
+                finishBounds?.invoke(view, drawable)
+            }
+            result
+        }
+    }
 }
 
 internal open class LauncherHost(val api: XposedInterface, val loader: ClassLoader) {
@@ -54,6 +89,15 @@ internal open class LauncherHost(val api: XposedInterface, val loader: ClassLoad
 
     /** Told once about each binding that this version of the app does not allow. */
     protected open fun unavailable(action: String, failure: Throwable) = Unit
+
+    // The active mode and previous mode are adjacent fields of the same type.
+    // Check the complete manager contract before using any obfuscated predicate.
+    fun modeManager(): Class<*>? = type("com.android.launcher.mode.LauncherModeManager")
+        ?: sequenceOf("gr5", "as5", "mr5").mapNotNull(::type).singleOrNull { owner ->
+            owner.declaredFields.count { it.type.name == "com.android.launcher.mode.LauncherMode" } == 2 &&
+                owner.method("c")?.let { Modifier.isStatic(it.modifiers) && it.returnType == owner } == true &&
+                listOf("l", "m", "o").all { owner.method(it)?.returnType == Boolean::class.javaPrimitiveType }
+        }
 
     fun bind(action: String, block: () -> Unit) {
         runCatching(block).onFailure {
@@ -148,5 +192,6 @@ internal fun installIconOptions(api: XposedInterface, loader: ClassLoader) {
         feature("folder indicators", IconOption.Indicator) { installFolderIndicators() }
         feature("folder close", IconOption.ReturnHome) { installFolderReturn() }
         feature("folder names", IconOption.LongNames) { installFolderNames() }
+        feature("full page resize", IconOption.FullPageApps, IconOption.FullPageFolders) { installFullPageResize() }
     }
 }

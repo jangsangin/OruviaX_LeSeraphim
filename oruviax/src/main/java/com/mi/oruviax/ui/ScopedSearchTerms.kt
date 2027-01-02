@@ -141,7 +141,7 @@ internal val scopedSearchTerms: Map<Option, String> = mapOf(
     Option.LockTitle to "锁定小标题|固定收起|lock collapsed title",
     Option.SuperResolution to "解除画质超清增强温控限制|画质超清增强|视频超分|超分温控|video super resolution|thermal limit",
     Option.VideoColor to "解除视频色彩增强温控限制|视频色彩增强|视频超画|色彩温控|OSIE|video color enhancement|thermal limit",
-    Option.UnlockRefresh to "高刷|165hz|90hz|刷新率解锁|unlock refresh rate",
+    Option.UnlockRefresh to "주사율|高刷|165hz|144hz|90hz|刷新率解锁|unlock refresh rate",
     Option.FixedRefresh to "LTPO|LTPS|固定刷新率|禁止降频|固定高刷|fixed refresh",
     Option.AppInformation to "包名|应用版本|安装来源|SDK|安装时间|app info card",
     Option.AppOpen to "归档按钮|恢复打开|open app button",

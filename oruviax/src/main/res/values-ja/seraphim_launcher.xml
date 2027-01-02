@@ -2,8 +2,6 @@
 <resources>
     <string name="launcher_all_number_badge">すべてのアプリに数字バッジ</string>
     <string name="launcher_all_number_badge_summary">すべてのアプリに数字バッジを適用します</string>
-    <string name="launcher_free_folder">フリーフォルダ</string>
-    <string name="launcher_free_folder_summary">フォルダのサイズ変更枠の右下をドラッグして、1×1 からページのほぼ全体まで 1 マス単位で自由に変更します。中のアイコンも指に合わせて動きます</string>
     <string name="launcher_folder_add_apps">フォルダにアプリをまとめて追加</string>
     <string name="launcher_folder_add_apps_summary">開いたフォルダに追加ボタンを表示します。ドロワーで選んだアプリをまとめてフォルダに移動します</string>
     <string name="launcher_home_rotation">ホーム画面の回転</string>
@@ -25,7 +23,7 @@
     <string name="launcher_hyper_window_summary">アプリがアイコンから開き、戻る動きを変えます。iOS 風のアプリ切り替えがオンの間は適用されません</string>
     <string name="launcher_hyper_speed">速度</string>
     <string name="seraphim_launcher_title">回転、アプリライブラリ、動き</string>
-    <string name="seraphim_launcher_summary">ホーム画面の回転、横向きのアプリライブラリ、自由なフォルダー、HyperOS 風の動き</string>
+    <string name="seraphim_launcher_summary">ホーム画面の回転、横向きのアプリライブラリ、フォルダーへのアプリ追加、HyperOS 風の動き</string>
     <string name="seraphim_library_title">横向き対応アプリライブラリ</string>
     <string name="seraphim_library_summary">ページ画面のアプリライブラリの代わりに使います。横向きでも開き、アプリを閉じるとライブラリに戻ります。変更後にランチャーを再起動してください</string>
 </resources>

@@ -110,7 +110,7 @@ internal fun IconHost.installGrid(config: IconSettings, pending: ThreadLocal<Cel
             val view = host?.get(call.thisObject) as? ViewGroup ?: return@around call.proceed()
             val native = original[view] ?: return@around call.proceed()
             if (native == target) return@around call.proceed()
-            // C17 discards existing pages if their dimensions differ from the device profile.
+            // The launcher discards existing pages if their dimensions differ from the device profile.
             // Expose native counts just for that check. setupContentDimensions resets them before bind.
             val borrowed = ArrayList<View>()
             try {

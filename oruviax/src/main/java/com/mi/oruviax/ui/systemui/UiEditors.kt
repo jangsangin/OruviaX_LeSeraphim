@@ -18,7 +18,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
 import androidx.compose.material3.rememberSliderState
@@ -43,6 +45,7 @@ import com.mi.couiopen17.CouiOpen17ColorPicker
 import com.mi.oruviax.R
 import com.mi.oruviax.systemui.CarrierNameRules
 import com.mi.oruviax.systemui.FluidCloudMediaRules
+import com.mi.oruviax.systemui.MonetSettings
 import com.mi.oruviax.systemui.StatusBarLayoutRules
 import com.mi.oruviax.systemui.StatusBarLayoutSettings
 import com.mi.oruviax.ui.DialogSpec
@@ -100,7 +103,16 @@ internal fun UiEditor(item: UiItem, value: Any?, close: () -> Unit, save: (Any?)
                     }
                 }
             }
-            UiKind.Color -> {
+            UiKind.Color -> if (item.key == MonetSettings.SEED) {
+                val start = MonetSettings.opaqueSeed(initial as? Long)
+                val hex = rememberTextFieldState(start.rgbHex())
+                val draft = hex.text.takeIf { it.length == 6 }?.toString()?.toLongOrNull(16)?.let(MonetSettings::opaqueSeed)
+                kit.EditorDialog(item, close, save, { draft }, acceptEnabled = draft != null) { confirm ->
+                    kit.ColorControls(draft ?: start, rgb = { kit.SeedHex(hex, confirm) }) {
+                        hex.setTextAndPlaceCursorAtEnd(MonetSettings.opaqueSeed(it).rgbHex())
+                    }
+                }
+            } else {
                 var argb by rememberSaveable {
                     mutableStateOf((initial as? Number)?.toLong()?.and(0xffffffffL)?.takeUnless { it == 0L })
                 }
@@ -145,12 +157,13 @@ internal fun UiEditor(item: UiItem, value: Any?, close: () -> Unit, save: (Any?)
 @Composable
 private fun UiKit.EditorDialog(
     item: UiItem, close: () -> Unit, save: (Any?) -> Unit, read: () -> Any?,
+    acceptEnabled: Boolean = true,
     content: @Composable (confirm: () -> Unit) -> Unit,
 ) {
     // The owner removes this editor on save or cancel. Keep its window composed through the kit's exit.
     var finish by remember { mutableStateOf<(() -> Unit)?>(null) }
     val confirm: () -> Unit = {
-        if (finish == null) {
+        if (finish == null && acceptEnabled) {
             val draft = read()
             finish = { save(draft) }
         }
@@ -158,27 +171,49 @@ private fun UiKit.EditorDialog(
     Dialog(if (finish != null) null else DialogSpec(
         title = stringResource(item.title), accept = stringResource(R.string.confirm),
         cancel = stringResource(R.string.cancel), dismiss = { if (finish == null) finish = close },
-        confirm = confirm, content = { content(confirm) },
+        confirm = confirm, acceptEnabled = acceptEnabled, content = { content(confirm) },
     ), onDismissFinished = { finish?.invoke() })
+}
+
+@Composable
+private fun UiKit.SeedHex(text: TextFieldState, confirm: () -> Unit) {
+    val style = bodyMedium.copy(color = palette.foreground)
+    Row(Modifier.background(palette.foreground.copy(alpha = .06f), palette.shape)
+        .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        BasicText("#", style = style)
+        BasicTextField(state = text, modifier = Modifier.weight(1f).semantics { contentDescription = "#RRGGBB" },
+            inputTransformation = remember {
+                InputTransformation {
+                    val raw = asCharSequence().toString()
+                    val hex = raw.trim().removePrefix("#").uppercase()
+                    if (hex.length > 6 || hex.any { it !in '0'..'9' && it !in 'A'..'F' }) revertAllChanges()
+                    else if (raw != hex) replace(0, length, hex)
+                }
+            },
+            lineLimits = TextFieldLineLimits.SingleLine, textStyle = style, cursorBrush = SolidColor(palette.primary),
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
+            onKeyboardAction = { confirm() })
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun UiKit.ColorControls(argb: Long?, change: (Long?) -> Unit) {
+private fun UiKit.ColorControls(argb: Long?, rgb: (@Composable () -> Unit)? = null, change: (Long?) -> Unit) {
     val labels = listOf(stringResource(R.string.systemui_editor_hue),
         stringResource(R.string.systemui_editor_saturation), stringResource(R.string.systemui_editor_brightness),
-        stringResource(R.string.systemui_editor_alpha))
+        stringResource(R.string.systemui_editor_alpha)).take(if (rgb == null) 4 else 3)
     val preview = Color((argb ?: 0xffffffffL).toInt())
     val update = { color: Color -> change(color.toArgb().toLong() and 0xffffffffL) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(32.dp).background(preview, CircleShape))
-        AnimatedContent(targetState = argb, contentKey = { it == null }, label = "systemUiColorMode",
+        if (rgb != null) Box(Modifier.weight(1f).padding(horizontal = 10.dp)) { rgb() }
+        else AnimatedContent(targetState = argb, contentKey = { it == null }, label = "systemUiColorMode",
             modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
             transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }) { shown ->
             BasicText(shown?.let { "#%08X".format(it) } ?: stringResource(R.string.custom_system_default),
                 style = bodyMedium.copy(color = palette.foreground))
         }
-        BasicText(stringResource(R.string.feature_slider_reset),
+        BasicText(stringResource(if (rgb == null) R.string.feature_slider_reset else R.string.desk_reset_confirm),
             Modifier.clickable(role = Role.Button) { change(null) }.padding(vertical = 12.dp),
             style = bodyMedium.copy(color = palette.primary))
     }
@@ -186,15 +221,15 @@ private fun UiKit.ColorControls(argb: Long?, change: (Long?) -> Unit) {
         CouiOpen17ColorPicker(preview, update, labels)
     } else {
         // Preserve the chosen hue even while saturation or brightness is zero.
-        var channels by remember {
-            mutableStateOf(FloatArray(4).apply {
-                android.graphics.Color.colorToHSV(preview.toArgb(), this)
-                this[0] /= 360f
-                this[3] = preview.alpha
-            })
+        fun Color.channels() = FloatArray(4).apply {
+            android.graphics.Color.colorToHSV(this@channels.toArgb(), this)
+            this[0] /= 360f
+            this[3] = this@channels.alpha
         }
+        var channels by remember { mutableStateOf(preview.channels()) }
         LaunchedEffect(argb) {
-            if (argb == null) channels = floatArrayOf(0f, 0f, 1f, 1f)
+            val current = Color.hsv(channels[0] * 360f, channels[1], channels[2], channels[3])
+            if (argb == null || current.toArgb() != preview.toArgb()) channels = preview.channels()
         }
         labels.forEachIndexed { index, label ->
             BasicText(label, style = bodyMedium.copy(color = palette.secondary))

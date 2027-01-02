@@ -2,6 +2,7 @@ package com.mi.oruviax.systemui
 
 import android.content.Context
 import android.graphics.Point
+import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
@@ -40,8 +41,13 @@ internal object BackGestureHooker {
     private val feedback = ThreadLocal<View>()
     private val emitting = ThreadLocal<Boolean>()
     fun hook(loader: ClassLoader, state: BackGestureSettings.State? = null) {
-        if (state != null && !state.gestureHooks && !state.hapticHooks && !state.predictiveHooks) return
+        if (state != null && !state.gestureHooks && !state.hapticHooks && !state.predictiveHooks && !state.inAppFix) return
         val current = { state ?: BackGestureSettings.xposed() }
+        if (BackGestureRules.supportsInAppFix(Build.VERSION.SDK_INT)) {
+            SystemUiHookActivation.installReversible(
+                "$TAG:inAppProgress", setOf(BackGestureSettings.IN_APP_FIX), { current().inAppFix },
+            ) { installInAppProgress(loader) }
+        }
         val motion = MotionRouting(loader, current)
         val oldAosp = HotReloadLifecycle.hasRestoredState(AospBackPanelHooker.visualStateKey(loader))
         // In old builds the AOSP indicator installed first on these two shared host methods.
@@ -76,6 +82,48 @@ internal object BackGestureHooker {
             canDeactivate = motion::canDetach,
         ) { haptics(loader) { state?.hapticHooks ?: BackGestureSettings.usesAospHapticsXposed() } }
         BackGesturePrediction.register(loader, current)
+    }
+
+    private fun installInAppProgress(loader: ClassLoader) {
+        val controller = loader.loadClass("com.android.wm.shell.back.BackAnimationController")
+        val info = loader.loadClass("android.window.BackNavigationInfo")
+        val tracker = loader.loadClass("android.window.BackTouchTracker")
+        val received = controller.getDeclaredMethod("onBackNavigationInfoReceived", info, tracker)
+        val start = controller.getDeclaredMethod("startBackNavigation", tracker)
+        val edge = field(tracker, "mSwipeEdge")
+        val currentInfo = field(controller, "mBackNavigationInfo")
+        val allowed = controller.getDeclaredMethod("isAppProgressGenerationAllowed").apply { isAccessible = true }
+        val type = info.getDeclaredMethod("getType")
+        val animated = info.getDeclaredMethod("isAnimationCallback")
+        val remote = info.getDeclaredMethod("isPrepareRemoteAnimation")
+        val disable = info.getDeclaredMethod("disableAppProgressGenerationAllowed")
+        require(received.returnType == Void.TYPE && disable.returnType == Void.TYPE &&
+            edge.type == Integer.TYPE && allowed.returnType == java.lang.Boolean.TYPE)
+
+        // ColorOS intercepts edge touches before DecorView can generate progress. Transfer
+        // just this callback gesture to Shell before it decides who will send progress.
+        ModernHookRegistry.installFast("$TAG:inAppProgress", received) { chain ->
+            val owner = chain.thisObject
+            val navigation = chain.args[0]
+            val touch = chain.args[1]
+            if (owner != null && navigation != null && touch != null) {
+                try {
+                    if (currentInfo.get(owner) === navigation && BackGestureRules.needsShellProgress(
+                            type.invoke(navigation) as Int, edge.getInt(touch),
+                            animated.invoke(navigation) as Boolean, remote.invoke(navigation) as Boolean,
+                            allowed.invoke(owner) as Boolean,
+                        )) {
+                        disable.invoke(navigation)
+                    }
+                } catch (failure: Exception) {
+                    HookLog.w(TAG, "Unable to transfer in-app back progress to Shell", failure)
+                }
+            }
+            chain.proceed()
+        }
+        // The private receiver can be inlined into its caller.
+        runCatching { ModernHookRuntime.requireModule().deoptimize(start) }
+            .onFailure { HookLog.w(TAG, "Back navigation deoptimization unavailable", it) }
     }
 
     private fun isFinishTarget(target: Executable): Boolean =

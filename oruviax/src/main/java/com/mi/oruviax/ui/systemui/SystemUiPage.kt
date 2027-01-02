@@ -22,6 +22,7 @@ import com.mi.oruviax.R
 import com.mi.oruviax.scopes.AppSettingsState
 import com.mi.oruviax.scopes.appSettingsStore
 import com.mi.oruviax.seraphim.SeraphimSystemUiRows
+import com.mi.oruviax.systemui.MonetSettings
 import com.mi.oruviax.ui.*
 import com.mi.oruviax.ui.navigation.Page
 import kotlinx.coroutines.delay
@@ -66,9 +67,8 @@ internal fun SystemUiContent(
     }, bottom = {}) { padding ->
         kit.PageColumn(padding) {
             Column(Modifier.testTag(if (id == ROOT) "featurePreview-SystemUi" else "systemUi-$id")) {
-                if (id == ROOT) SeraphimSystemUiRows(kit, open)
                 for (group in groups) {
-                    val rows = group.rows.filterNot { Build.VERSION.SDK_INT < 37 && it.item.key.startsWith("systemui_aosp_charging_") }
+                    val rows = group.rows.filter { it.item.supportsSdk(Build.VERSION.SDK_INT) }
                     if (rows.isEmpty()) continue
                     key(group.title, rows.first().item.key) {
                         val card: Slot = {
@@ -83,6 +83,7 @@ internal fun SystemUiContent(
                         if (group.conditional) ExpandableBody(group.visible, card) else card()
                     }
                 }
+                if (id == ROOT) SeraphimSystemUiRows(kit, open)
             }
         }
     }
@@ -148,6 +149,10 @@ private fun RowContent(kit: UiKit, item: UiItem, state: AppSettingsState, native
         else item.summary.takeIf { it != 0 }?.let { stringResource(it) }
     val title = if (item.titleArg != null) stringResource(item.title, item.titleArg) else stringResource(item.title)
     val tag = Modifier.testTag("systemUiItem-$key")
+    if (key == MonetSettings.SEED) {
+        MonetSeedPicker(kit, tag, title, state.systemUi, enabled, edit, save)
+        return
+    }
     when (item.kind) {
         UiKind.Link -> kit.Item(title, tag, summary = summary, enabled = enabled, onClick = navigate, trailing = { kit.Chevron() })
         UiKind.Toggle -> kit.SwitchItem(title, value == true, summary, enabled, save)

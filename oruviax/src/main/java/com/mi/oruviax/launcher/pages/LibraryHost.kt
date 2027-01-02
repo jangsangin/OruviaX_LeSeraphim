@@ -59,14 +59,13 @@ internal class LibraryHost(
     @Volatile var enabled = false
         private set
     private val unavailable = java.util.WeakHashMap<Activity, Boolean>()
-    private val mode = type(LAUNCH + "mode.LauncherModeManager") ?: type("gr5")?.takeIf {
-        it.method("c")?.returnType == it && it.method("m")?.returnType == BOOL && it.method("o")?.returnType == BOOL
-    } ?: symbols.owner("change but idp is null")
+    private val knownMode = modeManager()
+    private val mode = knownMode ?: symbols.owner("change but idp is null")
     private val getMode = mode.declaredMethods.single {
         Modifier.isStatic(it.modifiers) && it.parameterCount == 0 && it.returnType == mode
     }.apply { isAccessible = true }
     private fun predicate(name: String, short: String, value: String) = mode.method(name)
-        ?: if (mode.name == "gr5") mode.entry(short) else symbols.mode(mode, value)
+        ?: if (knownMode != null) mode.entry(short) else symbols.mode(mode, value)
     private val drawer = predicate("isInDrawerMode", "l", "Drawer")
     private val standard = predicate("isStandardMode", "o", "Standard")
     val state = states.entry("getState")

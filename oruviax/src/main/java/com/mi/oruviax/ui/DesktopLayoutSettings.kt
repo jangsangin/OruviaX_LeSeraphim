@@ -9,11 +9,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.mi.oruviax.R
 import com.mi.oruviax.launcher.LauncherState
-import com.mi.oruviax.launcher.LAUNCHER_PACKAGE
 import com.mi.oruviax.launcher.layout.DockCorners
 import com.mi.oruviax.launcher.layout.SearchProvider
-import com.mi.oruviax.seraphim.SeraphimKeys
-import com.mi.oruviax.seraphim.rememberSeraphimRows
 
 internal val desktopLayoutSearch = listOf(
     R.string.desktop_category_layout, R.string.feature_launcher_layout_unlock_title,
@@ -41,10 +38,8 @@ internal fun DesktopLayoutSettings(kit: UiKit, state: LauncherState, update: Upd
     val config = state.layout
     val grid = config.grid
     val resources = LocalResources.current
-    val fork = rememberSeraphimRows(kit, LAUNCHER_PACKAGE)
     kit.Group(stringResource(R.string.feature_group_layout), listOf<Slot>(
         { LayoutUnlockRow(kit) },
-        { fork.Switch(SeraphimKeys.HomeRotation, R.string.launcher_home_rotation, R.string.launcher_home_rotation_summary) },
         {
             kit.SwitchWithSlider(R.string.launcher_custom_grid_title, grid.enabled, ready,
                 change = { on -> update { it.copy(grid = it.grid.copy(enabled = on)) } }) {

@@ -2,8 +2,6 @@
 <resources>
     <string name="launcher_all_number_badge">Числовые значки для всех приложений</string>
     <string name="launcher_all_number_badge_summary">Показывать числовые значки у всех приложений</string>
-    <string name="launcher_free_folder">Свободная папка</string>
-    <string name="launcher_free_folder_summary">Потяните за правый нижний угол рамки папки, чтобы задать любой размер с шагом в одну ячейку: от 1×1 почти до всей страницы. Значки внутри движутся вслед за пальцем</string>
     <string name="launcher_folder_add_apps">Добавить несколько приложений в папку</string>
     <string name="launcher_folder_add_apps_summary">В открытой папке появится кнопка с плюсом. Выберите приложения в меню приложений, и все они переместятся в папку</string>
     <string name="launcher_home_rotation">Поворот главного экрана</string>
@@ -25,7 +23,7 @@
     <string name="launcher_hyper_window_summary">Меняет движение окон из значков и обратно. Не действует, пока включены переходы в стиле iOS</string>
     <string name="launcher_hyper_speed">Скорость</string>
     <string name="seraphim_launcher_title">Поворот, библиотека и анимация</string>
-    <string name="seraphim_launcher_summary">Поворот главного экрана, библиотека в альбомной ориентации, свободные папки и анимация в стиле HyperOS</string>
+    <string name="seraphim_launcher_summary">Поворот главного экрана, библиотека в альбомной ориентации, добавление приложений в папки и анимация в стиле HyperOS</string>
     <string name="seraphim_library_title">Библиотека приложений с альбомной ориентацией</string>
     <string name="seraphim_library_summary">Заменяет библиотеку приложений на экране страниц. Работает и в альбомной ориентации, а закрытое приложение возвращается в библиотеку. После изменения перезапустите лаунчер</string>
 </resources>

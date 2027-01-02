@@ -3,10 +3,27 @@ package com.mi.oruviax.ui.systemui
 import com.mi.oruviax.diagnostics.ConfigCodec
 import com.mi.oruviax.scopes.APP_GROUP
 import com.mi.oruviax.scopes.Hosts
+import com.mi.oruviax.systemui.BackGestureSettings
 import org.junit.Assert.*
 import org.junit.Test
 
 class UiCatalogTest {
+    @Test fun inAppProgressIsAnIndependentSystemUiToggleOnAndroid17() {
+        val key = BackGestureSettings.IN_APP_FIX
+        val toggle = UiCatalog.fields.getValue(key)
+        assertEquals(false, toggle.default)
+        assertEquals(setOf(Hosts.Ui), toggle.needs)
+        assertFalse(toggle.supportsSdk(36))
+        assertTrue(toggle.supportsSdk(37))
+        assertFalse(toggle.supportsSdk(38))
+        assertEquals(mapOf(key to true), systemUiEdits(toggle, true))
+        for (style in 0..1) {
+            val rows = UiCatalog.sections.getValue("BackGesture")
+                .rows(mapOf(BackGestureSettings.PREDICTIVE to style)).flatMap { it.items }
+            assertEquals(toggle, rows.single { it.key == key })
+        }
+    }
+
     @Test fun expandingSettingsPreservesCardSlotsAndNestedBranches() {
         val toggles = UiCatalog.fields.filterValues { it.kind == UiKind.Toggle }.mapValues { true }
         for (section in UiCatalog.sections.values) {
@@ -33,7 +50,7 @@ class UiCatalogTest {
         assertEquals(12, catalog.values.count { it.parent == ROOT })
         val items = catalog.values.flatMap { it.allItems }.filterNot { it.kind == UiKind.Link || it.kind == UiKind.Reset }
         assertEquals(items.size, UiCatalog.fields.size)
-        assertEquals(171, items.size)
+        assertEquals(174, items.size)
         items.forEach { assertTrue(it.key, it.valid(it.default)) }
         for (section in catalog.values) {
             if (section.id != ROOT) assertNotNull(section.parent, catalog[section.parent])

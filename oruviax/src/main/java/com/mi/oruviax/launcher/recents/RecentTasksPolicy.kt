@@ -29,12 +29,12 @@ internal fun recentStubGate(owner: Class<*>, arrayType: Class<*>): Method? =
             it.parameterTypes.contentEquals(arrayOf(arrayType))
     }
 
-internal fun recentFocusGates(owner: Class<*>, modern: Boolean): List<Method> {
+internal fun recentFocusGates(owner: Class<*>, alias: String? = null): List<Method> {
     val bool = java.lang.Boolean.TYPE
-    val name = if (modern) "f1" else "isSupportAutoFocusToNextPageInOverviewState"
+    val name = alias ?: "isSupportAutoFocusToNextPageInOverviewState"
     return owner.declaredMethods.filter {
         it.name == name && Modifier.isStatic(it.modifiers) && it.returnType == bool &&
-            ((!modern && it.parameterCount == 0) || it.parameterTypes.contentEquals(arrayOf(bool)))
+            ((alias == null && it.parameterCount == 0) || it.parameterTypes.contentEquals(arrayOf(bool)))
     }
 }
 

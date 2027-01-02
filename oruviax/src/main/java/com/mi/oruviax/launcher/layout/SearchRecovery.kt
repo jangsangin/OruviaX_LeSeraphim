@@ -18,19 +18,20 @@ private data class Form(val foldedDevice: Boolean, val tablet: Boolean) {
  * layout callbacks; rebind once after two matching measurements, not once per callback. */
 internal fun LayoutHost.installSearchRecovery(search: SearchBinding) {
     val features = type("com.android.common.util.AppFeatureUtils")
-    val fold = features?.method("isFoldScreen") ?: if (search.direct) type("zy")?.method("O0") else null
-    val tablet = features?.method("isTablet") ?: if (search.direct) type("zy")?.method("B1") else null
+    val names = search.profile
+    val device = names?.let { type(it.features) }
+    val fold = features?.method("isFoldScreen") ?: names?.let { device?.method(it.fold) }
+    val tablet = features?.method("isTablet") ?: names?.let { device?.method(it.tablet) }
     val form by lazy { Form(fold?.invoke(null) == true, tablet?.invoke(null) == true) }
     fun active() = search.active && settings.repair && form.relevant && search.instance() != null
-    val named = search.legacy || search.direct
-    val layout = checkNotNull(if (named) search.base.method(if (search.legacy) "n" else "k", search.home)
+    val layout = checkNotNull(if (search.named) search.base.method(if (search.legacy) "n" else search.alias("k", "e"), search.home)
         else search.base.shaped(BOOL, search.home, static = true))
-    val manager = type(LAUNCH + "mode.LauncherModeManager") ?: if (search.direct) require("gr5")
-        else symbols.owner("change but idp is null")
+    val knownMode = modeManager()
+    val manager = knownMode ?: symbols.owner("change but idp is null")
     val getMode = manager.declaredMethods.single { it.returnType == manager && it.parameterCount == 0 &&
         java.lang.reflect.Modifier.isStatic(it.modifiers) }.apply { isAccessible = true }
     fun mode(named: String, alias: String, id: String) = manager.method(named) ?:
-        if (search.direct) checkNotNull(manager.method(alias)) else symbols.mode(manager, id)
+        if (knownMode != null) checkNotNull(manager.method(alias)) else symbols.mode(manager, id)
     val standard = mode("isStandardMode", "o", "Standard")
     val drawer = mode("isInDrawerMode", "l", "Drawer")
     val root = search.launcher.getMethod("getDragLayer")
@@ -44,15 +45,15 @@ internal fun LayoutHost.installSearchRecovery(search: SearchBinding) {
     val reference = if (search.legacy) null else search.base.declaredFields.single { it.type == container }.apply { isAccessible = true }
     val getter = if (search.legacy) search.selected.method("l") else null
     val reset = if (search.legacy) search.selected.method("p", container) else null
-    val size = if (named) search.selected.method(if (search.legacy) "d" else "b", Context::class.java)
+    val size = if (search.named) search.selected.method(if (search.legacy) "d" else search.alias("b", "i"), Context::class.java)
         else search.selected.shaped(INT, Context::class.java)
     val resize = if (search.legacy) search.manager.method("v", search.home) else null
-    val nativeWidth = if (search.direct) search.manager.method("h", search.home, INT) else null
+    val nativeWidth = if (names != null) search.manager.method(search.alias("h", "a"), search.home, INT) else null
     val screen = type("com.android.common.util.ScreenUtils")
     val folding = screen?.method("isChangingFoldState")
     val mismatched = listOf("isDragLayerUsingLargeScreenSize", "isDragLayerUsingSmallScreenSize")
         .mapNotNull { screen?.method(it, search.home) }
-    val inline = if (search.google && search.direct) type("sp9")?.method("w", search.home) else null
+    val inline = if (search.google && names != null) type(names.screen)?.method("w", search.home) else null
     val resumed = search.launcher.method("isResumed") ?: search.launcher.method("hasBeenResumed")
     var owner = WeakReference<Activity>(null)
     var settled: Geometry? = null
@@ -161,8 +162,8 @@ internal fun LayoutHost.installSearchRecovery(search: SearchBinding) {
             runCatching { it.packageManager.getApplicationInfo(GOOGLE, 0).enabled }.getOrDefault(false)
         } == true
     }
-    if (search.direct && search.google) {
-        type("tl3")?.method("j", search.home)?.takeIf { it.returnType == BOOL }?.let { predicate ->
+    if (names != null && search.google) {
+        type(names.engine)?.method(search.alias("j", "c"), search.home)?.takeIf { it.returnType == BOOL }?.let { predicate ->
             around(predicate) { call ->
                 if (call.proceed() == true) return@around true
                 val screen = call.getArg(0) as? Activity ?: return@around false

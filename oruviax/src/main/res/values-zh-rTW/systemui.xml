@@ -16,6 +16,8 @@
     <string name="su_back_gesture_indicator_group">返回指示器</string>
     <string name="su_back_gesture_left">左側區域</string>
     <string name="su_back_gesture_predictive_style">預測返回樣式</string>
+    <string name="su_back_gesture_in_app_fix">修復應用程式內的預測返回</string>
+    <string name="su_back_gesture_in_app_fix_summary">修復自 ColorOS 17.0.1 以來部分應用程式內的預測返回失效問題</string>
     <string name="su_back_gesture_release">增強放手震感</string>
     <string name="su_back_gesture_release_summary">確認返回時增加一次放手震動</string>
     <string name="su_back_gesture_right">右側區域</string>
@@ -72,8 +74,8 @@
     <string name="su_feature_fluid_cloud_title">流體雲</string>
     <string name="su_feature_force_native_clipboard_overlay_summary">強制啟用左下角原生剪貼簿</string>
     <string name="su_feature_force_native_clipboard_overlay_title">原生剪貼簿</string>
-    <string name="su_feature_force_tonal_spot_summary">使用 Tonal Spot 配色，降低系統介面背景的飽和度</string>
-    <string name="su_feature_force_tonal_spot_title">Tonal Spot 動態取色修正</string>
+    <string name="su_feature_monet_palette_summary">指定 SystemUI 產生動態配色時使用的調色盤</string>
+    <string name="su_feature_monet_palette_title">強制設定莫奈調色盤</string>
     <string name="su_feature_group_beautify">狀態列</string>
     <string name="su_feature_group_control_center">控制中心</string>
     <string name="su_feature_group_dynamic_color">莫奈動態取色</string>
@@ -121,7 +123,7 @@
     <string name="su_feature_native_notify_icon_title">原生通知圖示</string>
     <string name="su_feature_native_power_menu_summary">使用原生樣式的關機選單</string>
     <string name="su_feature_native_power_menu_title">原生關機選單</string>
-    <string name="su_feature_navigation_handle_auto_hide_summary">閒置時淡化小橫條，觸碰後恢復</string>
+    <string name="su_feature_navigation_handle_auto_hide_summary">閒置時小橫條淡出至完全隱藏，觸碰時淡入</string>
     <string name="su_feature_navigation_handle_auto_hide_title">小橫條自動隱藏</string>
     <string name="su_feature_navigation_handle_length_label">小橫條長度</string>
     <string name="su_feature_navigation_handle_length_title">自訂小橫條</string>
@@ -138,7 +140,7 @@
     <string name="su_feature_status_bar_remove_to_top_whitelist_summary">讓更多應用程式支援返回頂端，需要重新啟動系統</string>
     <string name="su_feature_status_bar_remove_to_top_whitelist_title">移除返回頂部白名單</string>
     <string name="su_feature_system_ui_control_center_entry_summary">磁貼圓角、滑桿百分比與按鈕顯示</string>
-    <string name="su_feature_system_ui_dynamic_color_entry_summary">取色規範與 Tonal Spot 配色</string>
+    <string name="su_feature_system_ui_dynamic_color_entry_summary">取色規範與調色盤</string>
     <string name="su_feature_system_ui_native_entry_summary">通知、電源選單、音量面板與充電回饋</string>
     <string name="su_feature_system_ui_navigation_bar_entry_summary">沉浸式橫條與小橫條自訂</string>
     <string name="su_feature_system_ui_notification_center_entry_summary">通知樣式、清除按鈕與隱藏通知</string>
@@ -177,8 +179,12 @@
     <string name="su_keyguard_shuffle_pin_title">隨機排列數字密碼鍵盤</string>
     <string name="su_keyguard_swipe_pin_summary">滑過數字鍵輸入密碼，重複輸入同一數字時需滑出按鍵後再滑入</string>
     <string name="su_keyguard_swipe_pin_title">滑動輸入鎖定畫面數字密碼（實驗性）</string>
+    <string name="su_monet_custom_seed_title">自訂系統莫奈取色</string>
+    <string name="su_monet_seed_color">自訂顏色</string>
+    <string name="su_monet_seed_presets">預設顏色</string>
     <string name="su_monet_spec_2021">SPEC_2021</string>
     <string name="su_monet_spec_2025">SPEC_2025</string>
+    <string name="su_monet_spec_2026">SPEC_2026</string>
     <string name="su_native_live_update_summary">以原生即時通知膠囊取代流體雲</string>
     <string name="su_native_live_update_title">原生即時通知膠囊</string>
     <string name="su_nav_geometry_bottom">底部邊距</string>

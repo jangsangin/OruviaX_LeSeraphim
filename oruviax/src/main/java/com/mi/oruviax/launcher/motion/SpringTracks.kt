@@ -212,7 +212,7 @@ internal class SpringTracks(private val host: MotionHost) {
             optimizeCaller(method)
         }
         bind("in-place launch") {
-            val action = type("kk2")?.takeIf { direct && it.declaredFields.any { field -> field.type == base } }
+            val action = names?.let { type(it.reverse) }?.takeIf { it.declaredFields.any { field -> field.type == base } }
                 ?: symbols.owner("reverseToOpen, curRectF: ")
             val owner = action.unique(base)
             val run = action.getDeclaredMethod("run")

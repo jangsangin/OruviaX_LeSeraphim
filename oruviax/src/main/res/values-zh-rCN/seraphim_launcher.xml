@@ -2,8 +2,6 @@
 <resources>
     <string name="launcher_all_number_badge">所有应用数字角标</string>
     <string name="launcher_all_number_badge_summary">为所有应用启用数字角标</string>
-    <string name="launcher_free_folder">自由文件夹</string>
-    <string name="launcher_free_folder_summary">拖动文件夹调整框的右下角，可逐格自由改变大小，从 1×1 到几乎整页。里面的图标会跟随手指移动</string>
     <string name="launcher_folder_add_apps">批量添加应用到文件夹</string>
     <string name="launcher_folder_add_apps_summary">在打开的文件夹中显示加号按钮。在应用抽屉中选择应用，即可一次全部移入文件夹</string>
     <string name="launcher_home_rotation">主屏幕旋转</string>
@@ -25,7 +23,7 @@
     <string name="launcher_hyper_window_summary">更改应用窗口从图标展开和返回图标的动效。启用 iOS 风格应用转场时不生效</string>
     <string name="launcher_hyper_speed">速度</string>
     <string name="seraphim_launcher_title">旋转、资源库与动效</string>
-    <string name="seraphim_launcher_summary">桌面旋转、横屏应用资源库、自由文件夹和 HyperOS 风格动效</string>
+    <string name="seraphim_launcher_summary">桌面旋转、横屏应用资源库、向文件夹添加应用和 HyperOS 风格动效</string>
     <string name="seraphim_library_title">支持横屏的应用资源库</string>
     <string name="seraphim_library_summary">代替页面设置中的应用资源库。横屏也能打开，关闭应用后回到资源库。更改后请重启桌面</string>
 </resources>

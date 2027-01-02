@@ -141,9 +141,9 @@ internal fun RecentPanelHooks.installMemory(panel: Class<*>, settings: () -> Rec
         }
     }
     // These callers can inline the singleton lookup, including both direct flag reads.
-    val overview = runCatching {
-        panel.classLoader!!.loadClass("xp7").getDeclaredMethod("setOverviewStateEnabled", booleanType)
-    }.getOrNull()
+    val overview = panel.classLoader!!.overviewTypes().firstNotNullOfOrNull {
+        runCatching { it.getDeclaredMethod("setOverviewStateEnabled", booleanType) }.getOrNull()
+    }
     val readers = panel.declaredMethods.filter {
         it.name == "getIsMem" || it.parameterTypes.contentEquals(arrayOf(booleanType)) &&
             it.returnType == Void.TYPE && !it.name.startsWith("set")

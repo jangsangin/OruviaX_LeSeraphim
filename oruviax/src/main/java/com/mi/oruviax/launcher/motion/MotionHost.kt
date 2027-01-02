@@ -55,8 +55,16 @@ internal class MotionHost(
     val kind = spring.unique(animationType)
     val current = spring.field("mStartRectF", "mStartRect", "startRectF", "d")?.takeIf { it.type == RectF::class.java }
     val target = spring.field("mTargetRectF", "mTargetRect", "targetRectF", "e")?.takeIf { it.type == RectF::class.java }
-    val direct = spring.name == "vk2" && spring.field("v0") == kind &&
-        spring.method("E")?.returnType == VOID && spring.method("H")?.returnType == VOID
+    internal enum class SpringNames(val spring: String, val params: String, val reverse: String, val icon: String, val dispatch: String) {
+        V3("vk2", "n79", "kk2", "rp4", "nvb"),
+        V4("ck2", "g99", "tj2", "up4", "m7c"),
+        V5("pk2", "r99", "fk2", "dq4", "bua"),
+    }
+    val names = SpringNames.entries.singleOrNull { it.spring == spring.name }?.takeIf {
+        spring.field("v0") == kind &&
+            spring.method("E")?.returnType == VOID && spring.method("H")?.returnType == VOID
+    }
+    val direct get() = names != null
     @Volatile var config = MotionSettings.read(prefs.all)
         private set
     val enabled get() = config.enabled && ValueAnimator.areAnimatorsEnabled()

@@ -79,6 +79,7 @@ internal object SeraphimKeys {
 
     val HomeRotation = launcher("launcher_home_rotation")
     val Library = launcher("launcher_rightmost_categories")
+    /** Only read to carry it over: upstream's IconOption.FullPageFolders does this now, see adoptFreeFolder. */
     val FreeFolder = launcher("launcher_free_folder")
     val FolderAdd = launcher("launcher_folder_add_apps")
     val AllNumberBadge = launcher("launcher_all_number_badge")

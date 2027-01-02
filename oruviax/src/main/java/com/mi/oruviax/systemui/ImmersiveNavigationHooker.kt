@@ -1,5 +1,6 @@
 package com.mi.oruviax.systemui
 
+import android.animation.ValueAnimator
 import android.content.res.AssetManager
 import android.content.res.ColorStateList
 import android.content.res.Resources
@@ -9,7 +10,10 @@ import android.graphics.Paint
 import android.util.SparseArray
 import android.util.TypedValue
 import android.view.View
+import android.view.animation.AnimationUtils
+import android.view.inspector.WindowInspector
 import com.mi.oruviax.systemui.compat.HookConfigSnapshot
+import com.mi.oruviax.systemui.compat.HotReloadLifecycle
 import com.mi.oruviax.systemui.compat.ModernHookRegistry
 import io.github.libxposed.api.XposedInterface
 import java.lang.reflect.Executable
@@ -36,8 +40,9 @@ internal object ImmersiveNavigationHooker {
     }
     private val dimensionMethods = setOf("getDimension", "getDimensionPixelSize", "getDimensionPixelOffset")
     private val colorMethods = setOf("getColor", "getColorStateList")
+    private const val OPLUS_HANDLE = "com.oplus.systemui.navigationbar.gesture.sidegesture.OplusNavigationHandle"
     private val handleClasses = listOf(
-        "com.oplus.systemui.navigationbar.gesture.sidegesture.OplusNavigationHandle",
+        OPLUS_HANDLE,
         "com.android.systemui.navigationbar.gestural.NavigationHandle",
     )
 
@@ -53,9 +58,20 @@ internal object ImmersiveNavigationHooker {
         }
         SystemUiHookActivation.installReversible("navigation:booleans", setOf(immersive),
             LspConfig::isImmersiveNavigationEnabledXposed, ::isLegacyResourceTarget) { installHooks("bool") }
+        val handle by lazy {
+            runCatching { IdleHandle(HostClassLookup.load(OPLUS_HANDLE, loader)) }
+                .onFailure { HookLog.w("ImmersiveNavigation", "Using native handle color transitions", it) }
+                .getOrNull()
+        }
+        // Older hosts expose only the two faded colors. On newer hosts the handle caches
+        // those resources at construction, so read its live idle state instead.
         SystemUiHookActivation.installReversible("navigation:colors", setOf(autoHide),
-            LspConfig::isNavigationHandleAutoHideEnabledXposed, ::isLegacyResourceTarget) {
+            { LspConfig.isNavigationHandleAutoHideEnabledXposed() && handle == null }, ::isLegacyResourceTarget) {
             installHooks("color")
+        }
+        SystemUiHookActivation.installReversible("navigation:fade", setOf(autoHide),
+            enabled = { LspConfig.isNavigationHandleAutoHideEnabledXposed() && handle != null }) { late ->
+            handle?.install(late)
         }
         SystemUiHookActivation.installReversible("navigation:opacity",
             setOf(dimensions, LspConfig.KEY_NAVIGATION_HANDLE_OPACITY),
@@ -91,34 +107,74 @@ internal object ImmersiveNavigationHooker {
         ) { installHooks("color", migrateServerHooks = true) }
     }
 
+    private class HandlePaint(type: Class<*>) {
+        private val paintField = type.getDeclaredField("mPaint").apply {
+            require(this.type == Paint::class.java)
+            isAccessible = true
+        }
+        private val draw = type.getDeclaredMethod("onDraw", Canvas::class.java)
+
+        fun install(key: String, enabled: () -> Boolean, alpha: (View, Int) -> Int) {
+            ModernHookRegistry.installFast(
+                key = "navigation-handle:$key:${draw.toGenericString()}",
+                executable = draw,
+                hooker = XposedInterface.Hooker { chain ->
+                    val view = chain.thisObject as? View ?: return@Hooker chain.proceed()
+                    if (!enabled() || !gestureNavigation(view.resources)) return@Hooker chain.proceed()
+                    val paint = paintField.get(view) as? Paint ?: return@Hooker chain.proceed()
+                    paint.drawHandle({ alpha(view, it) }) { chain.proceed() }
+                },
+            )
+        }
+    }
+
+    private class IdleHandle(private val type: Class<*>) {
+        private val renderer = HandlePaint(type)
+        private val idle = type.getDeclaredField("mLastFadedColorState").apply {
+            require(this.type == Boolean::class.javaPrimitiveType)
+            isAccessible = true
+        }
+        private val pressing = type.fields.firstOrNull {
+            it.name == "longPressAnimProgress" && it.type == Float::class.javaPrimitiveType
+        }
+        private val split = type.fields.firstOrNull {
+            it.name == "isInSplitScreenMode" && it.type == Boolean::class.javaPrimitiveType
+        }
+        private val splitColor = type.declaredMethods.firstOrNull {
+            it.name == "isSplitScreenSetColor" && it.parameterCount == 0 && it.returnType == Boolean::class.javaPrimitiveType
+        }?.apply { isAccessible = true }
+
+        fun install(late: Boolean) {
+            val fades = WeakHashMap<View, NavigationHandleFade>()
+            renderer.install("fade", LspConfig::isNavigationHandleAutoHideEnabledXposed) { view, alpha ->
+                val hide = idle.getBoolean(view) && (pressing?.getFloat(view) ?: 0f) <= 0f &&
+                    !(split?.getBoolean(view) == true && view.isAttachedToWindow && splitColor?.invoke(view) == true)
+                val fade = fades.getOrPut(view) { NavigationHandleFade() }
+                val scale = if (ValueAnimator.areAnimatorsEnabled()) ValueAnimator.getDurationScale() else 0f
+                val result = fade.alpha(hide, alpha, AnimationUtils.currentAnimationTimeMillis(), scale)
+                if (fade.running) view.postInvalidateOnAnimation()
+                result
+            }
+            HotReloadLifecycle.register("navigation:fade:views", detach = {
+                fades.keys.forEach { it.postInvalidateOnAnimation() }
+                fades.clear()
+            })
+            // A stationary handle may not get another draw until the next touch.
+            if (late || HotReloadLifecycle.isStaging) HotReloadLifecycle.afterCommit {
+                WindowInspector.getGlobalWindowViews().forEach { root ->
+                    val id = root.resources.getIdentifier("home_handle", "id", "com.android.systemui")
+                    if (id != 0) root.findViewById<View>(id)?.takeIf(type::isInstance)?.postInvalidateOnAnimation()
+                }
+            }
+        }
+    }
+
     private fun installOpacityHooks(classLoader: ClassLoader) {
         for (className in handleClasses) {
             runCatching {
-                val handleClass = HostClassLookup.load(className, false, classLoader)
-                val paintField = handleClass.getDeclaredField("mPaint").apply { isAccessible = true }
-                val drawMethod = handleClass.getDeclaredMethod("onDraw", Canvas::class.java)
-                ModernHookRegistry.installFast(
-                    key = "navigation-handle:opacity:${drawMethod.toGenericString()}",
-                    executable = drawMethod,
-                    hooker = XposedInterface.Hooker { chain ->
-                        if (!LspConfig.isNavigationHandleCustomLengthEnabledXposed()) return@Hooker chain.proceed()
-                        val opacity = LspConfig.getNavigationHandleOpacityXposed()
-                        if (opacity == ImmersiveNavigationRules.SYSTEM_DEFAULT) return@Hooker chain.proceed()
-                        val view = chain.thisObject as? View ?: return@Hooker chain.proceed()
-                        if (!gestureNavigation(view.resources)) return@Hooker chain.proceed()
-                        val paint = paintField.get(view) as? Paint ?: return@Hooker chain.proceed()
-                        val originalAlpha = paint.alpha
-                        val alpha = ImmersiveNavigationRules.handleAlpha(originalAlpha, opacity)
-                        if (alpha == originalAlpha) return@Hooker chain.proceed()
-                        paint.alpha = alpha
-                        try {
-                            chain.proceed()
-                        } finally {
-                            // Restore the paint after drawing to preserve system colors and fading.
-                            paint.alpha = originalAlpha
-                        }
-                    },
-                )
+                HandlePaint(HostClassLookup.load(className, classLoader)).install(
+                    "opacity", LspConfig::isNavigationHandleCustomLengthEnabledXposed,
+                ) { _, alpha -> ImmersiveNavigationRules.handleAlpha(alpha, LspConfig.getNavigationHandleOpacityXposed()) }
             }.onFailure { HookLog.w("ImmersiveNavigation", "Handle opacity hook unavailable: $className", it) }
         }
     }

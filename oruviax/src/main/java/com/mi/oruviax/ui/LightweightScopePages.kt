@@ -13,10 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -31,6 +29,7 @@ import com.mi.oruviax.scopes.Hosts
 import com.mi.oruviax.scopes.InstallerRoutingPolicy
 import com.mi.oruviax.scopes.Option
 import com.mi.oruviax.scopes.appSettingsStore
+import com.mi.oruviax.scopes.unavailable
 import com.mi.oruviax.ui.navigation.Page
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -288,12 +287,26 @@ internal fun PackageInstallerContent(
     ))
 }
 
-/** The gestures are separate switches here, and the system's own choice of assistant follows them. */
+/** The layout is upstream's: one switch for the international assistant. Its parts can still be chosen one by one below it. */
 @Composable
-internal fun AssistantContent(kit: UiKit, groups: List<Section>, section: @Composable (Section) -> Unit) {
+internal fun AssistantContent(
+    kit: UiKit, state: AppSettingsState, store: AppSettingsStore, rows: List<Setting>, control: @Composable (Setting) -> Unit,
+) {
     val context = LocalContext.current
-    groups.forEach { section(it) }
+    val parts = rows.filter { it.key != Option.AssistantOkGoogle }
+    val native = listOf(Option.AssistantNativePower, Option.AssistantNativeCircle)
+    val enabled = native.any(state.options::on)
+    val editable = native.all(state::editable)
     kit.Group(null, listOf<Slot>({
+        kit.ExpandableRow(enabled, header = {
+            kit.FeatureSwitch(R.string.feature_assistant_native_combined_title, enabled,
+                if (state.loaded && !editable) state.unavailable(context, native.first { !state.editable(it) }) else null,
+                editable) { on -> native.forEach { store.change(it, if (on) 1 else 0) } }
+        }, body = {
+            kit.JoinedRows(parts.filter { it.key != Option.AssistantPowerChord || state.options.on(Option.AssistantNativePower) }
+                .map<Setting, Slot> { row -> { control(row) } })
+        })
+    }, {
         SearchAnchor(R.string.feature_assistant_default_settings_title) {
             kit.Item(
                 title = stringResource(R.string.feature_assistant_default_settings_title),
@@ -302,7 +315,7 @@ internal fun AssistantContent(kit: UiKit, groups: List<Section>, section: @Compo
                 trailing = { kit.Chevron() },
             )
         }
-    }))
+    }, { control(rows.first { it.key == Option.AssistantOkGoogle }) }))
 }
 
 internal fun openDefaultAssistantSettings(context: Context) {

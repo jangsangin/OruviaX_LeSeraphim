@@ -2,6 +2,8 @@ package com.mi.oruviax.ui.systemui
 
 import com.mi.oruviax.R
 import com.mi.oruviax.scopes.Hosts
+import com.mi.oruviax.systemui.BackGestureRules
+import com.mi.oruviax.systemui.BackGestureSettings
 
 internal const val HIDE_EMERGENCY = "keyguard_hide_password_emergency"
 internal const val KEEP_TOUCH = "keyguard_emergency_keep_touch"
@@ -20,6 +22,11 @@ internal data class UiItem(
     val entries: List<Pair<String, Int>> = emptyList(), val separator: String = ",", val resetKeys: List<String> = emptyList(),
     val parentTitle: Int? = null,
 ) {
+    fun supportsSdk(sdk: Int): Boolean = when {
+        key == BackGestureSettings.IN_APP_FIX -> BackGestureRules.supportsInAppFix(sdk)
+        key.startsWith("systemui_aosp_charging_") -> sdk >= 37
+        else -> true
+    }
     fun granted(packages: Set<String>): Boolean = when (key) {
         CLOUD_BROWSER -> needs.any { it in packages }
         "systemui_permanent_clock_seconds", "systemui_clock_lock_seconds" -> Hosts.Ui in packages

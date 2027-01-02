@@ -20,6 +20,7 @@ import com.mi.oruviax.scopes.SideKeyConfig
 import com.mi.oruviax.scopes.gameSkins
 import com.mi.oruviax.seraphim.SERAPHIM_GROUP
 import com.mi.oruviax.seraphim.SeraphimKeys
+import com.mi.oruviax.systemui.MonetSettings
 import java.security.MessageDigest
 
 internal typealias ConfigValues = Map<String, Any>
@@ -81,6 +82,10 @@ internal object ConfigValuesPolicy {
     fun capture(group: String, raw: Map<String, *>): ConfigValues = buildMap {
         require(group in configGroups)
         for ((key, stored) in raw) {
+            if (group == APP_GROUP && key == MonetSettings.PALETTE && stored is Boolean) {
+                put(key, MonetSettings.legacyPalette(stored))
+                continue
+            }
             // ONextBox saved these two choices as strings. Normalize only known values,
             // so an old selection can be backed up without accepting arbitrary packages.
             val value = if (group == APP_GROUP && stored is String) when (key) {

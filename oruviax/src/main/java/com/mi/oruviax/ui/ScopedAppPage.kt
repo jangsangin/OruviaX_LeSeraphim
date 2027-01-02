@@ -21,6 +21,7 @@ import com.mi.oruviax.scopes.unavailable
 import com.mi.oruviax.scopes.internationalEntries
 import com.mi.oruviax.scopes.labChildren
 import com.mi.oruviax.seraphim.SeraphimRefreshRows
+import com.mi.oruviax.seraphim.SeraphimRefreshUnlock
 import com.mi.oruviax.seraphim.changeFixedRefresh
 import com.mi.oruviax.ui.navigation.Page
 import com.mi.oruviax.ui.systemui.SystemUiSearch
@@ -416,6 +417,11 @@ internal fun ScopedAppContent(
             MonitorEntry(kit)
             return
         }
+        // This fork's own unlock works in its place, see SeraphimRefreshUnlock.
+        if (key == Option.UnlockRefresh) {
+            SeraphimRefreshUnlock(kit)
+            return
+        }
         val editable = state.editable(key)
         val old = key == Option.PermissionAlways && state.options.on(Option.PermissionOld)
         val message = when {
@@ -504,18 +510,18 @@ internal fun ScopedAppContent(
             Column(Modifier.testTag("featurePreview-${feature.name}")) {
                 if (feature == ONextBoxFeature.Wallet) walletArtwork()
                 if (feature == ONextBoxFeature.Settings && category == null) {
-                    SeraphimRefreshRows(kit)
                     kit.Group(null, settingsCategories.map<SettingsCategory, Slot> { entry -> {
                         kit.Item(stringResource(entry.title), Modifier.testTag("settings-${entry.page.name}"),
                             summary = stringResource(entry.summary), onClick = { open(entry.page) },
                             trailing = { kit.Chevron() })
                     } })
+                    SeraphimRefreshRows(kit)
                 } else if (feature == ONextBoxFeature.Esim) {
                     EsimContent(kit, open) { page.forEach { section(it) } }
                 } else if (feature == ONextBoxFeature.PackageInstaller) {
                     PackageInstallerContent(kit, page.first().items.first(), open) { control(it) }
                 } else if (feature == ONextBoxFeature.Assistant) {
-                    AssistantContent(kit, page) { section(it) }
+                    AssistantContent(kit, state, store, page.first().items.toList()) { control(it) }
                 } else page.forEach { section(it) }
             }
         }

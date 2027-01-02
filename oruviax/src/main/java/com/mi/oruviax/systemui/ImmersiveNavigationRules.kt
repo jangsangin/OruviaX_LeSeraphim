@@ -29,11 +29,8 @@ internal object ImmersiveNavigationRules {
         autoHideEnabled: Boolean,
     ): Int? {
         if (!autoHideEnabled || !gestureNavigation || !isFadedHandleColor(resourcePackage, name)) return null
-        return when (name) {
-            "navigation_bar_home_handle_dark_color_faded" -> 0x1affffff
-            "navigation_bar_home_handle_light_color_faded" -> 0x1a000000
-            else -> null
-        }
+        // Keep the theme's RGB for hosts that interpolate color as well as alpha.
+        return if (name == "navigation_bar_home_handle_dark_color_faded") 0x00000000 else 0x00ffffff
     }
 
     fun isDimension(resourcePackage: String, name: String): Boolean =

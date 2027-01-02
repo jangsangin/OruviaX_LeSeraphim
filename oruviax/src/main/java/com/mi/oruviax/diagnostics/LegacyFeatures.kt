@@ -1,5 +1,6 @@
 package com.mi.oruviax.diagnostics
 
+import com.mi.oruviax.launcher.icons.IconOption
 import com.mi.oruviax.scopes.AppMarketCleanupRules
 import com.mi.oruviax.scopes.InstallerConfig
 import com.mi.oruviax.scopes.LEGACY_SETTINGS_ENTRY
@@ -16,6 +17,7 @@ internal object LegacyFeatures {
 
     internal val aliases = mapOf(
         "athena_c17_vpn_protection_enabled" to listOf(Option.AthenaSwipeUp.key),
+        "launcher_free_folder" to listOf(IconOption.FullPageFolders.key),
         "installer_remove_ads" to listOf(Option.AppDetailRemoveAds.key),
         "installer_selected_package" to listOf(InstallerConfig.KEY_PACKAGE),
         "installer_intercept_uninstall" to listOf(InstallerConfig.KEY_UNINSTALL),

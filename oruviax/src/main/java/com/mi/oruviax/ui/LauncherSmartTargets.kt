@@ -83,6 +83,9 @@ internal val launcherSmartTargets: List<SmartTarget> = buildList {
         row(R.string.custom_desktop_icon_size,
             "桌面图标大小|应用图标尺寸|图标缩放|放大图标|缩小图标|图标太大|桌面图标怎么变小|resize icons|app icon size|bigger icons|smaller icons|scale home screen icons",
             R.string.custom_desktop_icon_size_restart_summary)
+        row(R.string.launcher_full_page_apps,
+            "扩展应用图标|桌面大图标|拉伸图标|整页图标|full page app icons|stretch app icons",
+            R.string.launcher_full_page_summary)
         row(R.string.custom_icon_size,
             "图标大小调节|图标大小百分比|图标缩放比例|图标尺寸微调|icon scale|icon size slider|icon size percentage",
             parent = R.string.custom_desktop_icon_size)
@@ -116,6 +119,9 @@ internal val launcherSmartTargets: List<SmartTarget> = buildList {
         row(R.string.launcher_notification_dot_shadow,
             "角标阴影|通知投影|消息红点阴影|未读圆点阴影|原生通知圆点|AOSP角标|badge shadow|notification badge shadow|dot drop shadow|AOSP notification dots",
             R.string.launcher_notification_dot_shadow_summary)
+        row(R.string.launcher_full_page_folders,
+            "扩展文件夹|桌面大文件夹|拉伸文件夹|整页文件夹|full page folders|stretch folders",
+            R.string.launcher_full_page_summary)
         row(R.string.custom_folder_layout,
             "文件夹网格|文件夹排列|文件夹行列|文件夹一页放更多应用|文件夹展开几行几列|folder grid|folder layout|folder dimensions|more icons in folders|expanded folder grid",
             R.string.custom_folder_layout_restart_summary)

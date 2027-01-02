@@ -36,12 +36,15 @@ internal object LauncherHomePredictionHooker {
             resolve(loader.loadClass("com.android.quickstep.LauncherBackAnimationController"), motion, null)
         }.getOrNull()?.let { return it }
 
-        // 17.6.3 and 17.6.4 rename the animator and its callback independently.
+        // The animator and its callback move independently between launcher builds.
         // Follow the controller's typed field before opening a DEX session.
         runCatching {
             val controller = loader.loadClass("com.android.quickstep.d")
             check(controller.getDeclaredMethod("p", motion).returnType == Void.TYPE)
-            val animator = controller.getDeclaredField("Z").type
+            val animator = controller.declaredFields.single { member ->
+                member.name in setOf("Z", "Y") && member.type.declaredFields.count { it.type == motion } == 1 &&
+                    member.type.declaredMethods.any { it.name == "d" && it.parameterTypes.singleOrNull() == Float::class.javaPrimitiveType }
+            }.type
             val update = animator.getDeclaredMethod("d", Float::class.javaPrimitiveType)
             check(update.returnType == Void.TYPE && animator.declaredFields.count { it.type == motion } == 1)
             resolve(controller, motion, update)
@@ -80,7 +83,11 @@ internal object LauncherHomePredictionHooker {
         val (type, inlined, update, animator, motion, start, callback) = playback(loader)
         val event = if (inlined) motion else loader.loadClass("android.window.BackEvent")
         fun field(owner: Class<*>, name: String) = owner.getDeclaredField(name).apply { isAccessible = true }
-        fun controllerField(old: String, current: String) = field(type, if (inlined) current else old)
+        // The same-named RectF fields can represent different animation frames.
+        // Choose one complete layout from the verified animator reference.
+        val shifted = inlined && type.declaredFields.any { it.name == "Y" && it.type == animator }
+        fun controllerField(old: String, current: String, next: String) =
+            field(type, if (!inlined) old else if (shifted) next else current)
         val callbackOwner = callback.declaredFields.single {
             !java.lang.reflect.Modifier.isStatic(it.modifiers) && (it.type == type || it.type == Any::class.java)
         }.apply { isAccessible = true }
@@ -88,15 +95,15 @@ internal object LauncherHomePredictionHooker {
             .apply { isAccessible = true } else null
         val motionField = if (inlined) animator.declaredFields.single { it.type == motion }
             .apply { isAccessible = true } else null
-        val bounds = controllerField("c", "r")
-        val initialTouch = controllerField("z", "F")
-        val current = controllerField("s", "y")
-        val crop = controllerField("o", "u")
-        val session = controllerField("q", "w")
+        val bounds = controllerField("c", "r", "q")
+        val initialTouch = controllerField("z", "F", "E")
+        val current = controllerField("s", "y", "x")
+        val crop = controllerField("o", "u", "t")
+        val session = controllerField("q", "w", "v")
         val sessionProgress = field(session.type, "d")
-        val initialRadius = controllerField("y", "E")
-        val currentRadius = controllerField("d0", "j0")
-        val launcherReference = controllerField("w", "C")
+        val initialRadius = controllerField("y", "E", "D")
+        val currentRadius = controllerField("d0", "j0", "i0")
+        val launcherReference = controllerField("w", "C", "B")
         val endRadius = type.getDeclaredMethod(if (inlined) "k" else "v").apply { isAccessible = true }
         val transform = type.declaredMethods.single { it.returnType == Void.TYPE &&
             it.parameterTypes.contentEquals(arrayOf(RectF::class.java, java.lang.Float.TYPE, Rect::class.java,
