@@ -109,6 +109,7 @@ internal fun SettingsAddonPage.seraphimLauncher() {
     flag(Keys.HomeRotation, R.string.launcher_home_rotation, R.string.launcher_home_rotation_summary)
     flag(Keys.Library, R.string.seraphim_library_title, R.string.seraphim_library_summary)
     flag(Keys.FolderAdd, R.string.launcher_folder_add_apps, R.string.launcher_folder_add_apps_summary)
+    flag(Keys.FolderDelete, R.string.launcher_folder_delete, R.string.launcher_folder_delete_summary)
     flag(Keys.AllNumberBadge, R.string.launcher_all_number_badge, R.string.launcher_all_number_badge_summary)
     section(R.string.launcher_hyper_motion_title)
     flag(Keys.HyperMotion, R.string.launcher_hyper_motion_enable, R.string.launcher_hyper_motion_summary)
