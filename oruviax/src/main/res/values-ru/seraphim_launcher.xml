@@ -5,7 +5,7 @@
     <string name="launcher_free_folder">Свободная папка</string>
     <string name="launcher_free_folder_summary">Потяните за правый нижний угол рамки папки, чтобы задать любой размер с шагом в одну ячейку: от 1×1 почти до всей страницы. Значки внутри движутся вслед за пальцем</string>
     <string name="launcher_folder_add_apps">Добавить несколько приложений в папку</string>
-    <string name="launcher_folder_add_apps_summary">В открытой папке появится кнопка с плюсом. Отметьте приложения и нажмите «Подтвердить», чтобы переместить их все в папку</string>
+    <string name="launcher_folder_add_apps_summary">В открытой папке появится кнопка с плюсом. Выберите приложения в меню приложений, и все они переместятся в папку</string>
     <string name="launcher_home_rotation">Поворот главного экрана</string>
     <string name="launcher_home_rotation_summary">Главный экран поворачивается по настройке автоповорота в Пункте управления</string>
     <string name="launcher_hyper_motion_title">Анимации в стиле HyperOS</string>

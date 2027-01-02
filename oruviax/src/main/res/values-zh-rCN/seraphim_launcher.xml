@@ -5,7 +5,7 @@
     <string name="launcher_free_folder">自由文件夹</string>
     <string name="launcher_free_folder_summary">拖动文件夹调整框的右下角，可逐格自由改变大小，从 1×1 到几乎整页。里面的图标会跟随手指移动</string>
     <string name="launcher_folder_add_apps">批量添加应用到文件夹</string>
-    <string name="launcher_folder_add_apps_summary">在打开的文件夹中显示加号按钮。勾选应用并点按确认，即可全部移入文件夹</string>
+    <string name="launcher_folder_add_apps_summary">在打开的文件夹中显示加号按钮。在应用抽屉中选择应用，即可一次全部移入文件夹</string>
     <string name="launcher_home_rotation">主屏幕旋转</string>
     <string name="launcher_home_rotation_summary">开启后主屏幕跟随控制中心的自动旋转设置旋转</string>
     <string name="launcher_hyper_motion_title">HyperOS 风格动效</string>

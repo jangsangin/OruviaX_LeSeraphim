@@ -1,5 +1,6 @@
 package com.mi.oruviax.seraphim.launcher
 
+import android.animation.Animator
 import android.app.Dialog
 import android.content.ComponentName
 import android.content.Context
@@ -25,17 +26,21 @@ import com.mi.oruviax.seraphim.HookLog
 import com.mi.oruviax.seraphim.SeraphimHost
 import com.mi.oruviax.seraphim.SeraphimKeys
 import com.mi.oruviax.seraphim.launcher.FolderPickRules.Entry
+import java.lang.reflect.Proxy
 import java.text.Collator
 import java.util.WeakHashMap
 
 /**
- * A plus button in the title row of an open folder. It lists the apps that are not in the folder yet, and moves all
- * ticked ones into it at once. The panel, its rows, check boxes, buttons and texts are the launcher's own; the
- * icons move through the same steps as a stock drop of several icons, without the drag.
+ * A plus button in the title row of an open folder. It opens the app drawer in the drawer's own selection mode and
+ * moves all chosen apps into the folder at once. A launcher without a drawer gets a list made of the launcher's own
+ * panel, rows, check boxes and texts. The icons move through the same steps as a stock drop of several icons,
+ * without the drag.
  */
 internal object LauncherFolderAdd {
     private const val TAG = "LauncherFolderAdd"
     private const val FOLDER = "com.android.launcher3.folder.OplusFolder"
+    private const val DRAWER = "com.android.launcher3.allapps.OplusLauncherAllAppsContainerView"
+    private const val DRAWER_ADAPTER = "com.android.launcher3.allapps.LauncherAllAppsGridAdapter"
     private const val LAYOUTS = "com.android.launcher.layout."
     private const val APP = 0
     private const val APP_WITH_SHORTCUTS = 225
@@ -50,9 +55,13 @@ internal object LauncherFolderAdd {
 
     private val buttons = WeakHashMap<View, Plus>()
     private var open: Dialog? = null
+    private var choosing: DrawerChoice? = null
 
-    fun follow(app: SeraphimHost) = app.group("Folder app picker", SeraphimKeys.FolderAdd, idle = { open == null }) {
+    fun follow(app: SeraphimHost) = app.group("Folder app picker", SeraphimKeys.FolderAdd,
+        idle = { open == null && choosing == null }) {
         own {
+            choosing?.let { choice -> runCatching { choice.leave() }.onFailure { HookLog.w(TAG, "Selection not closed", it) } }
+            choosing = null
             buttons.values.toList().forEach(Plus::remove)
             buttons.clear()
         }
@@ -65,6 +74,11 @@ internal object LauncherFolderAdd {
             val view = call.thisObject as? ViewGroup ?: return@before
             // The folder of hidden apps is a subclass with rules of its own.
             if (view.javaClass == folder) buttons.getOrPut(view) { Plus(view) }.opening()
+        }
+        // Every way out of the selection mode ends here: cancel, back, home, and our own move.
+        around(loader.loadClass(DRAWER_ADAPTER).getDeclaredMethod("clearSelectedViews", Boolean::class.javaPrimitiveType)) { chain ->
+            val choice = choosing?.takeIf { it.isIn(chain.thisObject) }
+            chain.proceed().also { if (choice != null) choice.ended() }
         }
     }
 
@@ -96,7 +110,7 @@ internal object LauncherFolderAdd {
             button.isForceDarkAllowed = false
             button.contentDescription = title()
             button.setOnClickListener {
-                runCatching { showPicker(folder, title()) }.onFailure { HookLog.w(TAG, "App list unavailable", it) }
+                runCatching { choose(folder, title()) }.onFailure { HookLog.w(TAG, "App list unavailable", it) }
             }
             // The same constraints as the stock button at the end of this row.
             val stock = settings.layoutParams
@@ -118,9 +132,7 @@ internal object LauncherFolderAdd {
         /** Only on the plain home screen: while pages are edited, icons may already be picked up there. */
         fun opening() {
             usable = runCatching {
-                val state = HostReflect.callMethod(HostReflect.callMethod(launcherOf(folder), "getStateManager"), "getState")
-                val states = HostReflect.findClass("com.android.launcher3.LauncherState", folder.javaClass.classLoader)
-                state === states.getField("NORMAL").get(null)
+                inState(launcherOf(folder), "NORMAL")
             }.onFailure { HookLog.w(TAG, "Launcher state unavailable", it) }.getOrDefault(false)
             button.contentDescription = title()
             sync()
@@ -163,6 +175,36 @@ internal object LauncherFolderAdd {
             button.removeOnAttachStateChangeListener(this)
             (button.parent as? ViewGroup)?.removeView(button)
         }
+    }
+
+    // ── The launcher's states ──
+
+    private fun state(launcher: Any, name: String): Any =
+        HostReflect.findClass("com.android.launcher3.LauncherState", launcher.javaClass.classLoader).getField(name).get(null)!!
+
+    private fun inState(launcher: Any, name: String) =
+        HostReflect.callMethod(HostReflect.callMethod(launcher, "getStateManager"), "getState") === state(launcher, name)
+
+    /** [arrived] runs when the transition is over, also when something else interrupted it. */
+    private fun goTo(launcher: Context, name: String, arrived: () -> Unit) {
+        var waiting = true
+        // Stock passes null for the animation when there was nothing to animate, which a Kotlin listener refuses.
+        val type = Animator.AnimatorListener::class.java
+        val listener = Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { self, method, args ->
+            when (method.name) {
+                "onAnimationEnd" -> {
+                    if (waiting) launcher.mainExecutor.execute(arrived)
+                    waiting = false
+                    null
+                }
+                "equals" -> self === args?.firstOrNull()
+                "hashCode" -> System.identityHashCode(self)
+                "toString" -> TAG
+                else -> null
+            }
+        }
+        HostReflect.callMethod(HostReflect.callMethod(launcher, "getStateManager"), "goToState",
+            state(launcher, name), true, 0L, listener)
     }
 
     // ── What can be added ──
@@ -213,9 +255,9 @@ internal object LauncherFolderAdd {
     /** The launcher also keeps views without an item among the icons; their tags are of other types. */
     private fun type(info: Any) = runCatching { HostReflect.getIntField(info, "itemType") }.getOrDefault(-1)
 
-    // ── The list ──
+    // ── Choosing ──
 
-    private fun showPicker(folder: ViewGroup, title: String) {
+    private fun choose(folder: ViewGroup, title: String) {
         if (open?.isShowing == true) return
         val launcher = launcherOf(folder)
         if (layoutLocked(launcher)) {
@@ -223,6 +265,122 @@ internal object LauncherFolderAdd {
             return
         }
         val target = checkNotNull(HostReflect.callMethod(folder, "getInfo"))
+        val drawer = HostReflect.callMethod(launcher, "getAppsView") as? ViewGroup
+        // Without the drawer as a part of this launcher mode its store stays empty.
+        val apps = drawer?.let { HostReflect.callMethod(HostReflect.callMethod(it, "getAppsStore"), "getApps") } as? Array<*>
+        if (drawer?.javaClass?.name == DRAWER && !apps.isNullOrEmpty()) {
+            choosing = DrawerChoice(launcher, drawer, folder, target, title).also { choice ->
+                runCatching { choice.start() }.onFailure {
+                    choosing = null
+                    throw it
+                }
+            }
+        } else showPicker(launcher, folder, target, title)
+    }
+
+    /** The drawer's own selection mode, with the folder as the place where the chosen apps go. Main thread only. */
+    private class DrawerChoice(
+        private val launcher: Context, private val drawer: ViewGroup, private val folder: ViewGroup,
+        private val target: Any, private val title: String,
+    ) {
+        private var adapter: Any? = null
+        private var bar: View? = null
+        private var moving = false
+
+        fun isIn(adapter: Any?) = adapter != null && adapter === this.adapter &&
+            HostReflect.getObjectField(adapter, "mBatchTipButtonDialog") === bar
+
+        /** Stock opens the drawer over an open folder in the same way. */
+        fun start() {
+            val views = HostReflect.findClass("com.android.launcher3.AbstractFloatingView", launcher.javaClass.classLoader)
+            HostReflect.callStaticMethod(views, "closeAllOpenViews", launcher, true)
+            goTo(launcher, "ALL_APPS") {
+                if (choosing !== this) return@goTo
+                runCatching { select() }.onFailure {
+                    HookLog.w(TAG, "Drawer selection unavailable", it)
+                    choosing = null
+                }
+            }
+        }
+
+        private fun select() {
+            val adapter = HostReflect.callMethod(drawer, "getActiveAdapter")
+            if (!inState(launcher, "ALL_APPS") || adapter == null || adapter.javaClass.name != DRAWER_ADAPTER) {
+                HookLog.i(TAG, "Drawer left before choosing, adapter=${adapter?.javaClass?.name}")
+                choosing = null
+                return
+            }
+            // The steps of "Select" in the drawer's menu.
+            HostReflect.callMethod(drawer, "changeTabViewStatus", false)
+            drawer.findViewById<View>(launcher.id("secondary_container", "id"))?.requestLayout()
+            HostReflect.callMethod(adapter, "showSelectedViews", ArrayList<Any>())
+            val bar = HostReflect.getObjectField(adapter, "mBatchTipButtonDialog") as View
+            this.adapter = adapter
+            this.bar = bar
+            // "Add to Home screen" becomes the folder, there is nothing to uninstall here.
+            bar.findViewById<View>(launcher.id("btn_remove", "id")).visibility = View.GONE
+            bar.findViewById<TextView>(launcher.id("btn_form_folder", "id")).apply {
+                text = title
+                contentDescription = title
+                setOnClickListener { confirm() }
+            }
+            // Stock sets its own listener here each time the mode starts.
+            drawer.findViewById<View>(launcher.id("apply", "id")).setOnClickListener { confirm() }
+            HookLog.i(TAG, "Choosing in the drawer")
+        }
+
+        private fun selected() = (HostReflect.callMethod(drawer, "getSelectedViewList") as List<*>).filterNotNull()
+
+        private fun confirm() {
+            if (moving) return
+            runCatching {
+                val keys = selected().mapNotNullTo(mutableSetOf(), ::keyOf)
+                if (keys.isEmpty()) return leave()
+                moving = true
+                leave()
+                goTo(launcher, "NORMAL") {
+                    runCatching { deliver(keys) }.onFailure { HookLog.w(TAG, "Apps not added", it) }
+                }
+            }.onFailure { HookLog.w(TAG, "Selection not finished", it) }
+        }
+
+        private fun deliver(keys: Set<Pair<ComponentName, UserHandle>>) {
+            val workspace = checkNotNull(HostReflect.callMethod(launcher, "getWorkspace"))
+            val there = layouts(workspace).any { layout ->
+                val icons = HostReflect.callMethod(layout, "getShortcutsAndWidgets") as? ViewGroup
+                icons != null && (0 until icons.childCount).any { icons.getChildAt(it).tag === target }
+            }
+            if (!there) return HookLog.w(TAG, "The folder is gone, ${keys.size} apps stay where they are")
+            val entries = offer(launcher, target).filter { it.key in keys }
+            HookLog.i(TAG, "${keys.size} apps chosen, ${entries.size} are not in the folder yet")
+            if (entries.isNotEmpty()) move(launcher, folder, target, entries.map { it.place })
+        }
+
+        /** Ends the selection mode in the drawer, and what stock remembers of it for dragging. */
+        fun leave() {
+            val adapter = adapter ?: return
+            if (!isIn(adapter)) return
+            if (selected().isNotEmpty()) HostReflect.callMethod(drawer, "onCancelButtonClicked")
+            val folders = HostReflect.findClass("com.android.launcher3.allapps.categoryfolder.CategoryFolder", launcher.javaClass.classLoader)
+            HostReflect.callStaticMethod(folders, "getOpen", launcher)?.let { HostReflect.callMethod(it, "closeQuitAllApp", true) }
+            val shown = bar
+            HostReflect.callMethod(adapter, "clearSelectedViews")
+            (shown?.parent as? ViewGroup)?.removeView(shown)
+        }
+
+        fun ended() {
+            if (choosing === this) choosing = null
+            // Whoever gives up came from the home screen.
+            if (!moving) launcher.mainExecutor.execute {
+                runCatching { if (inState(launcher, "ALL_APPS")) goTo(launcher, "NORMAL") {} }
+                    .onFailure { HookLog.w(TAG, "Home screen not shown again", it) }
+            }
+        }
+    }
+
+    // ── The list, for a launcher without a drawer ──
+
+    private fun showPicker(launcher: Context, folder: ViewGroup, target: Any, title: String) {
         val entries = offer(launcher, target)
         HookLog.i(TAG, "Offering ${entries.size} apps: ${entries.groupingBy { it.place.javaClass.simpleName }.eachCount()}")
         val panel = HostReflect.newInstance(

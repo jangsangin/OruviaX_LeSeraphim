@@ -5,7 +5,7 @@
     <string name="launcher_free_folder">自由資料夾</string>
     <string name="launcher_free_folder_summary">拖曳資料夾調整框的右下角，可逐格自由改變大小，由 1×1 至幾乎整頁。裡面的圖示會跟隨手指移動</string>
     <string name="launcher_folder_add_apps">批次加入應用程式至資料夾</string>
-    <string name="launcher_folder_add_apps_summary">在開啟的資料夾中顯示加號按鈕。剔選應用程式並輕按確認，即可全部移入資料夾</string>
+    <string name="launcher_folder_add_apps_summary">在開啟的資料夾中顯示加號按鈕。在應用程式抽屜中選取應用程式，即可一次過移入資料夾</string>
     <string name="launcher_home_rotation">主畫面旋轉</string>
     <string name="launcher_home_rotation_summary">開啟後主畫面會跟隨控制中心的自動旋轉設定旋轉</string>
     <string name="launcher_hyper_motion_title">HyperOS 風格動效</string>
