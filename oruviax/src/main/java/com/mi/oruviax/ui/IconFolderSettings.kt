@@ -106,6 +106,9 @@ internal fun IconFolderSettings(kit: UiKit, state: LauncherState, update: Update
             fork.Switch(SeraphimKeys.FreeFolder, R.string.launcher_free_folder, R.string.launcher_free_folder_summary)
         }
         if (title == R.string.launcher_group_folder) items.add {
+            fork.Switch(SeraphimKeys.FolderAdd, R.string.launcher_folder_add_apps, R.string.launcher_folder_add_apps_summary)
+        }
+        if (title == R.string.launcher_group_folder) items.add {
             kit.FeatureSwitch(R.string.launcher_folder_dissolve, state.enabled,
                 enabled = ready && state.supportsDissolve) { if (ready && state.supportsDissolve) dissolve(it) }
         }

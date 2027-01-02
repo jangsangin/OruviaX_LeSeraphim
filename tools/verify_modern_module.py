@@ -146,8 +146,8 @@ def verify(apk):
                     b"screenshot_exclude_floating_apps", b"keyguard_screen_off_recording",
                     b"smart_sidebar_allow_apps", b"aod_enhance_enabled",
                     b"setupContentDimensions", b"getSupportedShortcuts",
-                    # Upstream retired these two. This fork brings them back in com.mi.oruviax.seraphim.
-                    b"launcher_all_number_badge", b"launcher_free_folder"}
+                    # Features of this fork only, in com.mi.oruviax.seraphim.
+                    b"launcher_all_number_badge", b"launcher_free_folder", b"launcher_folder_add_apps"}
         if "classes.dex" not in files:
             raise ValueError("missing classes.dex")
         for name in files:
