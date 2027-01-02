@@ -13,6 +13,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.animation.DecelerateInterpolator
 import android.widget.BaseAdapter
 import android.widget.Checkable
 import android.widget.ImageView
@@ -46,7 +47,9 @@ internal object LauncherFolderAdd {
     private const val APP = 0
     private const val APP_WITH_SHORTCUTS = 225
     private const val SETTLE_MS = 350L
-    private const val CLOSE_MS = 1000L
+    private const val OPEN_MS = 2000L
+    private const val FADE_MS = 220L
+    private const val FADED_SCALE = 0.92f
 
     /** Where an app's icon is now. */
     private sealed class Place(val info: Any) {
@@ -292,47 +295,69 @@ internal object LauncherFolderAdd {
         fun isIn(adapter: Any?) = adapter != null && adapter === this.adapter &&
             HostReflect.getObjectField(adapter, "mBatchTipButtonDialog") === bar
 
-        /** The drawer opens below an open folder, and stock's "close all" spares folders. So the folder goes first. */
+        /**
+         * The folder fades back like the home screen does while the drawer comes up. Stock opens the drawer below an
+         * open folder and its "close all" spares folders, so the folder really closes once it can't be seen any more.
+         */
         fun start() {
-            whenDetached(folder) { launcher.mainExecutor.execute(::openDrawer) }
-            HostReflect.callMethod(folder, "close", true)
-            // Stock puts closing off, or drops it, while another animation has the folder.
-            val main = Handler(launcher.mainLooper)
-            main.postDelayed({
-                if (choosing === this && folder.isAttachedToWindow) runCatching {
-                    HookLog.i(TAG, "Folder still open, closing it without animation")
-                    HostReflect.callMethod(folder, "close", false)
-                }.onFailure { HookLog.w(TAG, "Folder not closed", it) }
-            }, CLOSE_MS)
-            main.postDelayed({
-                if (choosing === this && folder.isAttachedToWindow) {
-                    HookLog.w(TAG, "Folder stays open, no app selection")
+            check(inState(launcher, "NORMAL")) { "not on the home screen" }
+            val views = HostReflect.findClass("com.android.launcher3.AbstractFloatingView", launcher.javaClass.classLoader)
+            HostReflect.callStaticMethod(views, "closeAllOpenViews", launcher, true)
+            goTo(launcher, "ALL_APPS") {
+                // Also when something else interrupted the drawer: a faded folder must not stay.
+                putFolderAway()
+                if (choosing !== this) return@goTo
+                runCatching { select() }.onFailure {
+                    HookLog.w(TAG, "Drawer selection unavailable", it)
                     choosing = null
                 }
-            }, CLOSE_MS * 2)
+            }
+            fadeFolder()
+            Handler(launcher.mainLooper).postDelayed({
+                if (choosing !== this) return@postDelayed
+                if (folder.isAttachedToWindow) {
+                    HookLog.w(TAG, "Folder still open behind the drawer")
+                    showFolder()
+                    putFolderAway()
+                }
+                if (adapter == null) {
+                    HookLog.w(TAG, "Drawer did not open, no app selection")
+                    choosing = null
+                }
+            }, OPEN_MS)
         }
 
-        private fun openDrawer() {
-            if (choosing !== this) return
+        private fun fadeFolder() {
+            // Stock uses this view again and does not reset its alpha.
+            whenDetached(folder, ::showFolder)
+            folder.pivotX = folder.width / 2f
+            folder.pivotY = folder.height / 2f
+            folder.animate().alpha(0f).scaleX(FADED_SCALE).scaleY(FADED_SCALE)
+                .setDuration(FADE_MS).setInterpolator(DecelerateInterpolator()).withLayer().start()
+        }
+
+        private fun showFolder() {
+            folder.animate().cancel()
+            folder.alpha = 1f
+            folder.scaleX = 1f
+            folder.scaleY = 1f
+        }
+
+        private fun putFolderAway() {
+            if (!folder.isAttachedToWindow) return
             runCatching {
-                // Something else may have been opened while the folder closed.
-                if (!inState(launcher, "NORMAL")) {
-                    HookLog.i(TAG, "Home screen left before choosing")
-                    choosing = null
-                    return
-                }
-                val views = HostReflect.findClass("com.android.launcher3.AbstractFloatingView", launcher.javaClass.classLoader)
-                HostReflect.callStaticMethod(views, "closeAllOpenViews", launcher, true)
-                goTo(launcher, "ALL_APPS") {
-                    if (choosing !== this) return@goTo
-                    runCatching { select() }.onFailure {
-                        HookLog.w(TAG, "Drawer selection unavailable", it)
-                        choosing = null
-                    }
+                // Stock puts the home screen back to full size here. Behind the drawer it has to stay small, so that
+                // it grows again on the way back.
+                val small = if (inState(launcher, "ALL_APPS")) listOf("getWorkspace", "getHotseat")
+                    .mapNotNull { HostReflect.callMethod(launcher, it) as? View }.map { it to it.scaleX } else emptyList()
+                HostReflect.callMethod(folder, "close", false)
+                for ((view, scale) in small) {
+                    view.scaleX = scale
+                    view.scaleY = scale
                 }
             }.onFailure {
-                HookLog.w(TAG, "Drawer not opened", it)
-                choosing = null
+                HookLog.w(TAG, "Folder not closed", it)
+                showFolder()
             }
         }
 
