@@ -1,6 +1,7 @@
 package com.mi.oruviax.seraphim.launcher
 
 import android.animation.Animator
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.Dialog
 import android.content.ComponentName
@@ -44,6 +45,7 @@ internal object LauncherFolderAdd {
     private const val TAG = "LauncherFolderAdd"
     private const val FOLDER = "com.android.launcher3.folder.OplusFolder"
     private const val DRAWER = "com.android.launcher3.allapps.OplusLauncherAllAppsContainerView"
+    private const val DRAWER_LIST = "com.android.launcher3.allapps.OplusAlphabeticalAppsList"
     private const val DRAWER_ADAPTER = "com.android.launcher3.allapps.LauncherAllAppsGridAdapter"
     private const val LAYOUTS = "com.android.launcher.layout."
     private const val APP = 0
@@ -53,6 +55,9 @@ internal object LauncherFolderAdd {
     private const val OPEN_MS = 2000L
     private const val FADE_MS = 220L
     private const val FADED_SCALE = 0.92f
+    /** By then stock's opening animation has the folder's icons almost in their places. */
+    private const val APPEAR_DELAY_MS = 180L
+    private const val BARELY_VISIBLE = 0.01f
 
     /** Where an app's icon is now. */
     private sealed class Place(val info: Any) {
@@ -66,12 +71,15 @@ internal object LauncherFolderAdd {
     private var choosing: DrawerChoice? = null
     /** The folder that is being opened on its last page right now. */
     private var landing: View? = null
+    /** The choice that keeps parts of the drawer out of sight, until the drawer is gone again. */
+    private var covering: DrawerChoice? = null
 
     fun follow(app: SeraphimHost) = app.group("Folder app picker", SeraphimKeys.FolderAdd,
-        idle = { open == null && choosing == null }) {
+        idle = { open == null && choosing == null && covering == null }) {
         own {
             choosing?.let { choice -> runCatching { choice.leave() }.onFailure { HookLog.w(TAG, "Selection not closed", it) } }
             choosing = null
+            covering?.uncover()
             buttons.values.toList().forEach(Plus::remove)
             buttons.clear()
         }
@@ -94,6 +102,10 @@ internal object LauncherFolderAdd {
             call.proceedReplacing(0 to page)
         }
         deoptimize(plain.getDeclaredMethod("animateOpen"))
+        // The suggested apps on top of the drawer can't be chosen. Stock greys them out, here they are not in the list.
+        around(loader.loadClass(DRAWER_LIST).getDeclaredMethod("refillAdapterItemsPredictedAppsAndAllAppsDividerInject", Int::class.javaPrimitiveType)) { chain ->
+            if (covering?.list === chain.thisObject) chain.getArg(0) else chain.proceed()
+        }
         // Every way out of the selection mode ends here: cancel, back, home, and our own move.
         around(loader.loadClass(DRAWER_ADAPTER).getDeclaredMethod("clearSelectedViews", Boolean::class.javaPrimitiveType)) { chain ->
             val choice = choosing?.takeIf { it.isIn(chain.thisObject) }
@@ -151,7 +163,7 @@ internal object LauncherFolderAdd {
         /** Only on the plain home screen: while pages are edited, icons may already be picked up there. */
         fun opening() {
             usable = runCatching {
-                inState(launcherOf(folder), "NORMAL")
+                folder === landing || inState(launcherOf(folder), "NORMAL")
             }.onFailure { HookLog.w(TAG, "Launcher state unavailable", it) }.getOrDefault(false)
             button.contentDescription = title()
             sync()
@@ -284,6 +296,7 @@ internal object LauncherFolderAdd {
             return
         }
         val target = checkNotNull(HostReflect.callMethod(folder, "getInfo"))
+        covering?.uncover()
         val drawer = HostReflect.callMethod(launcher, "getAppsView") as? ViewGroup
         // Without the drawer as a part of this launcher mode its store stays empty.
         val apps = drawer?.let { HostReflect.callMethod(HostReflect.callMethod(it, "getAppsStore"), "getApps") } as? Array<*>
@@ -291,6 +304,7 @@ internal object LauncherFolderAdd {
             choosing = DrawerChoice(launcher, drawer, folder, target, title).also { choice ->
                 runCatching { choice.start() }.onFailure {
                     choosing = null
+                    choice.uncover()
                     throw it
                 }
             }
@@ -305,6 +319,11 @@ internal object LauncherFolderAdd {
         private var adapter: Any? = null
         private var bar: View? = null
         private var moving = false
+        private val hidden = linkedMapOf<View, Int>()
+
+        /** The list of all apps, while it goes without the suggested ones. */
+        var list: Any? = null
+            private set
 
         fun isIn(adapter: Any?) = adapter != null && adapter === this.adapter &&
             HostReflect.getObjectField(adapter, "mBatchTipButtonDialog") === bar
@@ -317,15 +336,16 @@ internal object LauncherFolderAdd {
             check(inState(launcher, "NORMAL")) { "not on the home screen" }
             val views = HostReflect.findClass("com.android.launcher3.AbstractFloatingView", launcher.javaClass.classLoader)
             HostReflect.callStaticMethod(views, "closeAllOpenViews", launcher, true)
+            coverSuggestions()
             goTo(launcher, "ALL_APPS") {
                 // Also when something else interrupted the drawer: a faded folder must not stay.
                 putFolderAway()
                 if (choosing !== this) return@goTo
-                runCatching { select() }.onFailure {
-                    HookLog.w(TAG, "Drawer selection unavailable", it)
-                    choosing = null
-                }
+                // Stock shows some of it again when the drawer has arrived.
+                if (adapter == null) trySelect() else coverHeader()
             }
+            // The launcher is in the drawer's state from the first frame on, so the drawer comes up in selection mode.
+            if (inState(launcher, "ALL_APPS")) trySelect()
             fadeFolder()
             Handler(launcher.mainLooper).postDelayed({
                 if (choosing !== this) return@postDelayed
@@ -336,9 +356,56 @@ internal object LauncherFolderAdd {
                 }
                 if (adapter == null) {
                     HookLog.w(TAG, "Drawer did not open, no app selection")
-                    choosing = null
+                    giveUp()
                 }
             }, OPEN_MS)
+        }
+
+        private fun trySelect() {
+            runCatching { select() }.onFailure {
+                HookLog.w(TAG, "Drawer selection unavailable", it)
+                giveUp()
+            }
+        }
+
+        private fun giveUp() {
+            if (choosing === this) choosing = null
+            uncover()
+        }
+
+        /** Stock fades these parts out when the mode starts. Here they are not there to begin with. */
+        private fun coverHeader() {
+            covering = this
+            for (name in listOf("category_tab", "all_apps_menu", "coui_fast_scroller_layout", "search_box_input", "drawer_search_container_bg")) {
+                val id = launcher.resources.getIdentifier(name, "id", LAUNCHER_PACKAGE)
+                val view = (if (id != 0) drawer.findViewById<View>(id) else null) ?: continue
+                if (view.visibility != View.VISIBLE) continue
+                hidden[view] = View.VISIBLE
+                view.visibility = View.INVISIBLE
+            }
+        }
+
+        private fun coverSuggestions() {
+            covering = this
+            runCatching {
+                list = HostReflect.callMethod(drawer, "getAlphabeticalAppsList")
+                refill()
+            }.onFailure { HookLog.w(TAG, "Suggested apps stay in the drawer", it) }
+        }
+
+        private fun refill() {
+            HostReflect.callMethod(list, "updateAdapterItems", TAG, false, false)
+        }
+
+        /** The drawer as it was, once nobody sees it. */
+        fun uncover() {
+            if (covering !== this) return
+            covering = null
+            // What stock changed meanwhile stays as stock wants it.
+            for ((view, shown) in hidden) if (view.visibility == View.INVISIBLE) view.visibility = shown
+            hidden.clear()
+            runCatching { if (list != null) refill() }.onFailure { HookLog.w(TAG, "Suggested apps not back yet", it) }
+            list = null
         }
 
         private fun fadeFolder() {
@@ -379,7 +446,7 @@ internal object LauncherFolderAdd {
             val adapter = HostReflect.callMethod(drawer, "getActiveAdapter")
             if (!inState(launcher, "ALL_APPS") || adapter == null || adapter.javaClass.name != DRAWER_ADAPTER) {
                 HookLog.i(TAG, "Drawer left before choosing, adapter=${adapter?.javaClass?.name}")
-                choosing = null
+                giveUp()
                 return
             }
             // The steps of "Select" in the drawer's menu.
@@ -398,6 +465,7 @@ internal object LauncherFolderAdd {
             }
             // Stock sets its own listener here each time the mode starts.
             drawer.findViewById<View>(launcher.id("apply", "id")).setOnClickListener { confirm() }
+            coverHeader()
             HookLog.i(TAG, "Choosing in the drawer")
         }
 
@@ -409,28 +477,70 @@ internal object LauncherFolderAdd {
                 val keys = selected().mapNotNullTo(mutableSetOf(), ::keyOf)
                 if (keys.isEmpty()) return leave()
                 moving = true
-                leave()
-                goTo(launcher, "NORMAL") {
-                    runCatching { deliver(keys) }.onFailure { HookLog.w(TAG, "Apps not added", it) }
-                }
+                val added = runCatching { deliver(keys) }.onFailure { HookLog.w(TAG, "Apps not added", it) }.getOrDefault(false)
+                // The moved icons need a layout pass before the folder can open.
+                if (added) Handler(launcher.mainLooper).postDelayed({ goHome(true) }, LAYOUT_MS) else goHome(false)
             }.onFailure { HookLog.w(TAG, "Selection not finished", it) }
         }
 
-        private fun deliver(keys: Set<Pair<ComponentName, UserHandle>>) {
+        /**
+         * The folder opens while the drawer still covers the home screen, and appears open as the drawer goes down.
+         * With a folder open, stock keeps the home screen behind it out of sight and blurred.
+         */
+        private fun goHome(toFolder: Boolean) {
+            runCatching { leave() }.onFailure { HookLog.w(TAG, "Selection not closed", it) }
+            if (!inState(launcher, "ALL_APPS")) {
+                uncover()
+                if (toFolder) tryReopen("NORMAL")
+                return
+            }
+            val shown = if (toFolder) tryReopen("ALL_APPS") else null
+            if (shown != null) appear(shown)
+            runCatching {
+                goTo(launcher, "NORMAL") {
+                    uncover()
+                    if (toFolder && shown == null) tryReopen("NORMAL")
+                }
+            }.onFailure {
+                HookLog.w(TAG, "Home screen not shown again", it)
+                uncover()
+            }
+        }
+
+        private fun tryReopen(state: String) = runCatching { reopen(launcher, target, state) }
+            .onFailure { HookLog.w(TAG, "Folder not opened again", it) }.getOrNull()
+
+        /** Not the folder's alpha, which stock sets to 1 when its own opening animation ends. */
+        private fun appear(folder: View) {
+            folder.transitionAlpha = BARELY_VISIBLE
+            val fade = ValueAnimator.ofFloat(BARELY_VISIBLE, 1f)
+            fade.startDelay = APPEAR_DELAY_MS
+            fade.duration = FADE_MS
+            fade.interpolator = DecelerateInterpolator()
+            fade.addUpdateListener { folder.transitionAlpha = it.animatedValue as Float }
+            whenDetached(folder) {
+                fade.cancel()
+                folder.transitionAlpha = 1f
+            }
+            fade.start()
+        }
+
+        /** True if the folder has new apps. */
+        private fun deliver(keys: Set<Pair<ComponentName, UserHandle>>): Boolean {
             val workspace = checkNotNull(HostReflect.callMethod(launcher, "getWorkspace"))
             val there = layouts(workspace).any { layout ->
                 val icons = HostReflect.callMethod(layout, "getShortcutsAndWidgets") as? ViewGroup
                 icons != null && (0 until icons.childCount).any { icons.getChildAt(it).tag === target }
             }
-            if (!there) return HookLog.w(TAG, "The folder is gone, ${keys.size} apps stay where they are")
+            if (!there) {
+                HookLog.w(TAG, "The folder is gone, ${keys.size} apps stay where they are")
+                return false
+            }
             val entries = offer(launcher, target).filter { it.key in keys }
             HookLog.i(TAG, "${keys.size} apps chosen, ${entries.size} are not in the folder yet")
-            if (entries.isEmpty()) return
+            if (entries.isEmpty()) return false
             move(launcher, folder, target, entries.map { it.place })
-            // The folder comes back open, on the page with the new apps. The moved icons need a layout pass first.
-            Handler(launcher.mainLooper).postDelayed({
-                runCatching { reopen(launcher, target) }.onFailure { HookLog.w(TAG, "Folder not opened again", it) }
-            }, LAYOUT_MS)
+            return true
         }
 
         /** Ends the selection mode in the drawer, and what stock remembers of it for dragging. */
@@ -447,10 +557,17 @@ internal object LauncherFolderAdd {
 
         fun ended() {
             if (choosing === this) choosing = null
+            // Stock brings the tabs and the search box back, while the drawer is still on its way out.
+            if (covering === this) coverHeader()
             // Whoever gives up came from the home screen.
             if (!moving) launcher.mainExecutor.execute {
-                runCatching { if (inState(launcher, "ALL_APPS")) goTo(launcher, "NORMAL") {} }
-                    .onFailure { HookLog.w(TAG, "Home screen not shown again", it) }
+                runCatching {
+                    if (inState(launcher, "ALL_APPS")) goTo(launcher, "NORMAL", ::uncover)
+                    else Handler(launcher.mainLooper).postDelayed(::uncover, SETTLE_MS)
+                }.onFailure {
+                    HookLog.w(TAG, "Home screen not shown again", it)
+                    uncover()
+                }
             }
         }
     }
@@ -628,23 +745,25 @@ internal object LauncherFolderAdd {
         return FolderPickRules.lastPage(contents(checkNotNull(HostReflect.callMethod(folder, "getInfo"))).size, size)
     }
 
-    /** Only if nothing else happened meanwhile: the user may have left the home screen or opened something. */
-    private fun reopen(launcher: Context, target: Any) {
-        if (!inState(launcher, "NORMAL") || (launcher as Activity).hasWindowFocus().not()) return
+    /** Only if nothing else happened meanwhile: the user may have left [state] or opened something. Null if not opened. */
+    private fun reopen(launcher: Context, target: Any, state: String): View? {
+        if (!inState(launcher, state) || (launcher as Activity).hasWindowFocus().not()) return null
         val workspace = checkNotNull(HostReflect.callMethod(launcher, "getWorkspace"))
         val icon = layouts(workspace).firstNotNullOfOrNull { layout ->
             val icons = HostReflect.callMethod(layout, "getShortcutsAndWidgets") as? ViewGroup ?: return@firstNotNullOfOrNull null
             (0 until icons.childCount).map(icons::getChildAt).firstOrNull { it.tag === target }
-        } ?: return
-        val folder = HostReflect.callMethod(icon, "getFolder") as? View ?: return
-        if (folder.isAttachedToWindow) return
+        } ?: return null
+        val folder = HostReflect.callMethod(icon, "getFolder") as? View ?: return null
+        if (folder.isAttachedToWindow) return null
         landing = folder
         try {
             HostReflect.callMethod(folder, "animateOpen")
         } finally {
             landing = null
         }
+        if (!folder.isAttachedToWindow) return null
         HookLog.i(TAG, "Folder opened again on page ${lastPage(folder) + 1}")
+        return folder
     }
 
     /** For the list, where the folder stays open below it. */
