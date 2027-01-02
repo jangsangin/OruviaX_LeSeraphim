@@ -62,4 +62,24 @@ class FreeFolderRulesTest {
         assertEquals(listOf(1, 3, 4, 6), (1..4).map { FreeFolderRules.slots(Span(it, 6), true) })
         assertEquals(listOf(1, 3, 4, 6, 7, 9), (1..6).map { FreeFolderRules.slots(Span(4, it), false) })
     }
+
+    @Test
+    fun closingFromALaterPageKeepsEveryIconsOwnSlot() {
+        // 24 apps in 6 x 4 slots, opened 12 at a time, closed from the second page.
+        val order = FreeFolderRules.returnOrder((12..23).toList(), 24)
+        assertEquals((12..23).toList() + (0..11).toList(), order.toList())
+        // The third page of 29 apps has 5 of them. All others are there too, each once.
+        assertEquals((0..28).toList(), FreeFolderRules.returnOrder((24..28).toList(), 29).sorted())
+        // Apps without a slot still fly, but no slot is left out for them.
+        assertEquals(listOf(12, 13, 14, 15, 16) + (0..11), FreeFolderRules.returnOrder((12..16).toList(), 14).toList())
+    }
+
+    @Test
+    fun onlyPagesThatThePreviewShowsReturnToIt() {
+        assertTrue(FreeFolderRules.returnsToPreview(0, 12, 9))
+        assertTrue(FreeFolderRules.returnsToPreview(1, 12, 24))
+        assertTrue(!FreeFolderRules.returnsToPreview(1, 12, 9))
+        assertTrue(!FreeFolderRules.returnsToPreview(2, 12, 24))
+        assertTrue(!FreeFolderRules.returnsToPreview(1, 0, 24))
+    }
 }
