@@ -113,7 +113,7 @@ internal object LauncherFolderAdd {
         }
     }
 
-    private fun Context.id(name: String, type: String) = resources.getIdentifier(name, type, LAUNCHER_PACKAGE)
+    internal fun Context.id(name: String, type: String) = resources.getIdentifier(name, type, LAUNCHER_PACKAGE)
         .also { check(it != 0) { "$type/$name" } }
 
     private fun Context.dp(value: Int) = Math.round(value * resources.displayMetrics.density)
@@ -654,7 +654,7 @@ internal object LauncherFolderAdd {
         }
     }
 
-    private fun layoutLocked(launcher: Context) = runCatching {
+    internal fun layoutLocked(launcher: Context) = runCatching {
         val prefs = HostReflect.findClass("com.android.common.util.LauncherSharedPrefs", launcher.javaClass.classLoader)
         HostReflect.callStaticMethod(prefs, "getBoolean", launcher, "is_launcher_layout_locked", false) as Boolean
     }.onFailure { HookLog.w(TAG, "Layout lock unknown", it) }.getOrDefault(false)

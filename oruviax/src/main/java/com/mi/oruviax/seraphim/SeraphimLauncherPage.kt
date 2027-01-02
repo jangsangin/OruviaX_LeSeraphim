@@ -26,6 +26,7 @@ internal fun SeraphimLauncherPage(kit: UiKit, back: () -> Unit) {
                 { rows.Switch(SeraphimKeys.HomeRotation, R.string.launcher_home_rotation, R.string.launcher_home_rotation_summary) },
                 { rows.Switch(SeraphimKeys.Library, R.string.seraphim_library_title, R.string.seraphim_library_summary) },
                 { rows.Switch(SeraphimKeys.FolderAdd, R.string.launcher_folder_add_apps, R.string.launcher_folder_add_apps_summary) },
+                { rows.Switch(SeraphimKeys.FolderDelete, R.string.launcher_folder_delete, R.string.launcher_folder_delete_summary) },
                 { rows.Switch(SeraphimKeys.AllNumberBadge, R.string.launcher_all_number_badge,
                     R.string.launcher_all_number_badge_summary) },
             ))
@@ -61,6 +62,7 @@ internal val seraphimLauncherSearchTargets: List<SmartTarget> = run {
         row(R.string.launcher_home_rotation, R.string.launcher_home_rotation_summary, "가로 홈|桌面旋转|landscape home"),
         row(R.string.seraphim_library_title, R.string.seraphim_library_summary, "앱 서랍|资源库|app drawer"),
         row(R.string.launcher_folder_add_apps, R.string.launcher_folder_add_apps_summary, "폴더 더하기|文件夹添加应用|add to folder"),
+        row(R.string.launcher_folder_delete, R.string.launcher_folder_delete_summary, "폴더 제거|移除文件夹|delete folder"),
         row(R.string.launcher_all_number_badge, R.string.launcher_all_number_badge_summary, "숫자 뱃지|数字角标|number badge"),
         row(R.string.launcher_hyper_motion_enable, R.string.launcher_hyper_motion_summary, "하이퍼 모션|澎湃动效|hyper motion"),
     )

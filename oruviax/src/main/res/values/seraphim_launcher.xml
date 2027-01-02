@@ -4,6 +4,8 @@
     <string name="launcher_all_number_badge_summary">Apply number badges to every app</string>
     <string name="launcher_folder_add_apps">Add several apps to a folder</string>
     <string name="launcher_folder_add_apps_summary">Shows a plus button in an open folder. Choose apps in the app drawer and they all move into the folder at once</string>
+    <string name="launcher_folder_delete">Remove whole folders</string>
+    <string name="launcher_folder_delete_summary">Adds \"Remove\" to the long-press menu of a folder. The folder and its icons leave the Home screen; the apps stay installed and in the app drawer</string>
     <string name="launcher_home_rotation">Home screen rotation</string>
     <string name="launcher_home_rotation_summary">When on, the home screen rotates with the Control Centre auto-rotate setting</string>
     <string name="launcher_hyper_motion_title">HyperOS-style motion</string>

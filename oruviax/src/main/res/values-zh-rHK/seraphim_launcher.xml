@@ -4,6 +4,8 @@
     <string name="launcher_all_number_badge_summary">為所有應用程式啟用數字標記</string>
     <string name="launcher_folder_add_apps">批次加入應用程式至資料夾</string>
     <string name="launcher_folder_add_apps_summary">在開啟的資料夾中顯示加號按鈕。在應用程式抽屜中選取應用程式，即可一次過移入資料夾</string>
+    <string name="launcher_folder_delete">移除整個資料夾</string>
+    <string name="launcher_folder_delete_summary">在資料夾的長按選單中加入移除選項。資料夾和其中的圖示會從主畫面消失，應用程式不會解除安裝，仍保留在應用程式抽屜中</string>
     <string name="launcher_home_rotation">主畫面旋轉</string>
     <string name="launcher_home_rotation_summary">開啟後主畫面會跟隨控制中心的自動旋轉設定旋轉</string>
     <string name="launcher_hyper_motion_title">HyperOS 風格動效</string>
